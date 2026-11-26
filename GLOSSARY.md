@@ -157,6 +157,11 @@ A user whom staff deactivated.
 _Avoid_: Inactive user, suspended user, blocked user
 _Malay_: Pengguna dinyahaktifkan
 
+**Activate a user**:
+Let a deactivated user sign in again.
+_Avoid_: Reactivate, restore, unblock
+_Malay_: Aktifkan pengguna
+
 **End a session**:
 Sign a session out from another place, as the user or by management. A user who leaves from the session itself signs out.
 _Avoid_: Log out of a session, kill, revoke

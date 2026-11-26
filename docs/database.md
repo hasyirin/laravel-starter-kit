@@ -441,6 +441,8 @@ erDiagram
         string locale
         string phone
         datetime phone_verified_at
+        datetime deactivated_at
+        text deactivation_reason
     }
     api_clients |o--o{ api_calls : "api_client_id"
     api_clients ||--o{ api_tokens : "api_client_id"

@@ -15,11 +15,13 @@ Fortify registers the routes for login, registration, password reset, email veri
 
 The Fortify routes that set up, show, and remove two-factor authentication and passkeys need a verified email address and phone number, like the Security tab. `FortifyServiceProvider::requireVerificationForOwnSignInMethods()` adds the `verified` and `phone.verified` middleware to them. If a route has `password.confirm`, the two middleware go before it. Otherwise, they go at the end.
 
-Sessions end at once when a password changes or is reset, and when a user is deleted. The Action classes `UpdatePassword`, `ResetForgottenPassword`, `UpdateUser`, `DeleteUser`, and `DeleteOtherUser` call `EndAllSessions`. See [Sessions](sessions.md). `TrackSession` is in the `web` group too. It keeps the row of each session in `user_sessions`, and it signs out a session whose row is gone or past its maximum.
+Sessions end at once when a password changes or is reset, and when a user is deleted or deactivated. The Action classes `UpdatePassword`, `ResetForgottenPassword`, `UpdateUser`, `DeleteUser`, `DeleteOtherUser`, and `DeactivateUser` call `EndAllSessions`. See [Sessions](sessions.md). `TrackSession` is in the `web` group too. It keeps the row of each session in `user_sessions`, and it signs out a session whose row is gone or past its maximum.
 
 `bootstrap/app.php` also adds the `auth.session` middleware to the `web` group with Laravel's `authenticateSessions()`. It is a backstop. At sign-in, the session gets a hash of the user's password. On each request, the middleware compares that hash with the user's current password. If the two differ, the middleware signs the session out and sends the user to the login page. So a password change that bypasses the Action classes still ends the other sessions at their next request.
 
 The session that changed the password stays signed in, because `EndAllSessions` leaves it out. The `auth.session` middleware also keeps it, because the middleware stores the hash of `auth()->user()` again after each response. So code that changes the password of the signed-in user must change `auth()->user()` itself, or refresh it after the commit. `UpdateUser` refreshes `$actor` after the commit when a staff member changes their own record.
+
+`DeactivateUser` also ends the sessions where someone impersonates the user, and the sessions where the user impersonates someone. `ActivateUser` does not bring sessions back, so the user signs in again. Staff cannot impersonate a deactivated user.
 
 ### Registration
 
@@ -63,6 +65,7 @@ Put page tests in `tests/Feature/Pages/`. The internal and system areas have the
 - A user gets their permissions from their active profile, and from roles and permissions given to the user directly. See **Profiles** in the README.
 - The two areas are separate. `system.access` does not open the internal area, so give both permissions to a user who needs both areas.
 - The `system-admin` role has the `bypass-authorization` permission. Its users pass every check, so they can open both areas.
+- `internal.controls.users.update-status` lets a user deactivate and activate other users. A user cannot change their own status. A user without `bypass-authorization` cannot change the status of a user with it.
 - Other permissions control the parts of each area. The roles, users, organizations, and geography pages use `internal.controls.roles.*`, `internal.controls.users.*`, `internal.controls.organizations.*`, and `internal.controls.geography.*`. Horizon uses `system.horizon.view`. The API client pages use `system.api-clients.*`. The API log uses `system.logs.api.view`, and the sign-in log uses `system.logs.sign-ins.view`.
 
 ## After Login

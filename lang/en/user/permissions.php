@@ -26,6 +26,7 @@ return [
         'update-roles' => 'Update roles',
         'update-permissions' => 'Update permissions',
         'update-sessions' => 'End sessions',
+        'update-status' => 'Deactivate and activate users',
         'delete' => 'Delete',
         'impersonate' => 'Impersonate',
         'view-audit-log' => 'View audit log',

@@ -13,6 +13,7 @@ test('a successful sign-in is green and every failed one is red', function (Sign
     'wrong two-factor code' => [SignInResult::WrongTwoFactorCode, 'red'],
     'passkey failed' => [SignInResult::PasskeyFailed, 'red'],
     'locked out' => [SignInResult::LockedOut, 'red'],
+    'account not active' => [SignInResult::AccountNotActive, 'red'],
 ]);
 
 test('every result has a label', function (SignInResult $result): void {

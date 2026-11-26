@@ -6,26 +6,35 @@ namespace App\Providers;
 
 use App\Domain\User\Actions\Registration\RegisterUser;
 use App\Domain\User\Actions\Security\ResetForgottenPassword;
+use App\Domain\User\Enums\SignInMethod;
+use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
+use App\Domain\User\Support\SignInRefusal;
 use App\Domain\User\Support\SignInThrottle;
 use App\Domain\User\Support\VerifyPasskey;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Hashing\HashManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\VerifyPasskey as BaseVerifyPasskey;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
+use Laravel\Passkeys\Passkeys;
 use SensitiveParameter;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -60,6 +69,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureActions();
+        $this->configureUserProviders();
         $this->configureViews();
         $this->configureRateLimiting();
         self::requireVerificationForOwnSignInMethods();
@@ -97,6 +107,28 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             return $user instanceof User && Hash::check((string) $password, $user->password);
+        });
+        Passkeys::authorizeLoginUsing(function (Request $request, mixed $user): bool {
+            if ($user instanceof User && $user->status === UserStatus::Deactivated) {
+                SignInRefusal::notActive($user, SignInMethod::Passkey);
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Configure the user provider of the password resets.
+     */
+    private function configureUserProviders(): void
+    {
+        auth()->provider('active-users', function (Application $app, array $config): EloquentUserProvider {
+            $model = $config['model'] ?? null;
+
+            throw_unless(is_string($model), InvalidArgumentException::class, 'The active-users user provider needs a model.');
+
+            return new EloquentUserProvider($app->make(HashManager::class), $model)
+                ->withQuery(fn (Builder $query) => $query->whereNull('deactivated_at'));
         });
     }
 

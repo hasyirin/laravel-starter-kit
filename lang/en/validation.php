@@ -238,6 +238,7 @@ return [
         'post_office_id' => 'city',
         'postcode' => 'postcode',
         'rate_limit_per_minute' => 'rate limit',
+        'reason' => 'reason',
         'reference_number' => 'reference number',
         'roles' => 'roles',
         'roles.*' => 'role',

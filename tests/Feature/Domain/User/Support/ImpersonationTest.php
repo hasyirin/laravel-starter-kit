@@ -75,6 +75,16 @@ test('impersonation is allowed only by the policy and never to yourself, a delet
     expect(Impersonation::allows($impersonator, $user))->toBeFalse();
 });
 
+test('impersonation of a deactivated user is not allowed, also with bypass', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $impersonator = User::factory()->create();
+    grantPermissions($impersonator, 'bypass-authorization');
+
+    $allowed = Impersonation::allows($impersonator, User::factory()->deactivated()->create());
+
+    expect($allowed)->toBeFalse();
+});
+
 test('becoming a user signs in as that user and counts as becoming only during the sign-in', function (): void {
     $user = User::factory()->create();
     $duringSignIn = null;

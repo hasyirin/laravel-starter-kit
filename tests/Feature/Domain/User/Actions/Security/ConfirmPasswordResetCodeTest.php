@@ -46,6 +46,18 @@ test('a wrong code gives no token', function (): void {
     Notification::assertNothingSent();
 });
 
+test('a deactivated user gets no token for the right code', function (): void {
+    Notification::fake();
+    User::factory()->deactivated()->create(['phone' => '+60123456789']);
+    $code = SmsCode::forPasswordReset('+60123456789')->issue();
+
+    expect(fn (): array => ConfirmPasswordResetCode::make()->execute('+60123456789', $code))
+        ->toThrow(ValidationException::class, 'The code is wrong or has expired.');
+
+    $this->assertDatabaseCount('password_reset_tokens', 0);
+    Notification::assertNothingSent();
+});
+
 test('a verification code cannot reset a password', function (): void {
     User::factory()->create(['phone' => '+60123456789']);
     $code = SmsCode::forVerification('+60123456789')->issue();

@@ -42,7 +42,15 @@ function hasOpenDialog(root) {
 // Livewire's wire:navigate scrolls to the fragment, but the browser does not reveal a part that is hidden until found. So a card
 // checks the fragment when it starts. Livewire starts the components again after each navigation.
 function fragmentTarget(root) {
-    const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    let id = '';
+
+    try {
+        id = decodeURIComponent(location.hash.slice(1));
+    } catch {
+        // A malformed fragment, such as #%E0%A4%A, is no target.
+    }
+
+    const target = id ? document.getElementById(id) : null;
 
     return target && parts(root).some((part) => part.contains(target)) ? target : null;
 }

@@ -91,11 +91,13 @@ A personal starting point for new Laravel projects. It starts from the official 
 
 2. Make sure Redis runs on `127.0.0.1:6379`, because the seeders in the next step use the cache. If Redis runs elsewhere, copy `.env.example` to `.env` and change the `REDIS_*` values first.
 
-3. Install dependencies, create `.env`, generate the app key, run migrations, seed the database, create the storage links, install Chromium for the browser tests, and build assets:
+3. Install dependencies, create `.env`, generate the app key if `.env` has none, run migrations, seed the database, create the storage links, install Chromium for the browser tests, and build assets:
 
    ```bash
    composer setup
    ```
+
+   If you run `composer setup` again, it keeps the existing `APP_KEY`.
 
    Log in as `admin@example.com` (with the `system-admin` role) or `it@example.com` (no roles). Both have the password `password`.
 

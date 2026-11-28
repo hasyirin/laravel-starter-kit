@@ -9,6 +9,7 @@ return [
     'rejected' => ':name tidak ditambah. :reason',
     'too_many' => ':name tidak ditambah. Anda boleh menambah sehingga :max fail.',
     'expired' => ':name tiada lagi pada server. Muat naik semula.',
+    'invalid' => 'Senarai fail telah diubah. Sila muat semula halaman dan cuba lagi.',
     'open' => 'Buka :name',
     'download' => 'Muat turun :name',
     'remove' => 'Buang :name',

@@ -41,6 +41,17 @@ test('adding a letterhead needs letterhead create', function (): void {
         ->assertForbidden();
 });
 
+test('saving refuses a header item without a uuid', function (): void {
+    Livewire::test(LetterheadModal::class, ['organization' => $this->organization])
+        ->call('show')
+        ->set('form.name', 'Main')
+        ->set('form.header', [['uuid' => []]])
+        ->call('save')
+        ->assertHasErrors('form.header');
+
+    expect(Letterhead::query()->count())->toBe(0);
+});
+
 test('saving adds a letterhead with a header to the organization', function (): void {
     $branch = Branch::factory()->for($this->organization)->create();
     $department = Department::factory()->for($this->organization)->create();

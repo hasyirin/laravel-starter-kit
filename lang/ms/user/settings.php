@@ -79,7 +79,7 @@ return [
         'button' => 'Padam akaun',
         'confirm' => [
             'heading' => 'Adakah anda pasti mahu memadam akaun anda?',
-            'description' => 'Setelah akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal. Sila masukkan kata laluan anda untuk mengesahkan bahawa anda mahu memadam akaun anda secara kekal.',
+            'description' => 'Setelah akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal.',
         ],
         'submit' => 'Padam akaun',
     ],

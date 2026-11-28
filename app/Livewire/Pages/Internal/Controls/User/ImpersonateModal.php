@@ -9,18 +9,19 @@ use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\User\Actions\Impersonation\StartImpersonation;
-use App\Domain\User\Concerns\PasswordValidationRules;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
 use App\Http\Responses\LoginResponse;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Modal;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Livewire;
 
 class ImpersonateModal extends Modal
 {
-    use PasswordValidationRules;
+    use ConfirmsIdentity;
 
     #[Locked]
     public Role|Organization|Department|Branch|null $parent = null;
@@ -31,8 +32,6 @@ class ImpersonateModal extends Modal
     #[Locked]
     public ?User $user = null;
 
-    public string $password = '';
-
     #[On('show')]
     public function show(?int $id = null): void
     {
@@ -40,7 +39,9 @@ class ImpersonateModal extends Modal
 
         $this->authorizeImpersonation();
 
-        $this->reset('password');
+        if (! $this->identityConfirmed()) {
+            return;
+        }
 
         parent::show();
     }
@@ -49,7 +50,9 @@ class ImpersonateModal extends Modal
     {
         $user = $this->authorizeImpersonation();
 
-        $this->validate(['password' => $this->currentPasswordRules()]);
+        if (! $this->identityConfirmed()) {
+            return;
+        }
 
         /** @var User $impersonator */
         $impersonator = auth()->user();
@@ -96,6 +99,11 @@ class ImpersonateModal extends Modal
         }
 
         return $user->can('view', $user);
+    }
+
+    protected function confirmationReturnUrl(): string
+    {
+        return Livewire::originalUrl();
     }
 
     public function render(): View

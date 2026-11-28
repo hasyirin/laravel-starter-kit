@@ -12,3 +12,4 @@ During impersonation, the signed-in user is the impersonated user. So the actor 
 
 - To find what an impersonator did, search the audit entries for their id in the properties, not for the user on the entry.
 - Actions do not store the impersonator. An action shows the impersonated user and their profile.
+- A few actions are refused during impersonation, because they act on the impersonated user's own account and not on the work of that user. The language switch is one. Account deletion from the Account tab is another: it answers 403. Staff delete a user from the users table on the users index, which checks the permission to delete users.

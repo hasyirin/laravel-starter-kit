@@ -58,7 +58,7 @@ return [
     'impersonation' => [
         'action' => 'Impersonate',
         'heading' => 'Impersonate :name?',
-        'description' => 'You will use the app as this user. Each change you make records you as the impersonator. Enter your password to continue.',
+        'description' => 'You will use the app as this user. Each change you make records you as the impersonator.',
         'by' => 'Impersonated by :name',
         'stop' => 'Stop impersonating',
     ],
@@ -66,7 +66,7 @@ return [
         'title' => 'Deactivation',
         'action' => 'Deactivate',
         'heading' => 'Deactivate :name?',
-        'description' => 'Their sessions end, and they cannot sign in until they are activated. Enter the reason and your password to continue.',
+        'description' => 'Their sessions end, and they cannot sign in until they are activated. Enter the reason to continue.',
         'reason' => 'Reason',
         'deactivated_at' => 'Deactivated at',
         'done' => 'The user is deactivated.',
@@ -74,7 +74,7 @@ return [
     'activation' => [
         'action' => 'Activate',
         'heading' => 'Activate :name?',
-        'description' => 'The user can sign in again. Enter your password to continue.',
+        'description' => 'The user can sign in again.',
         'done' => 'The user is activated.',
     ],
     'verify' => [

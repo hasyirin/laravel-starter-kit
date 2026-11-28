@@ -11,9 +11,17 @@ The Security tab of the settings page asks for identity confirmation when it ope
 - Open the passkey modal, and remove a passkey.
 - End a session, or end all other sessions.
 
+Three dialogs ask for identity confirmation when they open, and again when the action runs:
+
+- Deactivate or activate a user, in `App\Livewire\Pages\Internal\Controls\User\StatusModal`. It is on the user page.
+- Start an impersonation, in `App\Livewire\Pages\Internal\Controls\User\ImpersonateModal`. It is on the users index and on the user page.
+- Delete your own account, in `App\Livewire\Settings\DeleteUserForm`. It is in the Account tab of the settings page.
+
 Staff also confirm their identity before they end a session, or all sessions, of another user. They do this in the Sessions tab of the internal user page. The table is `App\Livewire\DataTables\Internal\User\SessionDataTable`. It extends `App\Livewire\DataTables\SessionDataTable`, which checks `identityConfirmed()` in each end action.
 
-If the person has not confirmed, the person goes to the identity confirmation page. This is the `password.confirm` route of Fortify. After the confirmation, the person returns to the page of the action. For the settings page, this is the Security tab of the same area. For staff, it is the Sessions tab of the user page. See [Routes and Access Areas](routing.md#how-a-tab-protects-its-content) and [Sessions](sessions.md).
+If the person has not confirmed, the person goes to the identity confirmation page. This is the `password.confirm` route of Fortify. After the confirmation, the person returns to the page of the action. For the security actions of the settings page, this is the Security tab of the same area. For the staff session table, it is the Sessions tab of the user page. See [Routes and Access Areas](routing.md#how-a-tab-protects-its-content) and [Sessions](sessions.md).
+
+For the three dialogs, a recent confirmation counts. The two staff dialogs return to the same internal page: the users index, or the user page. The user page can also be under a role, organization, department or branch. `DeleteUserForm` returns to the Account tab of the same area.
 
 ## Kit Methods
 
@@ -28,7 +36,7 @@ The identity confirmation page shows only the methods that the person at the bro
 
 During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The identity confirmation page says that no method is available.
 
-`StartImpersonation` and `StopImpersonation` call `IdentityConfirmation::forget()`. A confirmation never carries from one person to the other.
+`StartImpersonation` and `StopImpersonation` call `IdentityConfirmation::forget()`. A confirmation never carries from one person to the other. `ImpersonateModal` checks the confirmation before `StartImpersonation` forgets it. `DeleteUserForm` answers 403 during an impersonation, so an impersonator cannot delete the account of the impersonated user.
 
 ## Use It in a Livewire Component
 
@@ -69,6 +77,8 @@ protected function confirmationReturnUrl(): string
     return url()->query(Livewire::originalUrl(), ['tab' => 'sessions']);
 }
 ```
+
+`StatusModal` and `ImpersonateModal` return `Livewire::originalUrl()`, the page that holds the dialog.
 
 ## Session Data
 
@@ -181,3 +191,6 @@ if (! $this->identityConfirmed(SsoConfirmationMethod::Sso)) {
 2. Rename the uses of the old trait ConfirmsPassword to `ConfirmsIdentity`. Rename the methods: passwordConfirmed becomes `identityConfirmed()`, and ensurePasswordConfirmed becomes `ensureIdentityConfirmed()`. The method passwordReturnUrl becomes `confirmationReturnUrl()`. An app override of the old name gives no PHP error, and then the user returns to the Security tab. So rename every override.
 3. The view and the lang file moved from confirm-password to `confirm-identity`. Move your changes to the new files, `resources/views/livewire/auth/confirm-identity.blade.php` and `lang/en/auth/confirm-identity.php`. Do the same for `lang/ms`.
 4. The lang key user/passkeys.confirm.separator is gone. The identity confirmation page uses `auth/confirm-identity.separator`.
+5. The three dialogs lost their password field, and the three components lost the password property. If an app changed these views or the four lang texts, remove the password field and the password wording from them.
+    - The views are `resources/views/livewire/pages/internal/controls/user/status-modal.blade.php`, `resources/views/livewire/pages/internal/controls/user/impersonate-modal.blade.php`, and `resources/views/livewire/settings/delete-user-form.blade.php`.
+    - The texts are `user/users.impersonation.description`, `user/users.deactivation.description`, `user/users.activation.description`, and `user/settings.delete_account.confirm.description`.

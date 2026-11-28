@@ -135,7 +135,7 @@ One route cannot carry a rule for each tab. So the route of the page has no rule
 
 The Fortify routes that do the same work as the Security tab also need a verified email address and phone number. See [Routes and Access Areas](#routes-and-access-areas).
 
-The Account tab has no rule, so a user with an unverified email address can also delete the account. The dialog of `DeleteUserForm` asks for the current password first.
+The Account tab has no rule, so a user with an unverified email address can also delete the account. The dialog of `DeleteUserForm` needs identity confirmation. See [Identity Confirmation](identity-confirmation.md).
 
 `RequiresVerification` runs at the start of every request of the component. It runs after the `boot()` method of the component, and before `mount()`, the hydrate hooks, each action, and the render. For the snapshot of a lazy or deferred placeholder, `boot()` does not run. The check then runs before each property update, action, event listener, and the render. It sends the request through `EnsureEmailIsVerified` and `EnsurePhoneIsVerified`, and it passes only when both call the next step. Otherwise it throws the response of the middleware, such as the redirect to the email or phone verification page. Know these limits:
 

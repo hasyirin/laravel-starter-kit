@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
+use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
@@ -20,19 +21,18 @@ beforeEach(function (): void {
     $this->actingAs($this->actor);
 });
 
-test('staff deactivate a user with a reason and their password', function (): void {
+test('staff deactivate a user with a reason after identity confirmation', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => time()]);
     $user = User::factory()->create();
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->call('show')
         ->assertSet('showing', true)
         ->set('reason', 'Left the organization.')
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertHasNoErrors()
         ->assertSet('showing', false)
         ->assertSet('reason', '')
-        ->assertSet('password', '')
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'The user is deactivated.')
         ->assertDispatchedTo(Show::class, 'refresh');
 
@@ -42,16 +42,15 @@ test('staff deactivate a user with a reason and their password', function (): vo
         ->and($user->action(Act::Deactivate)?->actor_id)->toBe($this->actor->id);
 });
 
-test('staff activate a deactivated user with their password', function (): void {
+test('staff activate a deactivated user after identity confirmation', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => time()]);
     $user = User::factory()->deactivated()->create();
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->call('show')
-        ->set('password', 'password')
         ->call('activate')
         ->assertHasNoErrors()
         ->assertSet('showing', false)
-        ->assertSet('password', '')
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'The user is activated.')
         ->assertDispatchedTo(Show::class, 'refresh');
 
@@ -60,7 +59,79 @@ test('staff activate a deactivated user with their password', function (): void 
         ->and($user->deactivation_reason)->toBeNull();
 });
 
+test('staff without a password deactivate and activate a user after identity confirmation', function (): void {
+    $this->actor->setRawAttributes([...$this->actor->getAttributes(), 'password' => null]);
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->create();
+
+    Livewire::test(StatusModal::class, ['user' => $user])
+        ->call('show')
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate')
+        ->assertHasNoErrors();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Deactivated);
+
+    Livewire::test(StatusModal::class, ['user' => $user->fresh()])
+        ->call('show')
+        ->call('activate')
+        ->assertHasNoErrors();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('the modal asks for identity confirmation before it opens', function (): void {
+    Livewire::test(StatusModal::class, ['user' => User::factory()->create()])
+        ->call('show')
+        ->assertRedirect(route('password.confirm'))
+        ->assertSet('showing', false);
+});
+
+test('the identity confirmation check runs before the reason is validated', function (): void {
+    $user = User::factory()->create();
+
+    Livewire::test(StatusModal::class, ['user' => $user])
+        ->set('reason', '')
+        ->call('deactivate')
+        ->assertRedirect(route('password.confirm'))
+        ->assertHasNoErrors();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('an expired identity confirmation deactivates and activates nothing', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);
+    $user = User::factory()->create();
+    $deactivated = User::factory()->deactivated()->create();
+
+    Livewire::test(StatusModal::class, ['user' => $user])
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate')
+        ->assertRedirect(route('password.confirm'));
+
+    Livewire::test(StatusModal::class, ['user' => $deactivated])
+        ->call('activate')
+        ->assertRedirect(route('password.confirm'));
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active)
+        ->and($deactivated->fresh()->status)->toBe(UserStatus::Deactivated);
+});
+
+test('after identity confirmation staff come back to the same user page', function (): void {
+    grantPermissions($this->actor, 'internal.controls.roles.view');
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    $url = route('internal.controls.roles.users.show', [$role, $user]);
+    $page = $this->get($url)->assertOk();
+
+    callLivewireAction($page, 'pages.internal.controls.user.status-modal', 'show')->assertOk();
+
+    expect(session('url.intended'))->toBe($url);
+});
+
 test('the modal asks for a reason only to deactivate', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+
     Livewire::test(StatusModal::class, ['user' => User::factory()->create()])
         ->call('show')
         ->assertSee(__('user/users.deactivation.reason'))
@@ -72,39 +143,13 @@ test('the modal asks for a reason only to deactivate', function (): void {
         ->assertSee(__('user/users.activation.action'));
 });
 
-test('a wrong password deactivates nothing', function (): void {
-    $user = User::factory()->create();
-
-    Livewire::test(StatusModal::class, ['user' => $user])
-        ->call('show')
-        ->set('reason', 'Left the organization.')
-        ->set('password', 'wrong-password')
-        ->call('deactivate')
-        ->assertHasErrors(['password' => 'current_password'])
-        ->assertSet('showing', true);
-
-    expect($user->fresh()->status)->toBe(UserStatus::Active);
-});
-
-test('a wrong password activates nothing', function (): void {
-    $user = User::factory()->deactivated()->create();
-
-    Livewire::test(StatusModal::class, ['user' => $user])
-        ->call('show')
-        ->set('password', 'wrong-password')
-        ->call('activate')
-        ->assertHasErrors(['password' => 'current_password']);
-
-    expect($user->fresh()->status)->toBe(UserStatus::Deactivated);
-});
-
 test('the reason must be given and at most 1000 characters', function (string $reason, string $message): void {
+    $this->withSession(['auth.password_confirmed_at' => time()]);
     $user = User::factory()->create();
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->call('show')
         ->set('reason', $reason)
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertHasErrors('reason')
         ->assertSee($message);
@@ -116,36 +161,43 @@ test('the reason must be given and at most 1000 characters', function (string $r
 ]);
 
 test('a reason of 1000 characters is accepted', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => time()]);
     $user = User::factory()->create();
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->call('show')
         ->set('reason', str_repeat('a', 1000))
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertHasNoErrors();
 
     expect($user->fresh()->status)->toBe(UserStatus::Deactivated);
 });
 
-test('during an impersonation the modal checks the password of the impersonated user', function (): void {
-    Impersonation::begin(User::factory()->create(['password' => 'impersonator-password']), route('dashboard'));
+test('during an impersonation the modal asks the impersonator for identity confirmation', function (): void {
+    Impersonation::begin(User::factory()->create(), route('dashboard'));
     $user = User::factory()->create();
 
-    $modal = Livewire::test(StatusModal::class, ['user' => $user])
-        ->call('show')
+    Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')
-        ->set('password', 'impersonator-password')
         ->call('deactivate')
-        ->assertHasErrors(['password' => 'current_password']);
+        ->assertRedirect(route('password.confirm'));
 
     expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
 
-    $modal->set('password', 'password')
+test('during an impersonation staff deactivate a user after identity confirmation', function (): void {
+    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->create();
+
+    Livewire::test(StatusModal::class, ['user' => $user])
+        ->set('reason', 'Left the organization.')
         ->call('deactivate')
         ->assertHasNoErrors();
 
-    expect($user->fresh()->status)->toBe(UserStatus::Deactivated);
+    $user->refresh();
+    expect($user->status)->toBe(UserStatus::Deactivated)
+        ->and($user->action(Act::Deactivate)?->actor_id)->toBe($this->actor->id);
 });
 
 test('the modal is forbidden without update-status', function (): void {
@@ -157,12 +209,10 @@ test('the modal is forbidden without update-status', function (): void {
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertForbidden();
 
     Livewire::test(StatusModal::class, ['user' => $deactivated])
-        ->set('password', 'password')
         ->call('activate')
         ->assertForbidden();
 
@@ -177,7 +227,6 @@ test('staff cannot deactivate themselves, also with bypass', function (bool $byp
 
     Livewire::test(StatusModal::class, ['user' => $this->actor])
         ->set('reason', 'Left the organization.')
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertForbidden();
 
@@ -192,12 +241,10 @@ test('staff without bypass cannot deactivate or activate a user with bypass', fu
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')
-        ->set('password', 'password')
         ->call('deactivate')
         ->assertForbidden();
 
     Livewire::test(StatusModal::class, ['user' => $deactivated])
-        ->set('password', 'password')
         ->call('activate')
         ->assertForbidden();
 

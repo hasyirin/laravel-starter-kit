@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'carbon_copies' => 'Salinan kepada:',
+    'carbon_copies' => 's.k.',
     'choose_signer' => 'Tiada penandatangan',
     'choose_type' => 'Pilih jenis surat',
     'computer_signed' => 'Surat ini adalah cetakan komputer. Tandatangan tidak diperlukan.',

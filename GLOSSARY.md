@@ -281,8 +281,8 @@ _Avoid_: Kop surat, header
 _Malay_: Kepala surat
 
 **Carbon copy**:
-A party who gets a copy of a letter. The letter lists its carbon copies after the signature.
-_Avoid_: CC, s.k.
+A party who gets a copy of a letter. The letter lists its carbon copies after the signature. A printed Malay letter shows the list under the label "s.k.".
+_Avoid_: CC
 _Malay_: Salinan kepada
 
 **Reference number**:

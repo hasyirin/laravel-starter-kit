@@ -25,6 +25,9 @@ use Spatie\ModelStates\StateConfig;
  * @template TModel of Model
  *
  * @extends \Spatie\ModelStates\State<TModel>
+ *
+ * @method string color()
+ * @method string label()
  */
 abstract class State extends \Spatie\ModelStates\State implements HasColor, HasLabel
 {
@@ -52,7 +55,15 @@ abstract class State extends \Spatie\ModelStates\State implements HasColor, HasL
     public static function options(): Collection
     {
         return collect(static::getStateMapping()->all())
-            ->mapWithKeys(fn (mixed $state, mixed $name): array => [(string) $name => new (static::classOf((string) $state))(null)->label()]);
+            ->mapWithKeys(self::labelOption(...));
+    }
+
+    /**
+     * @return array<string, Htmlable|string>
+     */
+    private static function labelOption(mixed $state, mixed $name): array
+    {
+        return [(string) $name => new (static::classOf((string) $state))(null)->label()];
     }
 
     public static function abilityTo(string $from, string $to): string

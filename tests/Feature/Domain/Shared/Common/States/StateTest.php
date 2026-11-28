@@ -19,6 +19,7 @@ use Tests\Fixtures\States\Ticket\Open;
 use Tests\Fixtures\States\Ticket\Rejected;
 use Tests\Fixtures\States\Ticket\Returned;
 use Tests\Fixtures\States\Ticket\TicketState;
+use Tests\Fixtures\Support\TicketBadge;
 
 beforeEach(function (): void {
     Schema::create('tickets', function (Blueprint $table): void {
@@ -69,6 +70,13 @@ test('the label is the headline of the class name, and a state can change it', f
 test('the color is gray, and a state can change it', function (): void {
     expect(new Open(null)->color())->toBe('gray')
         ->and(new Approved(null)->color())->toBe('green');
+});
+
+test('code that takes the base state gets the label and the color of the concrete state', function (): void {
+    $badge = new TicketBadge;
+
+    expect($badge->label(new Rejected(null)))->toBe('Turned Down')
+        ->and($badge->color(new Approved(null)))->toBe('green');
 });
 
 test('the options are the labels of the states by name', function (): void {

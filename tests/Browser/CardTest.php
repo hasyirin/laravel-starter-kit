@@ -69,3 +69,18 @@ test('a folded card opens when the browser rejects a field inside it', function 
         return await until(() => opened('Company'));
         SCRIPT)))->toBeTrue();
 });
+
+test('a malformed fragment leaves a card with its default fold', function (): void {
+    $page = visit('/docs/components/card');
+
+    // The browser plugin drops the fragment of a URL, so the test sets it and reloads the page.
+    $page->script('history.replaceState(null, "", "#%E0%A4%A"); setTimeout(() => location.reload())');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        await until(() => performance.getEntriesByType('navigation')[0].type === 'reload' && document.readyState === 'complete');
+
+        return await until(() => folded('Notes') && opened('Address'));
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});

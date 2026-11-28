@@ -23,8 +23,8 @@ use Webauthn\CredentialRecord;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 dataset('failed passkey checks', [
-    'a wrong signature' => [0, false],
-    'a replayed counter' => [5, true],
+    'a wrong signature' => ['storedCounter' => 0, 'signedRight' => false],
+    'a replayed counter' => ['storedCounter' => 5, 'signedRight' => true],
 ]);
 
 beforeEach(function (): void {
@@ -165,7 +165,7 @@ test('a right passkey of a deactivated user is refused as not active and records
     ]);
 });
 
-test('a passkey assertion that fails the check records one failed passkey entry of the passkey user after the rollback', function (int $storedCounter, bool $signedRight): void {
+test('a failed passkey sign-in returns a credential validation error, reports nothing, and records one failed passkey entry of the passkey user', function (int $storedCounter, bool $signedRight): void {
     $user = User::factory()->create();
     $key = passkeySigningKey();
     $passkey = storeSigningPasskey($user, $key, 'credential-1', $storedCounter);
@@ -243,7 +243,7 @@ test('a failed passkey confirmation of a signed-in user records nothing', functi
     expect(SignInEntry::query()->count())->toBe(0);
 });
 
-test('a failed passkey confirmation records no confirmation by any method', function (int $storedCounter, bool $signedRight): void {
+test('a failed passkey confirmation returns a credential validation error, reports nothing, and records no confirmation by any method', function (int $storedCounter, bool $signedRight): void {
     $user = User::factory()->create();
     $key = passkeySigningKey();
     storeSigningPasskey($user, $key, 'credential-1', $storedCounter);

@@ -6,9 +6,9 @@ namespace App\Domain\User\Actions\SignInLog;
 
 use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\Shared\Common\Support\AuditLog;
+use App\Domain\User\Contracts\Enums\IsSignInMethod;
+use App\Domain\User\Contracts\Enums\IsSignInResult;
 use App\Domain\User\Enums\SignInEvent;
-use App\Domain\User\Enums\SignInMethod;
-use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
@@ -19,9 +19,9 @@ class RecordSignInEntry
 
     public function execute(
         SignInEvent $event,
-        ?SignInResult $result = null,
+        ?IsSignInResult $result = null,
         ?User $user = null,
-        ?SignInMethod $method = null,
+        ?IsSignInMethod $method = null,
         bool $twoFactor = false,
         ?UserSession $session = null,
         ?User $endedBy = null,

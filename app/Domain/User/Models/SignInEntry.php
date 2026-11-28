@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\User\Models;
 
 use App\Domain\Shared\Common\Models\Model;
+use App\Domain\User\Casts\AsSignInMethod;
+use App\Domain\User\Casts\AsSignInResult;
+use App\Domain\User\Contracts\Enums\IsSignInMethod;
+use App\Domain\User\Contracts\Enums\IsSignInResult;
 use App\Domain\User\Enums\SignInEvent;
-use App\Domain\User\Enums\SignInMethod;
-use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Factories\SignInEntryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,8 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property SignInEvent $event
- * @property SignInResult|null $result
- * @property SignInMethod|null $method
+ * @property IsSignInResult|null $result
+ * @property IsSignInMethod|null $method
  * @property bool $two_factor
  * @property int|null $user_id
  * @property int|null $impersonator_id
@@ -50,8 +52,8 @@ class SignInEntry extends Model
     {
         return [
             'event' => SignInEvent::class,
-            'result' => SignInResult::class,
-            'method' => SignInMethod::class,
+            'result' => AsSignInResult::class,
+            'method' => AsSignInMethod::class,
             'two_factor' => 'boolean',
         ];
     }
@@ -83,6 +85,24 @@ class SignInEntry extends Model
     public function endedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ended_by_id')->withTrashed();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function attributesToArray(): array
+    {
+        $attributes = collect(parent::attributesToArray());
+
+        // The casts read a known value as an enum case and an unknown value as null.
+        // toArray() and the archive of pruned entries keep the stored text.
+        $stored = collect($this->getAttributes())
+            ->only(['result', 'method'])
+            ->intersectByKeys($attributes);
+
+        return $attributes
+            ->merge($stored)
+            ->all();
     }
 
     protected function shouldLogEvent(string $eventName): bool

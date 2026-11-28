@@ -7,10 +7,9 @@ namespace App\Domain\User\Enums;
 use App\Domain\Shared\Common\Concerns\Enums\EnumExtension;
 use App\Domain\Shared\Common\Concerns\Enums\InteractsWithColor;
 use App\Domain\Shared\Common\Concerns\Enums\InteractsWithLabel;
-use App\Domain\Shared\Common\Contracts\Enums\HasColor;
-use App\Domain\Shared\Common\Contracts\Enums\HasLabel;
+use App\Domain\User\Contracts\Enums\IsSignInResult;
 
-enum SignInResult: string implements HasColor, HasLabel
+enum SignInResult: string implements IsSignInResult
 {
     use EnumExtension, InteractsWithColor, InteractsWithLabel;
 

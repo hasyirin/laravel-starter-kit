@@ -32,6 +32,18 @@ test('pruning archives the old entries with what their rows hold, then deletes t
     $this->assertModelExists($recent);
 });
 
+test('pruning archives the stored text of a result and a method that no listed enum knows', function (): void {
+    Storage::fake('local');
+    config(['system.sign_in_log.archive_disk' => 'local']);
+    $entry = SignInEntry::factory()->create(['created_at' => '2026-01-01 00:00:00']);
+    SignInEntry::query()->whereKey($entry->id)->toBase()->update(['result' => 'two_factor_required', 'method' => 'sso']);
+
+    PruneSignInLog::make()->execute(CarbonImmutable::parse('2026-02-01 00:00:00'), 100);
+
+    $archived = json_decode((string) Storage::disk('local')->get(collect(Storage::disk('local')->files('sign-in-log'))->sole()), true);
+    expect($archived)->toMatchArray(['id' => $entry->id, 'result' => 'two_factor_required', 'method' => 'sso']);
+});
+
 test('pruning stops at the limit', function (): void {
     Storage::fake('local');
     SignInEntry::factory()->count(3)->create(['created_at' => '2026-01-01 00:00:00']);

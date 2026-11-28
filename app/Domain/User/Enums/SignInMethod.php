@@ -6,9 +6,9 @@ namespace App\Domain\User\Enums;
 
 use App\Domain\Shared\Common\Concerns\Enums\EnumExtension;
 use App\Domain\Shared\Common\Concerns\Enums\InteractsWithLabel;
-use App\Domain\Shared\Common\Contracts\Enums\HasLabel;
+use App\Domain\User\Contracts\Enums\IsSignInMethod;
 
-enum SignInMethod: string implements HasLabel
+enum SignInMethod: string implements IsSignInMethod
 {
     use EnumExtension, InteractsWithLabel;
 

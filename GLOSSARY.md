@@ -223,6 +223,16 @@ One event in the sign-in log: the user if known, the event, the result, the time
 _Avoid_: Login entry, log entry
 _Malay_: Entri log masuk
 
+**Sign-in method**:
+The way a user proves who they are at a sign-in, for example a password, a passkey, or an identity provider outside the app. The kit has its own methods, and an app can add more.
+_Avoid_: Login type, auth method, provider
+_Malay_: Kaedah log masuk
+
+**Sign-in result**:
+How a sign-in attempt ended, for example signed in, wrong password, or locked out. The kit has its own results, and an app can add more.
+_Avoid_: Outcome, status
+_Malay_: Keputusan log masuk
+
 ### Letters
 
 **Letter**:

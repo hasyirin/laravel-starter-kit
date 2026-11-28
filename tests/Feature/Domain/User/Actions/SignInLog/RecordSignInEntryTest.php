@@ -8,6 +8,8 @@ use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use Tests\Fixtures\Enums\SsoSignInMethod;
+use Tests\Fixtures\Enums\SsoSignInResult;
 
 test('recording a sign-in writes one entry with the user, the method, the impersonator and where the request came from', function (): void {
     $user = User::factory()->create();
@@ -78,5 +80,21 @@ test('an entry about a session takes the user, the impersonator and the place of
         'ip_address' => '192.0.2.10',
         'user_agent' => 'Firefox/140.0',
         'trace_id' => 'trace-123',
+    ]);
+});
+
+test('a result and a method of listed app enums are recorded and read back as the same cases', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
+    config()->set('system.sign_in_log.results', [SignInResult::class, SsoSignInResult::class]);
+
+    $user = User::factory()->create();
+
+    $entry = RecordSignInEntry::make()->execute(SignInEvent::FailedSignIn, SsoSignInResult::TwoFactorRequired, $user, SsoSignInMethod::Sso);
+
+    expect($entry->fresh()?->only('event', 'result', 'method', 'user_id'))->toBe([
+        'event' => SignInEvent::FailedSignIn,
+        'result' => SsoSignInResult::TwoFactorRequired,
+        'method' => SsoSignInMethod::Sso,
+        'user_id' => $user->id,
     ]);
 });

@@ -60,3 +60,12 @@ test('the table loads no user or impersonator, because it shows neither', functi
     expect($queries)->not->toBeEmpty()
         ->and($queries->filter(fn (string $sql): bool => str($sql)->isMatch("/from\\W+$users\\W/i")))->toBeEmpty();
 });
+
+test('the table shows the stored value of a result or method no registered enum knows', function (): void {
+    $entry = SignInEntry::factory()->forUser($this->user)->create();
+    SignInEntry::query()->whereKey($entry->id)->toBase()->update(['result' => 'legacy_result', 'method' => 'legacy_method']);
+
+    Livewire::test(SignInLogDataTable::class)
+        ->assertTableColumnFormattedStateSet('result', 'legacy_result', $entry)
+        ->assertTableColumnFormattedStateSet('method', 'legacy_method', $entry);
+});

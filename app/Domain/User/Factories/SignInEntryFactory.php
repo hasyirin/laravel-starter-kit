@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\User\Factories;
 
+use App\Domain\User\Contracts\Enums\IsSignInResult;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
@@ -37,7 +38,7 @@ class SignInEntryFactory extends Factory
         return $this->state(['user_id' => $user->id]);
     }
 
-    public function failed(SignInResult $result = SignInResult::WrongPassword): static
+    public function failed(IsSignInResult $result = SignInResult::WrongPassword): static
     {
         $failed = $this->state([
             'event' => SignInEvent::FailedSignIn,

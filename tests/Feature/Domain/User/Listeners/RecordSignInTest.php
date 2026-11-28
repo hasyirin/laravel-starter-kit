@@ -3,12 +3,17 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\User\Contracts\Enums\IsSignInMethod;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\SignInMethods;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Route;
+use Tests\Fixtures\Enums\SsoSignInMethod;
 
 test('a password sign-in records one sign-in entry with the password method', function (): void {
     $user = User::factory()->create();
@@ -104,3 +109,56 @@ test('a sign-in on another guard than the Fortify guard records nothing', functi
 
     expect(SignInEntry::query()->count())->toBe(0);
 });
+
+test('a sign-in records the method that the code named before it', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
+    $user = User::factory()->create();
+
+    SignInMethods::signingInWith(SsoSignInMethod::Sso);
+    auth()->guard('web')->login($user);
+
+    expect(SignInEntry::query()->sole()->method)->toBe(SsoSignInMethod::Sso);
+});
+
+test('a sign-in on a route that a listed app enum knows records the method of that enum', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
+    $user = User::factory()->create();
+    registerSignInRoute('sso.callback', $user);
+
+    $this->get('/sign-in-route-test')->assertNoContent();
+
+    expect(SignInEntry::query()->sole()->method)->toBe(SsoSignInMethod::Sso);
+});
+
+test('the method that the code named wins over the method of the route', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
+    $user = User::factory()->create();
+    registerSignInRoute('sso.callback', $user, SignInMethod::Passkey);
+
+    $this->get('/sign-in-route-test')->assertNoContent();
+
+    expect(SignInEntry::query()->sole()->method)->toBe(SignInMethod::Passkey);
+});
+
+test('a sign-in with no named method on a route that no listed enum knows records no method', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
+    $user = User::factory()->create();
+    registerSignInRoute('sso.start', $user);
+
+    $this->get('/sign-in-route-test')->assertNoContent();
+
+    expect(SignInEntry::query()->sole()->method)->toBeNull();
+});
+
+function registerSignInRoute(string $name, User $user, ?IsSignInMethod $named = null): void
+{
+    Route::middleware('web')->get('sign-in-route-test', function () use ($user, $named): Response {
+        if ($named instanceof IsSignInMethod) {
+            SignInMethods::signingInWith($named);
+        }
+
+        auth()->guard('web')->login($user);
+
+        return response()->noContent();
+    })->name($name);
+}

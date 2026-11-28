@@ -12,6 +12,7 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
 use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
 use Laravel\Passkeys\Support\WebAuthn;
@@ -20,6 +21,11 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\CredentialRecord;
 use Webauthn\TrustPath\EmptyTrustPath;
+
+dataset('failed passkey checks', [
+    'a wrong signature' => [0, false],
+    'a replayed counter' => [5, true],
+]);
 
 beforeEach(function (): void {
     $this->skipUnlessFeature(Feature::Passkeys);
@@ -164,10 +170,13 @@ test('a passkey assertion that fails the check records one failed passkey entry 
     $key = passkeySigningKey();
     $passkey = storeSigningPasskey($user, $key, 'credential-1', $storedCounter);
     $challenge = passkeyChallenge('passkey.login-options');
+    Exceptions::fake();
 
     $this->postJson(route('passkey.login'), passkeyAssertion('credential-1', $key, $challenge, signedRight: $signedRight))
-        ->assertServerError();
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['credential' => __('Unable to verify passkey. Please try again.')]);
 
+    Exceptions::assertNothingReported();
     $this->assertGuest();
     expect($passkey->fresh()?->last_used_at)->toBeNull()
         ->and(SignInEntry::query()->sole()->only('event', 'result', 'method', 'user_id'))->toBe([
@@ -176,10 +185,7 @@ test('a passkey assertion that fails the check records one failed passkey entry 
             'method' => SignInMethod::Passkey,
             'user_id' => $user->id,
         ]);
-})->with([
-    'a wrong signature' => [0, false],
-    'a replayed counter' => [5, true],
-]);
+})->with('failed passkey checks');
 
 test('an unknown passkey records one failed passkey entry without a user', function (): void {
     $key = passkeySigningKey();
@@ -237,19 +243,22 @@ test('a failed passkey confirmation of a signed-in user records nothing', functi
     expect(SignInEntry::query()->count())->toBe(0);
 });
 
-test('a failed passkey confirmation records no confirmation by any method', function (): void {
+test('a failed passkey confirmation records no confirmation by any method', function (int $storedCounter, bool $signedRight): void {
     $user = User::factory()->create();
     $key = passkeySigningKey();
-    storeSigningPasskey($user, $key, 'credential-1');
+    storeSigningPasskey($user, $key, 'credential-1', $storedCounter);
     $this->actingAs($user);
     $challenge = passkeyChallenge('passkey.confirm-options');
+    Exceptions::fake();
 
-    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge, signedRight: false))
-        ->assertServerError();
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge, signedRight: $signedRight))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['credential' => __('Unable to verify passkey. Please try again.')]);
 
+    Exceptions::assertNothingReported();
     expect(session()->has('auth.identity_confirmed_at'))->toBeFalse()
         ->and(IdentityConfirmation::confirmed())->toBeFalse();
-});
+})->with('failed passkey checks');
 
 test('a passkey confirmation of a signed-in user records a confirmation by passkey', function (): void {
     $user = User::factory()->create();

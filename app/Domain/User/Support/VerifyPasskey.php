@@ -44,7 +44,9 @@ class VerifyPasskey extends BaseVerifyPasskey
                 );
             }
 
-            throw $exception;
+            throw_if($exception instanceof InvalidPasskeyException, $exception);
+
+            throw InvalidPasskeyException::make('Unable to verify passkey. Please try again.');
         }
 
         if ($user instanceof PasskeyUser) {

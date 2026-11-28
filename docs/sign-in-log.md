@@ -18,7 +18,7 @@ The quoted words are the result, or the event for an entry with no result.
 | No user matches the sign-in. | "No matching user", with no user and no email address. |
 | A user types a wrong two-factor code. | "Wrong two-factor code". Each wrong code makes one entry. |
 | A user signs in with a passkey. | "Signed in", method Passkey. |
-| The check of a passkey fails. | "Passkey failed". The response is still a server error. Issue #68 tracks this. |
+| The check of a passkey fails. | "Passkey failed". The response is a validation error on the passkey. |
 | The rate limit of the login, the two-factor code, or the passkeys at sign-in locks a user out. | One "locked out" entry for each lockout window. |
 | A person or an Action class ends a session. | "Session ended". The entry names who ended it, if anyone was signed in. |
 | Staff deactivate a user. | One "session ended" entry for each session of the user. Each entry names the staff member. |

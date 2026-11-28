@@ -202,6 +202,7 @@ return [
         'post_office_id' => 'bandar',
         'postcode' => 'poskod',
         'rate_limit_per_minute' => 'had panggilan',
+        'reason' => 'sebab',
         'reference_number' => 'nombor rujukan',
         'roles' => 'peranan',
         'roles.*' => 'peranan',

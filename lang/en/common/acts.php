@@ -11,4 +11,8 @@ return [
         'label' => 'Sign',
         'by' => 'Signed by',
     ],
+    'deactivate' => [
+        'label' => 'Deactivate',
+        'by' => 'Deactivated by',
+    ],
 ];

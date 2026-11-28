@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\Shared\Permission\Seeders\RoleSeeder;
+use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Livewire\DataTables\Internal\UserDataTable;
 use App\Livewire\Pages\Internal\Controls\User\ImpersonateModal;
 use Filament\Actions\Testing\TestAction;
+use Filament\Tables\Columns\TextColumn;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -125,3 +127,51 @@ test('the list finds a user by phone number', function (): void {
         ->assertCanSeeTableRecords([$user])
         ->assertCanNotSeeTableRecords([$other]);
 });
+
+test('the list shows the status as a label in the color of the status', function (): void {
+    $active = User::factory()->create();
+    $deactivated = User::factory()->deactivated()->create();
+
+    Livewire::test(UserDataTable::class)
+        ->assertTableColumnFormattedStateSet('status', 'Active', $active)
+        ->assertTableColumnFormattedStateSet('status', 'Deactivated', $deactivated)
+        ->assertTableColumnExists('status', fn (TextColumn $column): bool => $column->isBadge() && $column->getColor($column->getState()) === UserStatus::Active->getColor(), $active)
+        ->assertTableColumnExists('status', fn (TextColumn $column): bool => $column->getColor($column->getState()) === UserStatus::Deactivated->getColor(), $deactivated);
+});
+
+test('the status filter keeps only the users with the chosen status', function (): void {
+    $active = User::factory()->create();
+    $deactivated = User::factory()->deactivated()->create();
+
+    Livewire::test(UserDataTable::class)
+        ->filterTable('status', UserStatus::Deactivated->value)
+        ->assertCanSeeTableRecords([$deactivated])
+        ->assertCanNotSeeTableRecords([$active, $this->actor])
+        ->filterTable('status', UserStatus::Active->value)
+        ->assertCanSeeTableRecords([$active, $this->actor])
+        ->assertCanNotSeeTableRecords([$deactivated]);
+});
+
+test('a status filter with an unknown value matches no user', function (string $property, mixed $value): void {
+    User::factory()->create();
+    User::factory()->deactivated()->create();
+
+    Livewire::test(UserDataTable::class)
+        ->set($property, $value)
+        ->assertOk()
+        ->assertCountTableRecords(0);
+})->with([
+    'an unknown status' => ['tableFilters.status.value', 'suspended'],
+    'a list for the value' => ['tableFilters.status.value', ['deactivated']],
+    'text for the state' => ['tableFilters.status', 'x'],
+]);
+
+test('a blank status filter keeps every user', function (?string $value): void {
+    $active = User::factory()->create();
+    $deactivated = User::factory()->deactivated()->create();
+
+    Livewire::test(UserDataTable::class)
+        ->set('tableFilters.status.value', $value)
+        ->assertOk()
+        ->assertCanSeeTableRecords([$active, $deactivated, $this->actor]);
+})->with(['null' => [null], 'an empty string' => ['']]);

@@ -11,4 +11,8 @@ return [
         'label' => 'Tandatangan',
         'by' => 'Ditandatangani oleh',
     ],
+    'deactivate' => [
+        'label' => 'Nyahaktifkan',
+        'by' => 'Dinyahaktifkan oleh',
+    ],
 ];

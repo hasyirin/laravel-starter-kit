@@ -40,7 +40,7 @@ class SendPasswordResetCode
 
     private function send(#[SensitiveParameter] string $phone): void
     {
-        $user = User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->first();
+        $user = User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->whereNull('deactivated_at')->first();
 
         if (! $user instanceof User) {
             return;

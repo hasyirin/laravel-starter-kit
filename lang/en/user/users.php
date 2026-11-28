@@ -18,6 +18,11 @@ return [
     'no_phone' => 'No phone number',
     'unverified' => 'Unverified',
     'mark_as_verified' => 'Mark as verified',
+    'status' => 'Status',
+    'statuses' => [
+        'active' => 'Active',
+        'deactivated' => 'Deactivated',
+    ],
     'tabs' => [
         'passkeys' => 'Passkeys',
         'audit' => 'Audit',
@@ -56,6 +61,21 @@ return [
         'description' => 'You will use the app as this user. Each change you make records you as the impersonator. Enter your password to continue.',
         'by' => 'Impersonated by :name',
         'stop' => 'Stop impersonating',
+    ],
+    'deactivation' => [
+        'title' => 'Deactivation',
+        'action' => 'Deactivate',
+        'heading' => 'Deactivate :name?',
+        'description' => 'Their sessions end, and they cannot sign in until they are activated. Enter the reason and your password to continue.',
+        'reason' => 'Reason',
+        'deactivated_at' => 'Deactivated at',
+        'done' => 'The user is deactivated.',
+    ],
+    'activation' => [
+        'action' => 'Activate',
+        'heading' => 'Activate :name?',
+        'description' => 'The user can sign in again. Enter your password to continue.',
+        'done' => 'The user is activated.',
     ],
     'verify' => [
         'heading' => 'Mark the email as verified?',

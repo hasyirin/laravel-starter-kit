@@ -29,7 +29,7 @@ class ConfirmPasswordResetCode
     {
         SmsPasswordResetLock::ensureOpen($phone);
 
-        $user = User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->first();
+        $user = User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->whereNull('deactivated_at')->first();
 
         if (! SmsCode::forPasswordReset($phone)->check($code) || ! $user instanceof User) {
             SmsPasswordResetLock::countWrongCode($phone);

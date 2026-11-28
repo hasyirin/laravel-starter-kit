@@ -54,6 +54,14 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function deactivated(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'deactivated_at' => now(),
+            'deactivation_reason' => fake()->sentence(),
+        ]);
+    }
+
     public function withTwoFactor(): static
     {
         return $this->state(fn (array $attributes): array => [

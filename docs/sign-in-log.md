@@ -12,12 +12,16 @@ The quoted words are the result, or the event for an entry with no result.
 | A user signs in with a password and a right two-factor code. | One "signed in" entry at the end, with the two-factor mark. |
 | A password is right, but the two-factor code is still to come. | No entry. |
 | The password is wrong. | "Wrong password". |
+| A deactivated user gives the right password. | "Account not active", method Password. This holds before the two-factor code page too. |
+| A deactivated user gives a right two-factor code. | "Account not active", method Password, with the two-factor mark. |
+| A deactivated user signs in with a valid passkey. | "Account not active", method Passkey. |
 | No user matches the sign-in. | "No matching user", with no user and no email address. |
 | A user types a wrong two-factor code. | "Wrong two-factor code". Each wrong code makes one entry. |
 | A user signs in with a passkey. | "Signed in", method Passkey. |
 | The check of a passkey fails. | "Passkey failed". The response is still a server error. Issue #68 tracks this. |
 | The rate limit of the login, the two-factor code, or the passkeys at sign-in locks a user out. | One "locked out" entry for each lockout window. |
 | A person or an Action class ends a session. | "Session ended". The entry names who ended it, if anyone was signed in. |
+| Staff deactivate a user. | One "session ended" entry for each session of the user. Each entry names the staff member. |
 | A session reaches the idle limit or the maximum. | "Session expired". |
 | A user signs out. | "Sign-out". |
 | An impersonator starts or stops an impersonation. | One entry for each. |
@@ -30,7 +34,7 @@ An entry of an impersonation start or stop names the impersonated user as its us
 `sign_in_entries` holds one row for each entry:
 
 - `event`: sign-in, failed sign-in, sign-out, impersonation started, impersonation stopped, session ended, or session expired.
-- `result`: signed in, wrong password, no matching user, wrong two-factor code, passkey failed, or locked out. An app can add its own results. A sign-out, an impersonation entry, and a session entry have no result.
+- `result`: signed in, wrong password, no matching user, wrong two-factor code, passkey failed, locked out, or account not active. An app can add its own results. A sign-out, an impersonation entry, and a session entry have no result.
 - `method`: Password or Passkey. An app can add its own methods. An entry can have no method.
 - `two_factor`: on when the entry is for a two-factor step.
 - `user_id` and `impersonator_id`. A row keeps its user after the user is deleted.

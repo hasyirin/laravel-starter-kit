@@ -14,6 +14,7 @@ enum Act: string implements HasLabel
 
     case Prepare = 'prepare';
     case Sign = 'sign';
+    case Deactivate = 'deactivate';
 
     public function label(): string
     {

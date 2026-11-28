@@ -19,6 +19,7 @@ enum SignInResult: string implements IsSignInResult
     case WrongTwoFactorCode = 'wrong_two_factor_code';
     case PasskeyFailed = 'passkey_failed';
     case LockedOut = 'locked_out';
+    case AccountNotActive = 'account_not_active';
 
     public function label(): string
     {
@@ -29,7 +30,7 @@ enum SignInResult: string implements IsSignInResult
     {
         return match ($this) {
             self::SignedIn => 'green',
-            self::WrongPassword, self::NoMatchingUser, self::WrongTwoFactorCode, self::PasskeyFailed, self::LockedOut => 'red',
+            self::WrongPassword, self::NoMatchingUser, self::WrongTwoFactorCode, self::PasskeyFailed, self::LockedOut, self::AccountNotActive => 'red',
         };
     }
 }

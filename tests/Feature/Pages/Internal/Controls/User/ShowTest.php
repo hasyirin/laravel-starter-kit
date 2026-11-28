@@ -9,13 +9,17 @@ use App\Domain\Shared\Permission\Models\Permission;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\Shared\Permission\Seeders\RoleSeeder;
+use App\Domain\User\Actions\Management\ActivateUser;
+use App\Domain\User\Actions\Management\DeactivateUser;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Livewire\Components\Option;
 use App\Livewire\Pages\Internal\Controls\User\ImpersonateModal;
 use App\Livewire\Pages\Internal\Controls\User\Show;
+use App\Livewire\Pages\Internal\Controls\User\StatusModal;
 use App\Livewire\Pages\Internal\Controls\User\Tabs;
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Js;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -52,6 +56,13 @@ function treeNames(array $node): array
         ->pluck('name')
         ->merge($childNames)
         ->all();
+}
+
+function deactivationBanner(string $html): ?string
+{
+    $banner = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('[data-test="deactivation"]');
+
+    return $banner?->textContent;
 }
 
 test('viewing a user needs view', function (): void {
@@ -646,4 +657,100 @@ test('the details leave out the email verification when email verification is of
     Livewire::test(Show::class, ['user' => User::factory()->unverified()->create()])
         ->assertDontSee(__('user/users.email_verified_at'))
         ->assertDontSee(__('user/users.verify.heading'));
+});
+
+test('the page of a deactivated user shows the status, and a banner with who deactivated the user, when, and why', function (): void {
+    context()->addHidden(['timezone' => 'Asia/Kuala_Lumpur', 'locale' => 'en-GB']);
+    $this->travelTo(CarbonImmutable::parse('2026-01-02 08:30', 'UTC'));
+    $staff = User::factory()->create(['name' => 'Siti Aminah']);
+    DeactivateUser::make()->execute($staff, $this->subject, 'Left the organization.');
+
+    $component = Livewire::test(Show::class, ['user' => $this->subject])
+        ->assertSeeInOrder([$this->subject->name, __('user/users.statuses.deactivated')]);
+
+    expect(deactivationBanner($component->html()))->toContain(
+        __('user/users.deactivation.title'),
+        __('common/acts.deactivate.by'),
+        'Siti Aminah',
+        __('user/users.deactivation.deactivated_at'),
+        '2 Jan 2026, 16:30',
+        __('user/users.deactivation.reason'),
+        'Left the organization.',
+    );
+});
+
+test('after activation the page shows no status and no deactivation banner', function (): void {
+    DeactivateUser::make()->execute(User::factory()->create(['name' => 'Siti Aminah']), $this->subject, 'Left the organization.');
+    ActivateUser::make()->execute(User::factory()->create(), $this->subject);
+
+    $component = Livewire::test(Show::class, ['user' => $this->subject->fresh()])
+        ->assertDontSee(__('user/users.statuses.deactivated'))
+        ->assertDontSee('Siti Aminah')
+        ->assertDontSee('Left the organization.');
+
+    expect(deactivationBanner($component->html()))->toBeNull();
+});
+
+test('the page shows the new status after the status modal changes it', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-status');
+
+    $page = Livewire::test(Show::class, ['user' => $this->subject])->assertDontSeeHtml('data-test="deactivation"');
+
+    DeactivateUser::make()->execute($this->actor, $this->subject, 'Left the organization.');
+
+    $page->dispatch('refresh')
+        ->assertSeeHtml('data-test="deactivation"')
+        ->assertSeeHtml('data-test="activate-button"');
+});
+
+test('the deactivate button shows only with update-status', function (): void {
+    $this->get(route('internal.controls.users.show', $this->subject))
+        ->assertDontSee('data-test="deactivate-button"', false)
+        ->assertDontSeeLivewire(StatusModal::class);
+
+    grantPermissions($this->actor, 'internal.controls.users.update-status');
+
+    $this->get(route('internal.controls.users.show', $this->subject))
+        ->assertSee('data-test="deactivate-button"', false)
+        ->assertDontSee('data-test="activate-button"', false)
+        ->assertSeeLivewire(StatusModal::class);
+});
+
+test('a deactivated user gets the activate button', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-status');
+    $subject = User::factory()->deactivated()->create();
+
+    $this->get(route('internal.controls.users.show', $subject))
+        ->assertSee('data-test="activate-button"', false)
+        ->assertDontSee('data-test="deactivate-button"', false);
+});
+
+test('the banner leaves out who deactivated the user when no action records it', function (): void {
+    $subject = User::factory()->deactivated()->create();
+
+    expect(deactivationBanner($this->get(route('internal.controls.users.show', $subject))->getContent()))
+        ->not->toBeNull()
+        ->not->toContain(__('common/acts.deactivate.by'));
+});
+
+test('your own page has no deactivate button, also with bypass', function (bool $bypass): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-status');
+
+    if ($bypass) {
+        grantPermissions($this->actor, 'bypass-authorization');
+    }
+
+    $this->get(route('internal.controls.users.show', $this->actor))
+        ->assertOk()
+        ->assertDontSee('data-test="deactivate-button"', false)
+        ->assertDontSeeLivewire(StatusModal::class);
+})->with(['without bypass' => false, 'with bypass' => true]);
+
+test('the page of a deactivated user has no impersonate button', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.impersonate');
+
+    $this->get(route('internal.controls.users.show', User::factory()->deactivated()->create()))
+        ->assertOk()
+        ->assertDontSee('data-test="impersonate-button"', false)
+        ->assertDontSeeLivewire(ImpersonateModal::class);
 });

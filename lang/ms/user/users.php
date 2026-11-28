@@ -18,6 +18,11 @@ return [
     'no_phone' => 'Tiada nombor telefon',
     'unverified' => 'Belum disahkan',
     'mark_as_verified' => 'Tandakan sebagai disahkan',
+    'status' => 'Status',
+    'statuses' => [
+        'active' => 'Aktif',
+        'deactivated' => 'Dinyahaktifkan',
+    ],
     'tabs' => [
         'passkeys' => 'Passkey',
         'audit' => 'Audit',
@@ -56,6 +61,21 @@ return [
         'description' => 'Anda akan menggunakan aplikasi sebagai pengguna ini. Setiap perubahan yang anda buat merekodkan anda sebagai penyamar. Masukkan kata laluan anda untuk meneruskan.',
         'by' => 'Disamar oleh :name',
         'stop' => 'Berhenti menyamar',
+    ],
+    'deactivation' => [
+        'title' => 'Penyahaktifan',
+        'action' => 'Nyahaktifkan',
+        'heading' => 'Nyahaktifkan :name?',
+        'description' => 'Sesi pengguna ini akan tamat, dan pengguna ini tidak boleh log masuk sehingga diaktifkan. Masukkan sebab dan kata laluan anda untuk meneruskan.',
+        'reason' => 'Sebab',
+        'deactivated_at' => 'Dinyahaktifkan pada',
+        'done' => 'Pengguna telah dinyahaktifkan.',
+    ],
+    'activation' => [
+        'action' => 'Aktifkan',
+        'heading' => 'Aktifkan :name?',
+        'description' => 'Pengguna ini boleh log masuk semula. Masukkan kata laluan anda untuk meneruskan.',
+        'done' => 'Pengguna telah diaktifkan.',
     ],
     'verify' => [
         'heading' => 'Tandakan e-mel sebagai disahkan?',

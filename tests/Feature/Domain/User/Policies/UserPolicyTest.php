@@ -73,7 +73,7 @@ test('updating a type needs the update permission for that type', function (stri
     grantPermissions($this->user, "internal.controls.users.update-{$type}");
 
     expect($this->user->can('update', [$this->other, $type]))->toBeTrue();
-})->with(['roles', 'permissions']);
+})->with(['roles', 'permissions', 'status']);
 
 test('delete needs the delete permission', function (): void {
     expect($this->user->can('delete', $this->other))->toBeFalse();
@@ -83,12 +83,12 @@ test('delete needs the delete permission', function (): void {
     expect($this->user->can('delete', $this->other))->toBeTrue();
 });
 
-test('a user cannot change their own roles or permissions', function (string $type): void {
+test('a user cannot change their own roles, permissions or status', function (string $type): void {
     grantPermissions($this->user, ['internal.controls.users.update', "internal.controls.users.update-{$type}"]);
 
     expect($this->user->can('update', [$this->user, $type]))->toBeFalse()
         ->and($this->user->can('update', [$this->other, $type]))->toBeTrue();
-})->with(['roles', 'permissions']);
+})->with(['roles', 'permissions', 'status']);
 
 test('a user with the bypass-authorization permission can change their own roles and permissions', function (string $type): void {
     grantPermissions($this->user, 'bypass-authorization');
@@ -115,7 +115,7 @@ test('only a user with bypass-authorization can delete a user who has it', funct
 });
 
 test('only a user with bypass-authorization can update a user who has it', function (?string $type): void {
-    grantPermissions($this->user, 'internal.controls.users.update', 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions', 'internal.controls.users.update-sessions');
+    grantPermissions($this->user, 'internal.controls.users.update', 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions', 'internal.controls.users.update-sessions', 'internal.controls.users.update-status');
     grantPermissions($this->other, 'bypass-authorization');
 
     expect($this->user->can('update', [$this->other, $type]))->toBeFalse();
@@ -123,7 +123,7 @@ test('only a user with bypass-authorization can update a user who has it', funct
     grantPermissions($this->user, 'bypass-authorization');
 
     expect($this->user->can('update', [$this->other, $type]))->toBeTrue();
-})->with(['details' => [null], 'roles' => ['roles'], 'permissions' => ['permissions'], 'sessions' => ['sessions']]);
+})->with(['details' => [null], 'roles' => ['roles'], 'permissions' => ['permissions'], 'sessions' => ['sessions'], 'status' => ['status']]);
 
 test('a role that carries bypass-authorization puts its holder out of reach of an update', function (): void {
     $this->seed(RoleSeeder::class);

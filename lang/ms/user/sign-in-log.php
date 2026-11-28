@@ -35,6 +35,7 @@ return [
         'wrong_two_factor_code' => 'Kod dua faktor salah',
         'passkey_failed' => 'Passkey gagal',
         'locked_out' => 'Terlalu banyak percubaan',
+        'account_not_active' => 'Akaun tidak aktif',
     ],
     'methods' => [
         'password' => 'Kata laluan',

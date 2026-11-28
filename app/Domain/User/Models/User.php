@@ -16,11 +16,13 @@ use App\Domain\Shared\Permission\Concerns\HasRoles;
 use App\Domain\User\Concerns\HasProfile;
 use App\Domain\User\Concerns\InteractsWithPhoneVerification;
 use App\Domain\User\Contracts\Models\MustVerifyPhone;
+use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Factories\UserFactory;
 use App\Domain\User\Notifications\ResetPassword;
 use App\Domain\User\Notifications\VerifyEmail;
 use App\Domain\User\Support\Languages;
 use Carbon\CarbonImmutable;
+use Hasyirin\Actor\Concerns\InteractsWithActions;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -48,9 +50,12 @@ use Spatie\Activitylog\Models\Concerns\CausesActivity;
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property CarbonImmutable|null $two_factor_confirmed_at
+ * @property CarbonImmutable|null $deactivated_at
+ * @property string|null $deactivation_reason
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
+ * @property-read UserStatus $status
  */
 class User extends Authenticatable implements HasActorName, HasLocalePreference, HasMedia, MustVerifyEmail, MustVerifyPhone, PasskeyUser
 {
@@ -61,6 +66,7 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
 
     use HasProfile;
     use HasRoles;
+    use InteractsWithActions;
     use InteractsWithAuditLog;
     use InteractsWithMedia;
     use InteractsWithPhoneVerification;
@@ -89,6 +95,8 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
         'timezone' => null,
         'language' => null,
         'locale' => null,
+        'deactivated_at' => null,
+        'deactivation_reason' => null,
     ];
 
     protected function casts(): array
@@ -98,6 +106,7 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -170,5 +179,13 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
     public function getRememberTokenName(): string
     {
         return '';
+    }
+
+    /**
+     * @return Attribute<covariant UserStatus, never>
+     */
+    protected function status(): Attribute
+    {
+        return Attribute::get(fn (): UserStatus => $this->deactivated_at === null ? UserStatus::Active : UserStatus::Deactivated);
     }
 }

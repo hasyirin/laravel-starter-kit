@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\DataTables\Internal;
 
 use App\Domain\User\Actions\Management\DeleteOtherUser;
+use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
 use App\Filament\Actions\CreateAction;
@@ -17,6 +18,8 @@ use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Defer;
 
@@ -62,7 +65,21 @@ class UserDataTable extends DataTable
                 ->label((string) __('user/users.roles'))
                 ->badge()
                 ->getStateUsing(fn (User $user): array => $user->profile?->roles->pluck('label')->all() ?? []),
+            TextColumn::make('status')->label((string) __('user/users.status'))->badge(),
             TimestampColumn::make('created_at'),
+        ];
+    }
+
+    /**
+     * @return array<int, BaseFilter>
+     */
+    protected function filters(): array
+    {
+        return [
+            SelectFilter::make('status')
+                ->label((string) __('user/users.status'))
+                ->options(UserStatus::class)
+                ->query(fn (Builder $query, array $data): Builder => $this->withStatus($query, $data['value'] ?? null)),
         ];
     }
 
@@ -86,6 +103,25 @@ class UserDataTable extends DataTable
                 ->through(DeleteOtherUser::class)
                 ->visible(fn (User $user): bool => $this->can('delete', $user) && ! $user->is(auth()->user())),
         ];
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    private function withStatus(Builder $query, mixed $value): Builder
+    {
+        if (blank($value)) {
+            return $query;
+        }
+
+        $status = is_string($value) ? UserStatus::tryFrom($value) : null;
+
+        return match ($status) {
+            UserStatus::Active => $query->whereNull('deactivated_at'),
+            UserStatus::Deactivated => $query->whereNotNull('deactivated_at'),
+            null => $query->whereKey([]),
+        };
     }
 
     private function impersonatable(User $user): bool

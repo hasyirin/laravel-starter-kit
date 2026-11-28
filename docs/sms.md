@@ -51,7 +51,7 @@ Throw an exception when the provider refuses an SMS. The phone verification page
 - The settings and the internal user page show nothing about phone verification.
 - The phone number stays required.
 
-The SMS password reset needs phone verification, because it sends codes only to verified numbers. It also needs `Feature::PasswordReset`, because a correct code opens the reset page of the password reset. The app throws an exception on boot when the list has the SMS reset without both.
+The SMS password reset needs phone verification, because it sends codes only to verified numbers. It sends no code to a deactivated user, and it refuses a code for a deactivated user. It also needs `Feature::PasswordReset`, because a correct code opens the reset page of the password reset. The app throws an exception on boot when the list has the SMS reset without both.
 
 The features decide which routes exist. With cached routes, run `php artisan route:clear` after a change to the list.
 

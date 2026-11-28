@@ -29,6 +29,7 @@ test('the results come in the order of the enums in the config', function (): vo
         'wrong_two_factor_code',
         'passkey_failed',
         'locked_out',
+        'account_not_active',
     ]);
 });
 

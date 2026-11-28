@@ -22,7 +22,7 @@ test('a verified number gets a reset code', function (): void {
         fn (PasswordResetCodeSms $notification): bool => SmsCode::forPasswordReset('+60123456789')->check($notification->code));
 });
 
-test('no reset code goes to a number that is unknown, unverified, deleted, or outside the calling codes', function (Closure $makeUser, string $phone): void {
+test('no reset code goes to a number that is unknown, unverified, deleted, deactivated, or outside the calling codes', function (Closure $makeUser, string $phone): void {
     $this->withoutDefer();
     Notification::fake();
     $makeUser();
@@ -34,6 +34,7 @@ test('no reset code goes to a number that is unknown, unverified, deleted, or ou
     'unknown' => [fn (): null => null, '+60123456789'],
     'unverified' => [fn () => User::factory()->unverifiedPhone()->create(['phone' => '+60123456789']), '+60123456789'],
     'deleted' => [fn () => User::factory()->create(['phone' => '+60123456789'])->delete(), '+60123456789'],
+    'deactivated' => [fn () => User::factory()->deactivated()->create(['phone' => '+60123456789']), '+60123456789'],
     'outside the calling codes' => [fn () => User::factory()->create(['phone' => '+6591234567']), '+6591234567'],
 ]);
 

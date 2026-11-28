@@ -35,6 +35,7 @@ return [
         'wrong_two_factor_code' => 'Wrong two-factor code',
         'passkey_failed' => 'Passkey failed',
         'locked_out' => 'Locked out',
+        'account_not_active' => 'Account not active',
     ],
     'methods' => [
         'password' => 'Password',

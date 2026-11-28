@@ -138,6 +138,27 @@ test('a passkey sign-in that asks to be remembered sets no remember cookie and d
         ->sequence(fn ($cookie) => $cookie->isCleared()->toBeTrue());
 });
 
+test('a right passkey of a deactivated user is refused as not active and records one passkey entry', function (): void {
+    $user = User::factory()->deactivated()->create();
+    $key = passkeySigningKey();
+    storeSigningPasskey($user, $key, 'credential-1');
+    $challenge = passkeyChallenge('passkey.login-options');
+
+    $response = $this->postJson(route('passkey.login'), passkeyAssertion('credential-1', $key, $challenge));
+
+    $response->assertUnprocessable()
+        ->assertJsonPath('message', __('auth.not_active'))
+        ->assertJsonValidationErrors(['credential' => __('auth.not_active')]);
+    $this->assertGuest();
+    expect(SignInEntry::query()->sole()->only('event', 'result', 'method', 'two_factor', 'user_id'))->toBe([
+        'event' => SignInEvent::FailedSignIn,
+        'result' => SignInResult::AccountNotActive,
+        'method' => SignInMethod::Passkey,
+        'two_factor' => false,
+        'user_id' => $user->id,
+    ]);
+});
+
 test('a passkey assertion that fails the check records one failed passkey entry of the passkey user after the rollback', function (int $storedCounter, bool $signedRight): void {
     $user = User::factory()->create();
     $key = passkeySigningKey();

@@ -54,7 +54,7 @@ During an impersonation, the session belongs to the impersonator, not to the imp
 - The impersonated user does not see the session.
 - If staff end all sessions of the impersonated user, the impersonation continues.
 - If the impersonator ends their other sessions, the impersonation ends when it runs in another browser, because the current session stays. An action that ends all their sessions ends it too.
-- If someone deletes the impersonated user, the session ends too. `DeleteUser` and `DeleteOtherUser` do this.
+- If someone deletes or deactivates the impersonated user, the session ends too. `DeleteUser`, `DeleteOtherUser`, and `DeactivateUser` do this.
 
 ## End Sessions
 
@@ -82,6 +82,9 @@ These changes end the sessions at once, with `EndAllSessions`:
 | A user resets a forgotten password (`ResetForgottenPassword`). | All sessions of the user. |
 | A user deletes their account (`DeleteUser`). | All sessions of the user, and all sessions that impersonate the user. |
 | Staff delete a user (`DeleteOtherUser`). | All sessions of the user, and all sessions that impersonate the user. |
+| Staff deactivate a user (`DeactivateUser`). | All sessions of the user, and all sessions that impersonate the user. |
+
+Deactivate a user only with `DeactivateUser`. Code that sets `users.deactivated_at` directly does not end the user's sessions. No check on each request reads the user's status.
 
 The `auth.session` middleware stays in the `web` group as a backstop. See [Routes and Access Areas](routing.md).
 

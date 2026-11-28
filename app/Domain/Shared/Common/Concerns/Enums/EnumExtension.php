@@ -49,7 +49,15 @@ trait EnumExtension
      */
     public static function options(): Collection
     {
-        return static::mapWithKeys(fn (self $case): array => [$case->value => $case->label()]);
+        return static::mapWithKeys(self::labelOption(...));
+    }
+
+    /**
+     * @return array<array-key, Htmlable|string>
+     */
+    private static function labelOption(self $case): array
+    {
+        return [$case->value => $case->label()];
     }
 
     /**

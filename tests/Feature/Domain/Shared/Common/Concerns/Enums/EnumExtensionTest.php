@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Collection;
 use Tests\Fixtures\Enums\Priority;
 use Tests\Fixtures\Enums\Status;
+use Tests\Fixtures\Enums\StringLabelPriority;
 
 test('options map each value to its label', function (): void {
     expect(Status::options()->all())->toBe([
@@ -12,6 +13,10 @@ test('options map each value to its label', function (): void {
         'in_review' => 'In Review',
         'published' => 'Published',
     ]);
+});
+
+test('options use the label of an enum that returns a plain string', function (): void {
+    expect(StringLabelPriority::options()->all())->toBe(['high' => 'High']);
 });
 
 test('values list the backing values of int-backed enums', function (): void {

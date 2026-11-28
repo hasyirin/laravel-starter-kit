@@ -29,8 +29,19 @@ class Uploads implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        $invalid = false;
+
         foreach (is_array($value) ? $value : [] as $item) {
-            if (! is_array($item) || ! isset($item['upload'])) {
+            if (! is_array($item) || ! is_string($item['uuid'] ?? null) || $item['uuid'] === '') {
+                if (! $invalid) {
+                    $fail((string) __('common/uploads.invalid'));
+                    $invalid = true;
+                }
+
+                continue;
+            }
+
+            if (! isset($item['upload'])) {
                 continue;
             }
 

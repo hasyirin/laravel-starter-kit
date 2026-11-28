@@ -32,3 +32,23 @@ test('each upload that fails the rules, was changed, or is gone fails with its n
         return $item;
     }, 'photo.png is no longer on the server. Upload it again.'],
 ]);
+
+test('an item without a uuid, with a uuid that is not a string, or that is not an array fails once with the invalid message', function (mixed $item): void {
+    $validator = validator(['documents' => [$item, $item]], ['documents' => [new Uploads(['mimes:pdf'])]]);
+
+    expect($validator->errors()->get('documents'))->toBe(['The file list was changed. Reload the page and try again.']);
+})->with([
+    'an empty item' => [[]],
+    'an array uuid' => [['uuid' => []]],
+    'an empty uuid' => [['uuid' => '']],
+    'an integer uuid' => [['uuid' => 1]],
+    'a string item' => ['stored'],
+]);
+
+test('an item without a uuid among stored items fails once with the invalid message', function (): void {
+    $stored = ['uuid' => 'stored', 'name' => 'old.pdf', 'size' => 1, 'mime_type' => 'application/pdf'];
+
+    $validator = validator(['documents' => [[], $stored]], ['documents' => [new Uploads(['mimes:pdf'])]]);
+
+    expect($validator->errors()->get('documents'))->toBe(['The file list was changed. Reload the page and try again.']);
+});

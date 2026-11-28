@@ -9,6 +9,7 @@ return [
     'rejected' => ':name was not added. :reason',
     'too_many' => ':name was not added. You can add :max file.|:name was not added. You can add up to :max files.',
     'expired' => ':name is no longer on the server. Upload it again.',
+    'invalid' => 'The file list was changed. Reload the page and try again.',
     'open' => 'Open :name',
     'download' => 'Download :name',
     'remove' => 'Remove :name',

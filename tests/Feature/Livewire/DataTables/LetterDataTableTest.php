@@ -290,6 +290,14 @@ test('the upload action refuses a file type that is not a pdf or an image', func
     expect($letter->fresh()->getMedia(MediaCollection::SignedScan->value))->toBeEmpty();
 });
 
+test('the upload action refuses a scan item without a uuid', function (): void {
+    $letter = tableLetter();
+
+    letterTable()->call('openScan', $letter->id)->set('scan', [[]])->call('saveScan')->assertHasErrors('scan');
+
+    expect($letter->fresh()->getMedia(MediaCollection::SignedScan->value))->toBeEmpty();
+});
+
 test('the upload action refuses a user who cannot print the letter', function (): void {
     $letter = tableLetter();
     Gate::policy(Letter::class, ToggledLetterPolicy::class);

@@ -162,6 +162,16 @@ Sign a session out from another place, as the user or by management. A user who 
 _Avoid_: Log out of a session, kill, revoke
 _Malay_: Tamatkan sesi
 
+**Identity confirmation**:
+Proof, shortly before a sensitive action, that the person at the browser is the user of the session. During impersonation, the impersonator gives it. It lasts for a short time.
+_Avoid_: Password confirmation, re-authentication, sudo mode
+_Malay_: Pengesahan identiti
+
+**Confirmation method**:
+A way to give identity confirmation, for example a password, a passkey, or a new sign-in with an identity provider outside the app. The kit has its own methods, and an app can add more.
+_Avoid_: Confirmation type
+_Malay_: Kaedah pengesahan identiti
+
 **Management**:
 Work that a user does on records of other users, by permission. Examples: create a user, verify a user's email, approve an application. The opposite is work on your own records, such as a change to your preferences.
 _Avoid_: Administration, admin; also internal or system for this, because those are areas, not kinds of work

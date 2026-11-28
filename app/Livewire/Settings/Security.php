@@ -9,7 +9,7 @@ use App\Domain\User\Actions\Security\UpdatePassword;
 use App\Domain\User\Concerns\PasswordValidationRules;
 use App\Domain\User\Models\User;
 use App\Livewire\Component;
-use App\Livewire\Concerns\ConfirmsPassword;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Concerns\RequiresVerification;
 use Exception;
 use Flux\Flux;
@@ -26,7 +26,7 @@ use UnexpectedValueException;
 
 class Security extends Component
 {
-    use ConfirmsPassword;
+    use ConfirmsIdentity;
     use PasswordValidationRules;
     use RequiresVerification;
 
@@ -60,7 +60,7 @@ class Security extends Component
      */
     public function mount(): void
     {
-        $this->ensurePasswordConfirmed();
+        $this->ensureIdentityConfirmed();
 
         if (Feature::TwoFactorAuthentication->enabled()) {
             /** @var User $user */
@@ -106,7 +106,7 @@ class Security extends Component
      */
     public function enable(): void
     {
-        if (! $this->passwordConfirmed()) {
+        if (! $this->identityConfirmed()) {
             return;
         }
 
@@ -167,7 +167,7 @@ class Security extends Component
      */
     public function confirmTwoFactor(): void
     {
-        if (! $this->passwordConfirmed()) {
+        if (! $this->identityConfirmed()) {
             return;
         }
 
@@ -195,7 +195,7 @@ class Security extends Component
      */
     public function disable(): void
     {
-        if (! $this->passwordConfirmed()) {
+        if (! $this->identityConfirmed()) {
             return;
         }
 

@@ -29,6 +29,5 @@ return [
     'confirm' => [
         'button' => 'Sahkan dengan passkey',
         'loading' => 'Mengesahkan...',
-        'separator' => 'Atau sahkan dengan kata laluan',
     ],
 ];

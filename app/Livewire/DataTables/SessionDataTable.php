@@ -11,7 +11,7 @@ use App\Domain\User\Models\UserSession;
 use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\UserAgent;
 use App\Filament\Tables\Columns\TimestampColumn;
-use App\Livewire\Concerns\ConfirmsPassword;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 abstract class SessionDataTable extends DataTable
 {
-    use ConfirmsPassword;
+    use ConfirmsIdentity;
 
     abstract protected function user(): User;
 
@@ -81,7 +81,7 @@ abstract class SessionDataTable extends DataTable
             ->modalDescription((string) __('user/sessions.end.description'))
             ->modalSubmitActionLabel((string) __('user/sessions.end.button'))
             ->action(function (UserSession $session): void {
-                if (! $this->passwordConfirmed()) {
+                if (! $this->identityConfirmed()) {
                     return;
                 }
 
@@ -101,7 +101,7 @@ abstract class SessionDataTable extends DataTable
             ->modalDescription((string) __("{$this->endAllKey()}.description"))
             ->modalSubmitActionLabel((string) __("{$this->endAllKey()}.button"))
             ->action(function (): void {
-                if (! $this->passwordConfirmed()) {
+                if (! $this->identityConfirmed()) {
                     return;
                 }
 

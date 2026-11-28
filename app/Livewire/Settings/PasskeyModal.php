@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Settings;
 
-use App\Livewire\Concerns\ConfirmsPassword;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Concerns\RequiresVerification;
 use App\Livewire\Modal;
 use Illuminate\Contracts\View\View;
@@ -12,7 +12,7 @@ use Livewire\Attributes\On;
 
 class PasskeyModal extends Modal
 {
-    use ConfirmsPassword;
+    use ConfirmsIdentity;
     use RequiresVerification;
 
     public static function event(): string
@@ -23,7 +23,7 @@ class PasskeyModal extends Modal
     #[On('show')]
     public function show(): void
     {
-        if (! $this->passwordConfirmed()) {
+        if (! $this->identityConfirmed()) {
             return;
         }
 

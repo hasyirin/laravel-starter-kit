@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\User\Support;
 
 use App\Domain\User\Actions\SignInLog\RecordSignInEntry;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
@@ -28,8 +29,10 @@ class VerifyPasskey extends BaseVerifyPasskey
         PublicKeyCredentialRequestOptions $options,
         ?PasskeyUser $user = null,
     ): Passkey {
+        abort_if($user instanceof PasskeyUser && Impersonation::active(), 403);
+
         try {
-            return parent::__invoke($credential, $options, $user);
+            $passkey = parent::__invoke($credential, $options, $user);
             // @phpstan-ignore catch.neverThrown (the assertion check in parent::__invoke() throws it without a @throws tag), catch.neverThrown (the counter check in parent::__invoke() throws it without a @throws tag)
         } catch (InvalidPasskeyException|AuthenticatorResponseVerificationException|CounterException $exception) {
             if (! $user instanceof PasskeyUser && $credential->response instanceof AuthenticatorAssertionResponse) {
@@ -43,6 +46,12 @@ class VerifyPasskey extends BaseVerifyPasskey
 
             throw $exception;
         }
+
+        if ($user instanceof PasskeyUser) {
+            IdentityConfirmation::record(ConfirmationMethod::Passkey);
+        }
+
+        return $passkey;
     }
 
     public static function user(string $credentialId): ?User

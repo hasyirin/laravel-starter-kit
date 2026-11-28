@@ -51,7 +51,7 @@ test('the tabs still link to the internal settings page after a tab switch', fun
     expect($response->json('components.0.effects.html'))->toContain('href="'.route('internal.settings', ['tab' => 'account']).'"');
 });
 
-test('an expired password confirmation on the internal security tab leads back to that tab', function (): void {
+test('an expired identity confirmation on the internal security tab leads back to that tab', function (): void {
     $this->withSession(['auth.password_confirmed_at' => time()]);
     $page = $this->get(route('internal.settings', ['tab' => 'security']));
     $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);

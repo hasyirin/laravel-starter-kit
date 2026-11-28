@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\User\Support;
+namespace App\Domain\Shared\Common\Support;
 
 use BackedEnum;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
 
-final class SignInCases
+final class ConfigEnumCases
 {
     /**
      * @template TCase of BackedEnum
@@ -31,11 +31,12 @@ final class SignInCases
 
                 if ($listed !== null) {
                     throw new LogicException(sprintf(
-                        'The sign-in cases %s::%s and %s::%s share the value [%s].',
+                        'The cases %s::%s and %s::%s in %s share the value [%s].',
                         $listed::class,
                         $listed->name,
                         $case::class,
                         $case->name,
+                        $configKey,
                         $case->value,
                     ));
                 }

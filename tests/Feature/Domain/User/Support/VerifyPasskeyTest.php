@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use App\Domain\User\Support\IdentityConfirmation;
+use App\Domain\User\Support\Impersonation;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
 use Laravel\Passkeys\Support\WebAuthn;
@@ -187,6 +190,19 @@ test('a passkey request with expired options or a bad format records nothing', f
     expect(SignInEntry::query()->count())->toBe(0);
 });
 
+test('a passkey sign-in records no confirmation', function (): void {
+    $user = User::factory()->create();
+    $key = passkeySigningKey();
+    storeSigningPasskey($user, $key, 'credential-1');
+    $challenge = passkeyChallenge('passkey.login-options');
+
+    $this->postJson(route('passkey.login'), passkeyAssertion('credential-1', $key, $challenge))->assertOk();
+
+    $this->assertAuthenticatedAs($user);
+    expect(session()->has('auth.identity_confirmed_at.passkey'))->toBeFalse()
+        ->and(IdentityConfirmation::confirmed())->toBeFalse();
+});
+
 test('a failed passkey confirmation of a signed-in user records nothing', function (): void {
     $user = User::factory()->create();
     $key = passkeySigningKey();
@@ -198,4 +214,45 @@ test('a failed passkey confirmation of a signed-in user records nothing', functi
         ->assertJsonValidationErrors('credential');
 
     expect(SignInEntry::query()->count())->toBe(0);
+});
+
+test('a failed passkey confirmation records no confirmation by any method', function (): void {
+    $user = User::factory()->create();
+    $key = passkeySigningKey();
+    storeSigningPasskey($user, $key, 'credential-1');
+    $this->actingAs($user);
+    $challenge = passkeyChallenge('passkey.confirm-options');
+
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge, signedRight: false))
+        ->assertServerError();
+
+    expect(session()->has('auth.identity_confirmed_at'))->toBeFalse()
+        ->and(IdentityConfirmation::confirmed())->toBeFalse();
+});
+
+test('a passkey confirmation of a signed-in user records a confirmation by passkey', function (): void {
+    $user = User::factory()->create();
+    $key = passkeySigningKey();
+    storeSigningPasskey($user, $key, 'credential-1');
+    $this->actingAs($user);
+    $challenge = passkeyChallenge('passkey.confirm-options');
+
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge))->assertSuccessful();
+
+    expect(IdentityConfirmation::confirmed(ConfirmationMethod::Passkey))->toBeTrue()
+        ->and(IdentityConfirmation::confirmed(ConfirmationMethod::Password))->toBeFalse();
+});
+
+test('a passkey confirmation is refused during impersonation and records nothing', function (): void {
+    $user = User::factory()->create();
+    $key = passkeySigningKey();
+    $passkey = storeSigningPasskey($user, $key, 'credential-1');
+    Impersonation::begin(User::factory()->create(), 'https://example.test/start');
+    $this->actingAs($user);
+    $challenge = passkeyChallenge('passkey.confirm-options');
+
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge))->assertForbidden();
+
+    expect(IdentityConfirmation::confirmed())->toBeFalse()
+        ->and($passkey->fresh()?->last_used_at)->toBeNull();
 });

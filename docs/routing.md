@@ -114,7 +114,7 @@ The page title is "Settings" on every tab. The page shows the tab set `App\Livew
 |------------------|--------------------|-----------------------------------------|----------------------------------------------------------------------------------|
 | User information | `user-information` | `App\Livewire\Settings\UserInformation` | A signed-in user of the area                                                     |
 | Preferences      | `preferences`      | `App\Livewire\Settings\Preferences`     | A signed-in user of the area                                                     |
-| Security         | `security`         | `App\Livewire\Settings\Security`        | A user with a verified email address and phone number, after the password step   |
+| Security         | `security`         | `App\Livewire\Settings\Security`        | A user with a verified email address and phone number, after identity confirmation |
 | Account          | `account`          | `App\Livewire\Settings\DeleteUserForm`  | A signed-in user of the area                                                     |
 
 The Preferences tab also holds the Appearance card, under the Preferences card. The card stores the theme in the browser only, so it has no Save button and no rule.
@@ -128,7 +128,7 @@ The old settings URLs and their route names stay as redirects to the page with t
 One route cannot carry a rule for each tab. So the route of the page has no rule of its own, and the content of a tab with a rule checks the user:
 
 - `App\Livewire\Concerns\RequiresVerification` gives a component the checks of the `verified` and `phone.verified` middleware. `Security` uses it.
-- `Security::mount()` calls `ConfirmsPassword::ensurePasswordConfirmed()` first. This is the password step.
+- `Security::mount()` calls `ConfirmsIdentity::ensureIdentityConfirmed()` first. This is the identity confirmation. See [Identity Confirmation](identity-confirmation.md).
 
 The Fortify routes that do the same work as the Security tab also need a verified email address and phone number. See [Routes and Access Areas](#routes-and-access-areas).
 
@@ -141,11 +141,11 @@ The Account tab has no rule, so a user with an unverified email address can also
 - A lazy or deferred component still renders its placeholder for an unverified user. The check runs on the first request of the component.
 - Each component that renders inside a protected tab needs the trait itself. `Security`, `App\Livewire\Settings\TwoFactor\RecoveryCodes`, `App\Livewire\DataTables\Settings\PasskeyDataTable`, `App\Livewire\DataTables\Settings\SessionDataTable`, and `App\Livewire\Settings\PasskeyModal` use it.
 
-`ConfirmsPassword::ensurePasswordConfirmed()` throws a redirect to the confirm-password page of Fortify, the `password.confirm` route. After the password, the user returns to the Security tab of the same area. A redirect with `$this->redirect()` does not work here. Livewire does not run it for a component that mounts inside an update, such as the content after a tab click. A thrown redirect response works there, and it also stops the render. The password step runs only in `mount()`. A lazy or deferred placeholder gives the browser a snapshot before `mount()` runs. A request with that snapshot can render the tab without the password step. So never make the Security tab lazy or deferred. A test in `tests/Feature/Pages/SettingsTest.php` checks this. The step can time out while the page stays open, so each sensitive action still calls `ConfirmsPassword::passwordConfirmed()` first.
+`ConfirmsIdentity::ensureIdentityConfirmed()` throws a redirect to the identity confirmation page, the `password.confirm` route of Fortify. After the confirmation, the user returns to the Security tab of the same area. A redirect with `$this->redirect()` does not work here. Livewire does not run it for a component that mounts inside an update, such as the content after a tab click. A thrown redirect response works there, and it also stops the render. The identity confirmation runs only in `mount()`. A lazy or deferred placeholder gives the browser a snapshot before `mount()` runs. A request with that snapshot can render the tab without the identity confirmation. So never make the Security tab lazy or deferred. A test in `tests/Feature/Pages/SettingsTest.php` checks this. The confirmation can time out while the page stays open, so each sensitive action still calls `ConfirmsIdentity::identityConfirmed()` first.
 
 When the passkeys feature is on, the Security tab also lists the passkeys of the user. `App\Livewire\DataTables\Settings\PasskeyDataTable` shows them. Its header has the Passkey button, and each row has the Remove passkey action. `App\Livewire\Settings\PasskeyModal` asks for the name of a new passkey, with the Alpine component `passkeyModal` in `resources/js/components/passkey-modal.js`. The internal user page has its own passkey table. Both tables extend `App\Livewire\DataTables\PasskeyDataTable`.
 
-The Security tab also lists the sessions of the user. `App\Livewire\DataTables\Settings\SessionDataTable` shows them, and each end action asks for the password. See [Sessions](sessions.md).
+The Security tab also lists the sessions of the user. `App\Livewire\DataTables\Settings\SessionDataTable` shows them, and each end action asks for identity confirmation. See [Sessions](sessions.md).
 
 ### Add a Tab
 

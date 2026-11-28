@@ -42,7 +42,7 @@ test('security settings page can be rendered', function (): void {
     $response->assertSee('Enable 2FA');
 });
 
-test('security settings page requires password confirmation when enabled', function (): void {
+test('security settings page requires identity confirmation when enabled', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)
@@ -51,7 +51,7 @@ test('security settings page requires password confirmation when enabled', funct
     $response->assertRedirect(route('password.confirm'));
 });
 
-test('without a recent password confirmation the security component redirects and leaves an unconfirmed two factor setup alone', function (): void {
+test('without a recent identity confirmation the security component redirects and leaves an unconfirmed two factor setup alone', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
 
     $user = User::factory()->create();
@@ -203,7 +203,7 @@ test('the session that changes the password stays signed in', function (): void 
     $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
 });
 
-test('an open security page asks for the password again after the confirmation expires', function (string $method): void {
+test('an open security page asks for identity confirmation again after the confirmation expires', function (string $method): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
 
     $user = User::factory()->create();
@@ -217,7 +217,7 @@ test('an open security page asks for the password again after the confirmation e
     expect($user->refresh()->two_factor_secret)->not->toBeNull();
 })->with(['disable', 'enable']);
 
-test('a recently confirmed password lets the security page disable two factor', function (): void {
+test('a recent identity confirmation lets the security page disable two factor', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
 
     $user = User::factory()->create();
@@ -277,7 +277,7 @@ test('a code that does not match the secret leaves two factor off', function ():
     expect($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
 });
 
-test('confirming two factor asks for the password again after the confirmation expires', function (): void {
+test('confirming two factor asks for identity confirmation again after the confirmation expires', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
 
     $user = User::factory()->create();
@@ -305,7 +305,7 @@ test('regenerating recovery codes replaces the old codes', function (): void {
     expect($user->recoveryCodes())->not->toContain('recovery-code-1');
 });
 
-test('regenerating recovery codes asks for the password again after the confirmation expires', function (): void {
+test('regenerating recovery codes asks for identity confirmation again after the confirmation expires', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
 
     $user = User::factory()->withTwoFactor()->create();

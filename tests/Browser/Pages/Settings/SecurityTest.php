@@ -53,7 +53,7 @@ function passkeyModalScript(string $body): string
     return browserScript("{$helpers}\n{$body}");
 }
 
-test('a click on the Security tab asks for the password, and the password opens the Security tab', function (): void {
+test('a click on the Security tab asks for identity confirmation, and a confirmation by password opens the Security tab', function (): void {
     $this->actingAs(User::factory()->create());
 
     $page = visit(route('settings', absolute: false));

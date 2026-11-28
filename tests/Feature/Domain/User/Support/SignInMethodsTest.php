@@ -39,7 +39,7 @@ test('two listed enums with one value are refused with both cases and the value'
 
     expect(fn (): mixed => SignInMethods::all())->toThrow(
         LogicException::class,
-        'The sign-in cases '.SignInMethod::class.'::Password and '.ClashingSignInMethod::class.'::Password share the value [password].',
+        'The cases '.SignInMethod::class.'::Password and '.ClashingSignInMethod::class.'::Password in system.sign_in_log.methods share the value [password].',
     );
 });
 

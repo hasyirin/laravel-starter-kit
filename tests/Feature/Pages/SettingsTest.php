@@ -116,7 +116,7 @@ test('the security tab sends a user with an unverified phone number to verify it
     $response->assertRedirect(route('phone-verification.notice'));
 });
 
-test('the security tab asks for the password and then leads back to the security tab', function (): void {
+test('the security tab asks for identity confirmation and then leads back to the security tab', function (): void {
     $this->actingAs(User::factory()->create());
 
     $response = $this->get(route('settings', ['tab' => 'security']));
@@ -147,7 +147,7 @@ test('a click on the security tab sends a user with an unverified phone number t
     $response->assertRedirect(route('phone-verification.notice'));
 });
 
-test('a click on the security tab asks for the password and then leads back to the security tab', function (): void {
+test('a click on the security tab asks for identity confirmation and then leads back to the security tab', function (): void {
     $this->actingAs(User::factory()->create());
     $page = $this->get(route('settings'));
 
@@ -170,7 +170,7 @@ test('an open security tab sends the user to verify the email once it is unverif
     $response->assertRedirect(route('verification.notice'));
 });
 
-test('the security tab mounts with the page and never lazily, so its password step runs on mount', function (): void {
+test('the security tab mounts with the page and never lazily, so its identity confirmation runs on mount', function (): void {
     $security = collect(new Tabs()->tabs())->first(fn ($tab): bool => $tab->slug() === 'security');
     $attributes = new ReflectionClass(Security::class)->getAttributes();
 

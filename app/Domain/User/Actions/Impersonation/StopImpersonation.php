@@ -8,6 +8,7 @@ use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\User\Actions\SignInLog\RecordSignInEntry;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -43,7 +44,8 @@ class StopImpersonation
         Impersonation::become($impersonator);
 
         session()->regenerate();
-        session()->forget(['auth.password_confirmed_at', 'url.intended']);
+        IdentityConfirmation::forget();
+        session()->forget('url.intended');
 
         return $startUrl;
     }

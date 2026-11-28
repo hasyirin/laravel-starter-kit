@@ -34,6 +34,5 @@ return [
     'confirm' => [
         'button' => 'Confirm with passkey',
         'loading' => 'Confirming...',
-        'separator' => 'Or confirm with password',
     ],
 ];

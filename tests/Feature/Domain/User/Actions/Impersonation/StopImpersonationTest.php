@@ -59,12 +59,17 @@ test('stopping regenerates the session id', function (): void {
     expect(session()->getId())->not->toBe($id);
 });
 
-test('stopping forgets the password confirmation and the intended url', function (): void {
-    session()->put(['auth.password_confirmed_at' => now()->unix(), 'url.intended' => 'https://example.test/intended']);
+test('stopping forgets the identity confirmation of each method and the intended url', function (): void {
+    session()->put([
+        'auth.password_confirmed_at' => now()->unix(),
+        'auth.identity_confirmed_at.password' => now()->unix(),
+        'url.intended' => 'https://example.test/intended',
+    ]);
 
     StopImpersonation::make()->execute();
 
     expect(session()->has('auth.password_confirmed_at'))->toBeFalse()
+        ->and(session()->has('auth.identity_confirmed_at'))->toBeFalse()
         ->and(session()->has('url.intended'))->toBeFalse();
 });
 

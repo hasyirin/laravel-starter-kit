@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\User\Support;
 
+use App\Domain\Shared\Common\Support\ConfigEnumCases;
 use App\Domain\User\Contracts\Enums\IsSignInMethod;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -17,7 +18,7 @@ final class SignInMethods
      */
     public static function all(): Collection
     {
-        return SignInCases::registered('system.sign_in_log.methods', IsSignInMethod::class);
+        return ConfigEnumCases::registered('system.sign_in_log.methods', IsSignInMethod::class);
     }
 
     public static function tryFind(string $value): ?IsSignInMethod

@@ -116,7 +116,7 @@ test('an upload that Media Library refuses leaves no temp file', function (): vo
     expect(fn (): Media => $user->addMediaFromUpload($upload, 'documents'))->toThrow(function (FileIsTooBig $exception): void {
         $path = str($exception->getMessage())->between('`', '`')->value();
 
-        expect($path)->toStartWith(sys_get_temp_dir())
+        expect($path)->toStartWith((string) realpath(sys_get_temp_dir()))
             ->and(file_exists($path))->toBeFalse();
     });
 });

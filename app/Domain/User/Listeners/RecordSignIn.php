@@ -6,10 +6,10 @@ namespace App\Domain\User\Listeners;
 
 use App\Domain\User\Actions\SignInLog\RecordSignInEntry;
 use App\Domain\User\Enums\SignInEvent;
-use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
+use App\Domain\User\Support\SignInMethods;
 use Illuminate\Auth\Events\Login;
 
 class RecordSignIn
@@ -30,7 +30,7 @@ class RecordSignIn
             SignInEvent::SignIn,
             SignInResult::SignedIn,
             $event->user,
-            SignInMethod::fromRoute($route),
+            SignInMethods::current(),
             twoFactor: $route === 'two-factor.login.store',
         );
     }

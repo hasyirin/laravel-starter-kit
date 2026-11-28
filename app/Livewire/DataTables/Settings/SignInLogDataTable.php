@@ -44,8 +44,13 @@ class SignInLogDataTable extends DataTable
     {
         return [
             TimestampColumn::make('created_at')->label((string) __('user/sign-in-log.time'))->alignStart(),
-            TextColumn::make('result')->label((string) __('user/sign-in-log.result'))->badge(),
-            TextColumn::make('method')->label((string) __('user/sign-in-log.method')),
+            TextColumn::make('result')
+                ->label((string) __('user/sign-in-log.result'))
+                ->badge()
+                ->state(fn (SignInEntry $record): mixed => $record->result ?? $record->getRawOriginal('result')),
+            TextColumn::make('method')
+                ->label((string) __('user/sign-in-log.method'))
+                ->state(fn (SignInEntry $record): mixed => $record->method ?? $record->getRawOriginal('method')),
             TextColumn::make('ip_address')->label((string) __('user/sign-in-log.ip_address')),
             TextColumn::make('user_agent')
                 ->label((string) __('user/sign-in-log.user_agent'))

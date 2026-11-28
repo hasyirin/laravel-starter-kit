@@ -48,7 +48,9 @@
     <template x-if="supported">
         @if($compact)
             <div class="flex flex-col gap-6">
-                <flux:separator :text="$separator" />
+                @if($separator)
+                    <flux:separator :text="$separator" />
+                @endif
 
                 <div class="grid justify-items-center gap-2">
                     <flux:tooltip class="inline-flex">
@@ -73,14 +75,16 @@
                     <p x-show="error" x-text="error" x-cloak class="text-center text-sm text-red-600 dark:text-red-400"></p>
                 </div>
 
-                <div class="relative my-6">
-                    <div class="absolute inset-0 flex items-center">
-                        <div class="w-full border-t border-zinc-200 dark:border-zinc-700"></div>
+                @if($separator)
+                    <div class="relative my-6">
+                        <div class="absolute inset-0 flex items-center">
+                            <div class="w-full border-t border-zinc-200 dark:border-zinc-700"></div>
+                        </div>
+                        <div class="relative flex justify-center text-xs uppercase">
+                            <span class="bg-white px-2 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">{{ $separator }}</span>
+                        </div>
                     </div>
-                    <div class="relative flex justify-center text-xs uppercase">
-                        <span class="bg-white px-2 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">{{ $separator }}</span>
-                    </div>
-                </div>
+                @endif
             </div>
         @endif
     </template>

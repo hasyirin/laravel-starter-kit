@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Sms\Gateways\LogGateway;
+use App\Domain\User\Enums\ConfirmationMethod;
+use App\Domain\User\Enums\SignInMethod;
+use App\Domain\User\Enums\SignInResult;
 use App\Livewire\Components\Navigation\Style;
 
 return [
@@ -106,6 +109,12 @@ return [
         'retention_days' => env('SIGN_IN_LOG_RETENTION_DAYS', 365),
         'archive_disk' => env('SIGN_IN_LOG_ARCHIVE_DISK', 'local'),
         'queue_connection' => env('SIGN_IN_LOG_QUEUE_CONNECTION', env('AUDIT_QUEUE_CONNECTION', env('QUEUE_CONNECTION', 'sync'))),
+        'methods' => [SignInMethod::class],
+        'results' => [SignInResult::class],
+    ],
+
+    'identity_confirmation' => [
+        'methods' => [ConfirmationMethod::class],
     ],
 
     'roles' => [

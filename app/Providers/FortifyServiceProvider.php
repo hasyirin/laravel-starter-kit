@@ -6,9 +6,12 @@ namespace App\Providers;
 
 use App\Domain\User\Actions\Registration\RegisterUser;
 use App\Domain\User\Actions\Security\ResetForgottenPassword;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\ConfirmationMethods;
+use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\SignInRefusal;
 use App\Domain\User\Support\SignInThrottle;
@@ -106,7 +109,13 @@ class FortifyServiceProvider extends ServiceProvider
                 $user = Impersonation::impersonator();
             }
 
-            return $user instanceof User && Hash::check((string) $password, $user->password);
+            if (! $user instanceof User || ! Hash::check((string) $password, $user->password)) {
+                return false;
+            }
+
+            IdentityConfirmation::record(ConfirmationMethod::Password);
+
+            return true;
         });
         Passkeys::authorizeLoginUsing(function (Request $request, mixed $user): bool {
             if ($user instanceof User && $user->status === UserStatus::Deactivated) {
@@ -140,7 +149,12 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (): Factory|View => view('livewire.auth.login'));
         Fortify::verifyEmailView(fn (): Factory|View => view('livewire.auth.verify-email'));
         Fortify::twoFactorChallengeView(fn (): Factory|View => view('livewire.auth.two-factor-challenge'));
-        Fortify::confirmPasswordView(fn (): Factory|View => view('livewire.auth.confirm-password'));
+        Fortify::confirmPasswordView(function (): Factory|View {
+            $value = request()->query('method');
+            $only = is_string($value) ? ConfirmationMethods::tryFind($value) : null;
+
+            return view('livewire.auth.confirm-identity', ['methods' => ConfirmationMethods::available($only)]);
+        });
         Fortify::registerView(fn (): Factory|View => view('livewire.auth.register'));
         Fortify::resetPasswordView(fn (): Factory|View => view('livewire.auth.reset-password'));
         Fortify::requestPasswordResetLinkView(fn (): Factory|View => view('livewire.auth.forgot-password'));

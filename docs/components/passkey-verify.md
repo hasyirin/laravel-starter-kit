@@ -32,7 +32,11 @@ With `compact`, the divider comes first. A centred square button with a fingerpr
 
 `label` is the text of the button, and the tooltip with `compact`. `loadingLabel` replaces it while the check runs. `separator` is the text in the divider. The defaults come from the `user/passkeys.verify` translation keys.
 
-The confirm password page sets all three, with the `user/passkeys.confirm` keys:
+## Without a divider
+
+If `separator` is `false`, the component draws no divider. Use this when the page draws its own dividers.
+
+The confirm identity page draws one divider between two confirmation methods. So its passkey method sets `separator` to `false`, and sets the texts with the `user/passkeys.confirm` keys:
 
 ```blade
 <x-passkey-verify
@@ -40,7 +44,7 @@ The confirm password page sets all three, with the `user/passkeys.confirm` keys:
     submit-route="passkey.confirm"
     :label="__('user/passkeys.confirm.button')"
     :loading-label="__('user/passkeys.confirm.loading')"
-    :separator="__('user/passkeys.confirm.separator')"
+    :separator="false"
 />
 ```
 
@@ -54,7 +58,7 @@ The confirm password page sets all three, with the `user/passkeys.confirm` keys:
 | `submitRoute`  | `passkey.login`                  | The route name that receives the result.                          |
 | `label`        | `user/passkeys.verify.button`    | The text of the button, and of the tooltip with `compact`.        |
 | `loadingLabel` | `user/passkeys.verify.loading`   | The text while the check runs.                                    |
-| `separator`    | `user/passkeys.verify.separator` | The text in the divider.                                          |
+| `separator`    | `user/passkeys.verify.separator` | The text in the divider. `false` draws no divider.                |
 | `compact`      | `false`                          | Show the divider first, then a square icon button with a tooltip. |
 
 ### Slots

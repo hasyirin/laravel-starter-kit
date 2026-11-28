@@ -52,7 +52,7 @@ class SessionDataTable extends DataTable
         return 'user/sessions.end_all_of_user';
     }
 
-    protected function passwordReturnUrl(): string
+    protected function confirmationReturnUrl(): string
     {
         return url()->query(Livewire::originalUrl(), ['tab' => 'sessions']);
     }

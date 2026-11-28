@@ -13,7 +13,7 @@ beforeEach(function (): void {
     $this->actingAs(User::factory()->create());
 });
 
-test('the dialog opens after a recent password confirmation', function (): void {
+test('the dialog opens after a recent identity confirmation', function (): void {
     $this->withSession(['auth.password_confirmed_at' => time()]);
 
     Livewire::test(PasskeyModal::class)
@@ -23,7 +23,7 @@ test('the dialog opens after a recent password confirmation', function (): void 
         ->assertSee(__('user/passkeys.add.name'));
 });
 
-test('the dialog asks for the password again and stays closed after the confirmation expires', function (): void {
+test('the dialog asks for identity confirmation again and stays closed after the confirmation expires', function (): void {
     $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);
 
     Livewire::test(PasskeyModal::class)

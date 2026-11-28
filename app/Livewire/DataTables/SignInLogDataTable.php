@@ -34,8 +34,13 @@ abstract class SignInLogDataTable extends DataTable
                 ->label((string) __('user/sign-in-log.user'))
                 ->placeholder((string) __('user/sign-in-log.no_user')),
             TextColumn::make('event')->label((string) __('user/sign-in-log.event'))->badge()->color('gray'),
-            TextColumn::make('result')->label((string) __('user/sign-in-log.result'))->badge(),
-            TextColumn::make('method')->label((string) __('user/sign-in-log.method')),
+            TextColumn::make('result')
+                ->label((string) __('user/sign-in-log.result'))
+                ->badge()
+                ->state(fn (SignInEntry $record): mixed => $record->result ?? $record->getRawOriginal('result')),
+            TextColumn::make('method')
+                ->label((string) __('user/sign-in-log.method'))
+                ->state(fn (SignInEntry $record): mixed => $record->method ?? $record->getRawOriginal('method')),
             IconColumn::make('two_factor')->label((string) __('user/sign-in-log.two_factor'))->boolean(),
             TextColumn::make('impersonator.name')->label((string) __('user/sign-in-log.impersonator')),
             TextColumn::make('endedBy.name')

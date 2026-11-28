@@ -47,7 +47,7 @@ test('create opens the passkey dialog', function (): void {
         ->assertDispatchedTo(PasskeyModal::class, 'show');
 });
 
-test('remove deletes the passkey after a recent password confirmation', function (): void {
+test('remove deletes the passkey after a recent identity confirmation', function (): void {
     $passkey = createPasskeyFor($this->user);
     $this->withSession(['auth.password_confirmed_at' => time()]);
 
@@ -58,7 +58,7 @@ test('remove deletes the passkey after a recent password confirmation', function
     $this->assertModelMissing($passkey);
 });
 
-test('remove asks for the password again and keeps the passkey after the confirmation expires', function (): void {
+test('remove asks for identity confirmation again and keeps the passkey after the confirmation expires', function (): void {
     $passkey = createPasskeyFor($this->user);
     $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);
 

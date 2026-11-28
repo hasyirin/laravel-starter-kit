@@ -71,12 +71,17 @@ test('starting regenerates the session id', function (): void {
     expect(session()->getId())->not->toBe($id);
 });
 
-test('starting forgets the password confirmation and the intended url', function (): void {
-    session()->put(['auth.password_confirmed_at' => now()->unix(), 'url.intended' => 'https://example.test/intended']);
+test('starting forgets the identity confirmation of each method and the intended url', function (): void {
+    session()->put([
+        'auth.password_confirmed_at' => now()->unix(),
+        'auth.identity_confirmed_at.password' => now()->unix(),
+        'url.intended' => 'https://example.test/intended',
+    ]);
 
     StartImpersonation::make()->execute($this->impersonator, $this->user, 'https://example.test/start');
 
     expect(session()->has('auth.password_confirmed_at'))->toBeFalse()
+        ->and(session()->has('auth.identity_confirmed_at'))->toBeFalse()
         ->and(session()->has('url.intended'))->toBeFalse();
 });
 

@@ -70,7 +70,7 @@ test('the sessions tab cannot reach a user with bypass-authorization', function 
     sessionTable($this->subject)->assertForbidden();
 });
 
-test('end and end all ask for the password first and keep the sessions', function (string $action): void {
+test('end and end all ask for identity confirmation first and keep the sessions', function (string $action): void {
     $session = UserSession::factory()->forUser($this->subject)->create();
     $testAction = $action === 'end' ? TestAction::make('end')->table($session) : TestAction::make('endAll')->table();
 
@@ -81,7 +81,7 @@ test('end and end all ask for the password first and keep the sessions', functio
     $this->assertModelExists($session);
 })->with(['end', 'endAll']);
 
-test('after the password step staff come back to the sessions tab of the same user page', function (): void {
+test('after identity confirmation staff come back to the sessions tab of the same user page', function (): void {
     $session = UserSession::factory()->forUser($this->subject)->create();
     $url = route('internal.controls.users.show', $this->subject);
     $page = $this->get($url.'?tab=sessions')->assertOk();
@@ -92,7 +92,7 @@ test('after the password step staff come back to the sessions tab of the same us
     expect(session('url.intended'))->toBe($url.'?tab=sessions');
 });
 
-test('after the password step end ends the session with the staff member as the one who ended it', function (): void {
+test('after identity confirmation, end ends the session with the staff member as the one who ended it', function (): void {
     $this->withSession(['auth.password_confirmed_at' => time()]);
     $session = UserSession::factory()->forUser($this->subject)->create();
 

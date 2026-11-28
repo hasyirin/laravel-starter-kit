@@ -1,6 +1,6 @@
 # Sign-in Log
 
-The sign-in log records who used which account, when, how, and from where. It is apart from the audit log and the API log. The [glossary](../GLOSSARY.md#audit) defines the terms: sign-in log and sign-in entry. See [kit ADR-0026](adr/kit/0026-one-sign-in-log-records-who-used-which-account.md).
+The sign-in log records who used which account, when, how, and from where. It is apart from the audit log and the API log. The [glossary](../GLOSSARY.md#audit) defines the terms: sign-in log, sign-in entry, sign-in method, and sign-in result. See [kit ADR-0026](adr/kit/0026-one-sign-in-log-records-who-used-which-account.md).
 
 ## What Makes an Entry
 
@@ -34,8 +34,8 @@ An entry of an impersonation start or stop names the impersonated user as its us
 `sign_in_entries` holds one row for each entry:
 
 - `event`: sign-in, failed sign-in, sign-out, impersonation started, impersonation stopped, session ended, or session expired.
-- `result`: signed in, wrong password, no matching user, wrong two-factor code, passkey failed, locked out, or account not active. A sign-out, an impersonation entry, and a session entry have no result.
-- `method`: Password or Passkey. An entry can have no method.
+- `result`: signed in, wrong password, no matching user, wrong two-factor code, passkey failed, locked out, or account not active. An app can add its own results. A sign-out, an impersonation entry, and a session entry have no result.
+- `method`: Password or Passkey. An app can add its own methods. An entry can have no method.
 - `two_factor`: on when the entry is for a two-factor step.
 - `user_id` and `impersonator_id`. A row keeps its user after the user is deleted.
 - `ended_by_id`: who ended the session, for a "session ended" entry. It can be empty when nobody was signed in, for example when a job or a console command ends the session. A reset of a forgotten password names the user. An expired session has none. The tables show it in the optional column "Ended by".
@@ -61,12 +61,70 @@ See [Permissions](modules/permission.md).
 
 ## Add a Method or a Result
 
-1. Add a case to `SignInMethod` or `SignInResult`. Add its label to `lang/en/user/sign-in-log.php` and `lang/ms/user/sign-in-log.php`. A result also needs a color in `SignInResult::color()`.
-2. For a sign-in method, add the name of its route to `SignInMethod::fromRoute()`. A successful sign-in then gets its entry from the login event of Laravel. A sign-in through a route that `SignInMethod::fromRoute()` does not map gets an entry with no method.
-3. For a failure in the app, call `RecordSignInEntry` with the event, the result, the user, and the method:
+Do not edit `SignInMethod` or `SignInResult`. They are kit files, and each pull from the kit then conflicts. Write an enum in the app instead. See [kit ADR-0028](adr/kit/0028-apps-add-sign-in-methods-and-results-in-their-own-enums.md).
+
+1. Write a string-backed enum that implements `IsSignInMethod` or `IsSignInResult`. Use the kit traits `EnumExtension` and `InteractsWithLabel`. A result also uses `InteractsWithColor`.
+    - A method needs `label()` and `fromRoute()`. `fromRoute()` returns the case for a route name, or null.
+    - A result needs `label()` and `color()`.
 
     ```php
-    RecordSignInEntry::make()->execute(SignInEvent::FailedSignIn, SignInResult::PasskeyFailed, $user, SignInMethod::Passkey);
+    enum SsoSignInMethod: string implements IsSignInMethod
+    {
+        use EnumExtension, InteractsWithLabel;
+
+        case Sso = 'sso';
+
+        public function label(): string
+        {
+            return (string) __("sso/sign-in.methods.$this->value");
+        }
+
+        public static function fromRoute(?string $routeName): ?self
+        {
+            return match ($routeName) {
+                'sso.callback' => self::Sso,
+                default => null,
+            };
+        }
+    }
     ```
 
-    The Action class takes the impersonator and the trace ID from Context, and the IP address and the user agent from the request. A call outside a web request, such as in a queued job or a console command, stores no IP address and no user agent.
+2. Add the class to `system.sign_in_log.methods` or `system.sign_in_log.results` in `config/system.php`. For methods, the order of the list sets the order in which the kit asks `fromRoute()`. For results, it sets the order of the result filter.
+3. Keep the labels in a lang file of the app, in both `lang/en` and `lang/ms`. Do not put them in the sign-in log lang files, because those are kit files.
+
+Both keys `system.sign_in_log.methods` and `system.sign_in_log.results` must exist in `config/system.php`. They must list the kit enums `SignInMethod` and `SignInResult`. If an app keeps an older `config/system.php` without them, every sign-in and every read of a sign-in entry throws an exception. When you pull this kit change, add both keys.
+
+Each value must be unique within the same list. A method and a result may share a value. A clash throws an exception when the app uses the log. Each sign-in and each failed sign-in records an entry with a result, so a clash breaks sign-in. Entries with no method and no result still record. These are a sign-out, an ended or expired session, and an impersonation. The tests of the kit read the real config, so the tests of the app find a clash before a deploy. An enum that is not in the list also throws an exception when the app records it or names it.
+
+Never change the value of a case that has stored entries. If no enum in the list knows a stored value, the entry has no method or result in code. The tables show the stored value. `toArray()` and the archive of pruned entries keep it.
+
+### Name the Method
+
+A successful sign-in gets its method from the route name. On the login event of Laravel, the `RecordSignIn` listener asks `SignInMethods::current()`. A sign-in through a route that no `fromRoute()` maps gets an entry with no method.
+
+If one route name is not enough, name the method in the code. Examples are a callback controller of an identity provider, a local stand-in route, and a Livewire component. Call `SignInMethods::signingInWith()` before the sign-in, in the same request as the sign-in:
+
+```php
+SignInMethods::signingInWith(SsoSignInMethod::Sso);
+
+auth()->guard('web')->login($user);
+```
+
+`SignInMethods::current()` uses the method you named first. If you named none, it asks `fromRoute()` of each enum in the list, in the order of the config. It uses the first match.
+
+### Record a Result
+
+For a failure in the app, call `RecordSignInEntry` with the event, the result, the user, and the method. For example, call it in the callback controller of an identity provider when the controller refuses a sign-in. No Failed event of Laravel fires there, so the kit adds no second entry:
+
+```php
+RecordSignInEntry::make()->execute(SignInEvent::FailedSignIn, SsoSignInResult::TwoFactorRequired, $user, SsoSignInMethod::Sso);
+```
+
+The same call works in the `authenticateUsing` callback of Fortify. That callback runs for the password sign-in, so the method is `SignInMethod::Password`.
+
+In an `authenticateUsing` callback, record each refusal yourself and throw your own `Illuminate\Validation\ValidationException`. Never return null. There are two reasons:
+
+- If the callback returns null, Fortify fires the Failed event with no user. Then `RecordFailedSignIn` logs even an ordinary wrong password as "No matching user", with no user.
+- A thrown validation exception skips the login rate limiter of Fortify. If the refusal must count toward the lockout, call `Laravel\Fortify\LoginRateLimiter::increment()` in the callback.
+
+The Action class takes the impersonator and the trace ID from Context, and the IP address and the user agent from the request. A call outside a web request, such as in a queued job or a console command, stores no IP address and no user agent.

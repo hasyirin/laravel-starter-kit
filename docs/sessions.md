@@ -69,7 +69,7 @@ Three Action classes in `app/Domain/User/Actions/Session` end sessions:
 - **Users** see their sessions in the Security tab of the settings page. They end one session, or all other sessions. The current session has no End button.
 - **Staff** with `internal.controls.users.update-sessions` see the sessions of another user in the Sessions tab of the user page. They end one session, or all sessions of that user.
 
-In both lists, End and End all ask for the password first. The list shows only sessions that are not expired. See [Routes and Access Areas](routing.md#settings-page).
+In both lists, End and End all ask for identity confirmation first. See [Identity Confirmation](identity-confirmation.md). The list shows only sessions that are not expired. See [Routes and Access Areas](routing.md#settings-page).
 
 ### By the App
 

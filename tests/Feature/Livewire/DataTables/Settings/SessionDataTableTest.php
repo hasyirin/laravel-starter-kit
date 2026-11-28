@@ -99,7 +99,7 @@ test('the impersonated user does not see the impersonation session', function ()
     Livewire::test(SessionDataTable::class)->assertCanNotSeeTableRecords([$impersonation]);
 });
 
-test('end asks for the password first and keeps the session', function (): void {
+test('end asks for identity confirmation first and keeps the session', function (): void {
     $other = UserSession::factory()->forUser($this->user)->create();
 
     Livewire::test(SessionDataTable::class)
@@ -110,7 +110,7 @@ test('end asks for the password first and keeps the session', function (): void 
     expect(session('url.intended'))->toBe(route('settings', ['tab' => 'security']));
 });
 
-test('end all asks for the password first and keeps the sessions', function (): void {
+test('end all asks for identity confirmation first and keeps the sessions', function (): void {
     $other = UserSession::factory()->forUser($this->user)->create();
 
     Livewire::test(SessionDataTable::class)
@@ -120,7 +120,7 @@ test('end all asks for the password first and keeps the sessions', function (): 
     $this->assertModelExists($other);
 });
 
-test('after the password step end ends the session with the user as the one who ended it', function (): void {
+test('after identity confirmation, end ends the session with the user as the one who ended it', function (): void {
     confirmPasswordForSessions();
     $other = UserSession::factory()->forUser($this->user)->create();
 
@@ -132,7 +132,7 @@ test('after the password step end ends the session with the user as the one who 
     expect(sessionEndedBy())->toBe($this->user->id);
 });
 
-test('after the password step end all ends every other session of the user and keeps the current one', function (): void {
+test('after identity confirmation, end all ends every other session of the user and keeps the current one', function (): void {
     confirmPasswordForSessions();
     $others = UserSession::factory()->forUser($this->user)->count(2)->create();
     $someoneElse = UserSession::factory()->create();

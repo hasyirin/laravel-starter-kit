@@ -8,7 +8,11 @@ use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Livewire\DataTables\System\SignInLogDataTable;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Livewire\Livewire;
+use Tests\Fixtures\Enums\HtmlLabelSignInResult;
+use Tests\Fixtures\Enums\SsoSignInMethod;
+use Tests\Fixtures\Enums\SsoSignInResult;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
@@ -42,6 +46,53 @@ test('the list shows the result as a label in the color of the result', function
     Livewire::test(SignInLogDataTable::class)
         ->assertTableColumnFormattedStateSet('result', 'Wrong two-factor code', $entry)
         ->assertTableColumnExists('result', fn (TextColumn $column): bool => $column->getColor($column->getState()) === SignInResult::WrongTwoFactorCode->getColor(), $entry);
+});
+
+test('the list shows the label and color of a result an app registered', function (): void {
+    config()->set('system.sign_in_log.results', [SignInResult::class, SsoSignInResult::class]);
+    $entry = SignInEntry::factory()->create(['result' => SsoSignInResult::TwoFactorRequired]);
+
+    Livewire::test(SignInLogDataTable::class)
+        ->assertTableColumnFormattedStateSet('result', 'Two-factor authentication required', $entry)
+        ->assertTableColumnExists('result', fn (TextColumn $column): bool => $column->getColor($column->getState()) === SsoSignInResult::TwoFactorRequired->getColor(), $entry);
+});
+
+test('the list shows the label of a method an app registered', function (): void {
+    config()->set('system.sign_in_log.methods', [...config('system.sign_in_log.methods'), SsoSignInMethod::class]);
+    $entry = SignInEntry::factory()->create(['method' => SsoSignInMethod::Sso]);
+
+    Livewire::test(SignInLogDataTable::class)->assertTableColumnFormattedStateSet('method', 'Identity provider', $entry);
+});
+
+test('the list shows the stored value of a result or method no registered enum knows', function (): void {
+    $entry = SignInEntry::factory()->create();
+    SignInEntry::query()->whereKey($entry->id)->toBase()->update(['result' => 'legacy_result', 'method' => 'legacy_method']);
+
+    Livewire::test(SignInLogDataTable::class)
+        ->assertTableColumnFormattedStateSet('result', 'legacy_result', $entry)
+        ->assertTableColumnFormattedStateSet('method', 'legacy_method', $entry);
+});
+
+test('the result filter offers the results of the kit and of apps, and keeps the entries with an app result', function (): void {
+    config()->set('system.sign_in_log.results', [SignInResult::class, SsoSignInResult::class]);
+    $signedIn = SignInEntry::factory()->create();
+    $twoFactorRequired = SignInEntry::factory()->create(['result' => SsoSignInResult::TwoFactorRequired]);
+
+    Livewire::test(SignInLogDataTable::class)
+        ->assertTableFilterExists('result', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            ...collect(SignInResult::cases())->mapWithKeys(fn (SignInResult $result): array => [$result->value => (string) $result->label()])->all(),
+            SsoSignInResult::TwoFactorRequired->value => 'Two-factor authentication required',
+        ])
+        ->filterTable('result', [SsoSignInResult::TwoFactorRequired->value])
+        ->assertCanSeeTableRecords([$twoFactorRequired])
+        ->assertCanNotSeeTableRecords([$signedIn]);
+});
+
+test('the result filter shows a label with HTML as plain text', function (): void {
+    config()->set('system.sign_in_log.results', [SignInResult::class, HtmlLabelSignInResult::class]);
+
+    Livewire::test(SignInLogDataTable::class)
+        ->assertTableFilterExists('result', fn (SelectFilter $filter): bool => $filter->getOptions()[HtmlLabelSignInResult::Refused->value] === 'Refused & logged');
 });
 
 test('the user agent and trace ID columns are hidden at first and can be shown with the column toggle', function (): void {

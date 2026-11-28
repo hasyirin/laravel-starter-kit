@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Livewire\DataTables\System;
 
 use App\Domain\Shared\Common\Support\AuditLog;
-use App\Domain\User\Enums\SignInResult;
+use App\Domain\User\Contracts\Enums\IsSignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Support\Preferences;
+use App\Domain\User\Support\SignInResults;
 use App\Livewire\DataTables\SignInLogDataTable as DataTable;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
@@ -15,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Defer;
 
@@ -40,7 +42,10 @@ class SignInLogDataTable extends DataTable
                 ->query(fn (Builder $query, array $data): Builder => $this->usedByOrImpersonatedBy($query, $data['values'] ?? [])),
             SelectFilter::make('result')
                 ->label((string) __('user/sign-in-log.result'))
-                ->options(SignInResult::class)
+                ->options(
+                    SignInResults::all()
+                        ->map(fn (IsSignInResult $result): string => $this->plainLabel($result->label()))
+                )
                 ->multiple(),
             Filter::make('ip_address')
                 ->label((string) __('user/sign-in-log.ip_address'))
@@ -58,6 +63,11 @@ class SignInLogDataTable extends DataTable
                 ->query(fn (Builder $query, array $data) => AuditLog::between($query, $data))
                 ->indicateUsing(fn (array $data): array => $this->timeIndicators($data)),
         ];
+    }
+
+    private function plainLabel(Htmlable|string $label): string
+    {
+        return $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml()), ENT_QUOTES | ENT_HTML5) : $label;
     }
 
     /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Settings\TwoFactor;
 
 use App\Domain\User\Models\User;
-use App\Livewire\Concerns\ConfirmsPassword;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Concerns\RequiresVerification;
 use Exception;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
@@ -14,7 +14,7 @@ use Livewire\Component;
 
 class RecoveryCodes extends Component
 {
-    use ConfirmsPassword;
+    use ConfirmsIdentity;
     use RequiresVerification;
 
     /** @var list<string> */
@@ -34,7 +34,7 @@ class RecoveryCodes extends Component
      */
     public function regenerate(): void
     {
-        if (! $this->passwordConfirmed()) {
+        if (! $this->identityConfirmed()) {
             return;
         }
 

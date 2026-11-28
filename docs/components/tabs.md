@@ -190,7 +190,7 @@ Without an argument, `hidden()`, `visible()`, and `disabled()` take `true`.
 
 Hiding or disabling a tab only decides what the tab set shows. It does not protect the content. The content component must authorize the user in its own `mount()` and in its actions.
 
-Content that must send the user away when it opens throws a redirect response in `mount()`, for example with `abort(to_route('password.confirm'))`. `ConfirmsPassword::ensurePasswordConfirmed()` does this for the Security tab of the settings page. Do not use `$this->redirect()` there. After a tab click, the content mounts inside an update, and Livewire does not run the redirect of such a component. A thrown response works on the page load and after a tab click, and it also stops the render.
+Content that must send the user away when it opens throws a redirect response in `mount()`, for example with `abort(to_route('password.confirm'))`. `ConfirmsIdentity::ensureIdentityConfirmed()` does this for the Security tab of the settings page. See [Identity Confirmation](../identity-confirmation.md). Do not use `$this->redirect()` there. After a tab click, the content mounts inside an update, and Livewire does not run the redirect of such a component. A thrown response works on the page load and after a tab click, and it also stops the render.
 
 ## Label, Icon, Badge, and Tooltip
 

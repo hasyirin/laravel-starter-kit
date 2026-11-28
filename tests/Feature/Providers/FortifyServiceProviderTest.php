@@ -58,7 +58,7 @@ test("a user with an unverified email address or phone number is forbidden on ea
     'an unverified phone number' => [fn (): User => User::factory()->unverifiedPhone()->create(), Feature::PhoneVerification],
 ]);
 
-test("a verified user needs only the password step on each Fortify route for the user's own sign-in methods", function (string $route, string $method, Feature $feature, int $status): void {
+test("a verified user needs only identity confirmation on each Fortify route for the user's own sign-in methods", function (string $route, string $method, Feature $feature, int $status): void {
     $this->skipUnlessFeature($feature);
     $this->configureFeature(Feature::TwoFactorAuthentication, [
         'confirm' => true,
@@ -80,7 +80,7 @@ test("a verified user needs only the password step on each Fortify route for the
         ->assertStatus($status);
 })->with('sign-in method routes');
 
-test("a Fortify route for the user's own sign-in methods needs a verified email address also when the password step is off", function (): void {
+test("a Fortify route for the user's own sign-in methods needs a verified email address also when identity confirmation is off", function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
     $this->skipUnlessFeature(Feature::EmailVerification);
     $this->configureFeature(Feature::TwoFactorAuthentication, ['confirmPassword' => false]);

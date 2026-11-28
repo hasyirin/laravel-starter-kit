@@ -7,25 +7,21 @@
         <flux:text>{{ __('user/settings.delete_account.description') }}</flux:text>
 
         <x-slot:footer>
-            <flux:card.actions>
-                <flux:modal.trigger name="confirm-user-deletion">
-                    <flux:button variant="danger" x-data="" x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')">
-                        {{ __('user/settings.delete_account.button') }}
-                    </flux:button>
-                </flux:modal.trigger>
-            </flux:card.actions>
+            @if(! $hidden)
+                <flux:card.actions>
+                    <flux:button variant="danger" wire:click="show">{{ __('user/settings.delete_account.button') }}</flux:button>
+                </flux:card.actions>
+            @endif
         </x-slot:footer>
     </x-card>
 
-    <flux:modal name="confirm-user-deletion" :show="$errors->isNotEmpty()" focusable class="max-w-lg">
+    <flux:modal wire:model="showingDeleteModal" focusable class="max-w-lg">
         <form method="POST" wire:submit="delete" class="space-y-6">
             <div>
                 <flux:heading size="lg">{{ __('user/settings.delete_account.confirm.heading') }}</flux:heading>
 
                 <flux:subheading>{{ __('user/settings.delete_account.confirm.description') }}</flux:subheading>
             </div>
-
-            <x-input.password wire:model="password" :label="__('common/inputs.password')" />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

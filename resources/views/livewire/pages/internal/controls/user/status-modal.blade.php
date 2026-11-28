@@ -11,8 +11,6 @@
                         <flux:subheading>{{ __('user/users.activation.description') }}</flux:subheading>
                     </div>
 
-                    <x-input.password wire:model="password" :label="__('common/inputs.password')" required autocomplete="current-password" />
-
                     <div class="flex justify-end gap-2">
                         <flux:modal.close>
                             <flux:button variant="filled">{{ __('common/buttons.cancel') }}</flux:button>
@@ -30,8 +28,6 @@
                     </div>
 
                     <x-textarea wire:model="reason" :label="__('user/users.deactivation.reason')" rows="3" required />
-
-                    <x-input.password wire:model="password" :label="__('common/inputs.password')" required autocomplete="current-password" />
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close>

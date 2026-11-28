@@ -6,31 +6,34 @@ namespace App\Livewire\Pages\Internal\Controls\User;
 
 use App\Domain\User\Actions\Management\ActivateUser;
 use App\Domain\User\Actions\Management\DeactivateUser;
-use App\Domain\User\Concerns\PasswordValidationRules;
 use App\Domain\User\Models\User;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Modal;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Livewire;
 
 class StatusModal extends Modal
 {
-    use PasswordValidationRules;
+    use ConfirmsIdentity;
 
     #[Locked]
     public User $user;
 
     public string $reason = '';
 
-    public string $password = '';
-
     #[On('show')]
     public function show(): void
     {
         $this->authorizeChange();
 
-        $this->reset('reason', 'password');
+        if (! $this->identityConfirmed()) {
+            return;
+        }
+
+        $this->reset('reason');
 
         parent::show();
     }
@@ -39,10 +42,11 @@ class StatusModal extends Modal
     {
         $actor = $this->authorizeChange();
 
-        $this->validate([
-            'reason' => ['required', 'string', 'max:1000'],
-            'password' => $this->currentPasswordRules(),
-        ]);
+        if (! $this->identityConfirmed()) {
+            return;
+        }
+
+        $this->validate(['reason' => ['required', 'string', 'max:1000']]);
 
         DeactivateUser::make()->execute($actor, $this->user, $this->reason);
 
@@ -53,7 +57,9 @@ class StatusModal extends Modal
     {
         $actor = $this->authorizeChange();
 
-        $this->validate(['password' => $this->currentPasswordRules()]);
+        if (! $this->identityConfirmed()) {
+            return;
+        }
 
         ActivateUser::make()->execute($actor, $this->user);
 
@@ -74,13 +80,18 @@ class StatusModal extends Modal
 
     private function finish(string $message): void
     {
-        $this->reset('reason', 'password');
+        $this->reset('reason');
 
         $this->close();
 
         Flux::toast(variant: 'success', text: $message);
 
         $this->dispatch('refresh')->to(Show::class);
+    }
+
+    protected function confirmationReturnUrl(): string
+    {
+        return Livewire::originalUrl();
     }
 
     public function render(): View

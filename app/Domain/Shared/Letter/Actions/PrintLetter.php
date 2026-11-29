@@ -6,10 +6,10 @@ namespace App\Domain\Shared\Letter\Actions;
 
 use App\Domain\Shared\Actor\Models\Action;
 use App\Domain\Shared\Common\Concerns\Actions\Actionable;
+use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\LetterData;
 use App\Domain\Shared\Letter\Support\LetterType;
-use App\Domain\Shared\Letter\Support\PdfFile;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;

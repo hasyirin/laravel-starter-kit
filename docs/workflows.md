@@ -61,6 +61,7 @@ class Pay extends Transition
 ```
 
 - `reason()` returns why the step must not run, or null. The step runs only when it returns null.
+- `lock()` locks the rows that come before the record, such as a parent row. Never lock them in `apply()`, because `apply()` runs after the record lock. Use one lock order everywhere, parent first and then the record, so two requests do not lock the same rows in opposite orders. `lock()` runs inside the transaction, also for a new model.
 - `apply()` changes other attributes. They save together with the new state.
 - Do not override `handle()`. It saves in a database transaction. It throws `StaleState` when another request changed the state or deleted the record after the app loaded the model. It throws `StateNotSaved` when a listener stopped the save. When a step fails, or an outer transaction rolls back after the step, it puts the old attributes back on the model, so the model matches the database again.
 

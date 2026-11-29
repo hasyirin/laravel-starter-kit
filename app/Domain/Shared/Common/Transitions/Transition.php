@@ -57,6 +57,8 @@ class Transition extends DefaultTransition
         return $this->model->getConnection()->transaction(function (): Model {
             ModelSnapshot::restoreOnRollBack($this->model);
 
+            $this->lock();
+
             if ($this->model->exists) {
                 $current = $this->model->newQueryWithoutScopes()->lockForUpdate()->whereKey($this->model->getKey())->first();
 
@@ -75,6 +77,11 @@ class Transition extends DefaultTransition
             return $this->model;
         });
     }
+
+    /**
+     * Lock the rows that come before the record in the lock order, such as a parent row.
+     */
+    protected function lock(): void {}
 
     protected function apply(): void {}
 }

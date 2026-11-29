@@ -11,7 +11,7 @@ test('the route of a sign-in gives its method', function (?string $routeName, ?S
     'the two-factor challenge' => ['two-factor.login.store', SignInMethod::Password],
     'the registration form' => ['register.store', SignInMethod::Password],
     'a passkey' => ['passkey.login', SignInMethod::Passkey],
-    'another route' => ['dashboard', null],
+    'another route' => ['settings', null],
     'no route' => [null, null],
 ]);
 

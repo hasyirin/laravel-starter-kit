@@ -66,7 +66,7 @@ class UserInformation extends Component
         $user = auth()->user();
 
         if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route(Area::current()->route('dashboard'), absolute: false));
+            $this->redirectIntended(default: route(Area::current()->homeRoute(), absolute: false));
 
             return;
         }

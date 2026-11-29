@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
@@ -22,5 +23,5 @@ test('a passkey login sends the browser to the highest area the user can open', 
 
     $response = TestResponse::fromBaseResponse(resolve(PasskeyLoginResponse::class)->toResponse($request));
 
-    $response->assertOk()->assertExactJson(['redirect' => route('system.dashboard')]);
+    $response->assertOk()->assertExactJson(['redirect' => route(Area::System->homeRoute())]);
 });

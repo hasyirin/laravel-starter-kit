@@ -11,6 +11,7 @@ use App\Domain\User\Exceptions\SmsCodeThrottled;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\SmsCode;
+use App\Http\Responses\LoginResponse;
 use App\Livewire\Component;
 use Carbon\CarbonInterface;
 use Carbon\CarbonInterval;
@@ -32,7 +33,7 @@ class VerifyPhone extends Component
         $user = $this->user();
 
         if ($user->hasVerifiedPhone()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
+            $this->redirectIntended(default: LoginResponse::home($user));
 
             return;
         }
@@ -65,7 +66,7 @@ class VerifyPhone extends Component
 
         Flux::toast(variant: 'success', text: __('auth/verify-phone.verified'));
 
-        $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
+        $this->redirectIntended(default: LoginResponse::home($this->user()), navigate: true);
     }
 
     #[Computed]

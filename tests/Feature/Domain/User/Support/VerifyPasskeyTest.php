@@ -12,6 +12,7 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
 use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
+use App\Http\Enums\Area;
 use Illuminate\Support\Facades\Exceptions;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
@@ -267,7 +268,9 @@ test('a passkey confirmation of a signed-in user records a confirmation by passk
     $this->actingAs($user);
     $challenge = passkeyChallenge('passkey.confirm-options');
 
-    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge))->assertSuccessful();
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge))
+        ->assertSuccessful()
+        ->assertExactJson(['redirect' => route(Area::App->homeRoute())]);
 
     expect(IdentityConfirmation::confirmed(ConfirmationMethod::Passkey))->toBeTrue()
         ->and(IdentityConfirmation::confirmed(ConfirmationMethod::Password))->toBeFalse();

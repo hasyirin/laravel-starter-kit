@@ -9,6 +9,7 @@ use App\Domain\User\Notifications\PasswordResetCodeSms;
 use App\Domain\User\Notifications\PasswordWasReset;
 use App\Domain\User\Notifications\SmsPasswordResetStarted;
 use App\Domain\User\Rules\PhoneNumber;
+use App\Http\Enums\Area;
 use App\Livewire\Auth\SmsPasswordReset;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Exceptions;
@@ -31,7 +32,7 @@ test('the sms reset page opens', function (): void {
 test('a signed-in user cannot open the sms reset page', function (): void {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('password.sms'))->assertRedirect(route('dashboard'));
+    $this->get(route('password.sms'))->assertRedirect(route(Area::App->homeRoute()));
 });
 
 test('sending a code shows the same next step whether or not the number has an account', function (string $phone): void {

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 use App\Livewire\Layouts\Internal\Navigation;
 use Livewire\Livewire;
 
-test('the internal sidebar links back to the app dashboard below a spacer', function (): void {
+test('the internal sidebar links back to the app home page below a spacer', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create();
     grantPermissions($user, 'internal.access');
@@ -15,8 +16,8 @@ test('the internal sidebar links back to the app dashboard below a spacer', func
 
     $component = Livewire::test(Navigation::class);
 
-    $component->assertSeeInOrder([route('internal.dashboard'), 'data-flux-sidebar-spacer', route('dashboard')], false)
-        ->assertDontSee(route('system.dashboard'));
+    $component->assertSeeInOrder([route(Area::Internal->homeRoute()), 'data-flux-sidebar-spacer', route(Area::App->homeRoute())], false)
+        ->assertDontSee(route(Area::System->homeRoute()));
 });
 
 test('the internal sidebar shows the system link to users with system access', function (): void {
@@ -27,7 +28,7 @@ test('the internal sidebar shows the system link to users with system access', f
 
     $component = Livewire::test(Navigation::class);
 
-    $component->assertSee(route('system.dashboard'));
+    $component->assertSee(route(Area::System->homeRoute()));
 });
 
 test('the users item sits under controls', function (): void {

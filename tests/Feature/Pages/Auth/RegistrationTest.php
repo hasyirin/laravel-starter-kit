@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 
 test('registration is off by default', function (): void {
     $this->skipIfFeature(Feature::Registration);
@@ -55,7 +56,7 @@ describe('with registration on', function (): void {
         ]);
 
         $response->assertSessionHasNoErrors()
-            ->assertRedirect(route('dashboard', absolute: false));
+            ->assertRedirect(route(Area::App->homeRoute()));
 
         $this->assertAuthenticated();
     });

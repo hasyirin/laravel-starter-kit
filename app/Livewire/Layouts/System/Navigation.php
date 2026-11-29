@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Layouts\System;
 
+use App\Http\Enums\Area;
 use App\Livewire\Components\Navigation as BaseNavigation;
 use App\Livewire\Components\Navigation\Group;
 use App\Livewire\Components\Navigation\Item;
@@ -27,7 +28,7 @@ class Navigation extends BaseNavigation
             Item::make(label: (string) __('navigation.manual_letter'), icon: 'pencil-square', route: 'system.letters.compose', accessible: config('system.permissions.system.letters.compose')),
             Spacer::make(),
             Item::make(label: (string) __('navigation.internal'), icon: 'briefcase', route: 'internal.dashboard', accessible: config('system.permissions.internal.access')),
-            Item::make(label: (string) __('navigation.app'), icon: 'arrow-uturn-left', route: 'dashboard'),
+            Item::make(label: (string) __('navigation.app'), icon: 'arrow-uturn-left', route: Area::App->homeRoute()),
             Item::make(label: (string) __('navigation.docs'), icon: 'book-open', route: 'docs.components', accessible: app()->isLocal()),
         ];
     }

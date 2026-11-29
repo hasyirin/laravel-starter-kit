@@ -70,18 +70,31 @@ Put page tests in `tests/Feature/Pages/`. The internal and system areas have the
 
 ## After Login
 
-After a user logs in with a password, a two-factor code, or a passkey, the app sends them to the highest area that they can open:
+After each sign-in step, the app sends the user to the home page of the highest area that they can open. The steps are sign-in (password, two-factor code, and passkey), registration, email verification, phone verification, and password confirmation. The `guest` middleware and the link on the welcome page use the same rule.
 
-| The user has                          | The app sends them to                                                |
-|---------------------------------------|----------------------------------------------------------------------|
-| `system.access` and `internal.access` | The system dashboard, `/system`                                      |
-| `system.access` only                  | The system dashboard, `/system`                                      |
-| `internal.access` only                | The internal dashboard, `/internal`                                  |
-| Neither                               | The Fortify home path, `/dashboard` (`home` in `config/fortify.php`) |
+| The user has                          | The app sends them to                                                                        |
+|---------------------------------------|----------------------------------------------------------------------------------------------|
+| `system.access` and `internal.access` | The system dashboard, `/system`                                                              |
+| `system.access` only                  | The system dashboard, `/system`                                                              |
+| `internal.access` only                | The internal dashboard, `/internal`                                                          |
+| Neither                               | The home page of the app area, the route in `system.app_home_route`, by default `/dashboard` |
 
-If the user tried to open a page before they logged in, the app sends them to that page instead.
+If the user tried to open a page before the step, the app sends them to that page instead.
 
-The three login responses are in `app/Http/Responses`, and `FortifyServiceProvider` binds them. `LoginResponse::home()` sets the order.
+On a settings page, a user with a verified email address who asks for a new verification link goes to the home page of the current area, or to the page that they wanted to open.
+
+The responses of the Fortify and passkey steps are in `app/Http/Responses`, and `FortifyServiceProvider` binds them. `VerifyPhone` and the `redirectUsersTo()` call in `bootstrap/app.php` also use `LoginResponse::home()`. `LoginResponse::home()` sets the order. No kit flow uses `home` in `config/fortify.php`. See [kit ADR-0031](adr/kit/0031-each-sign-in-step-goes-to-the-home-page-of-the-highest-area.md).
+
+## Home Pages
+
+Each area has one home page. `Area::homeRoute()` gives its route:
+
+- Guest: `home`.
+- App: the route in `system.app_home_route`, by default `dashboard`.
+- Internal: `internal.dashboard`.
+- System: `system.dashboard`.
+
+To rename or remove the dashboard route, change `routes/app.php` and `system.app_home_route` in `config/system.php`. A wrong route name throws only where the kit uses the route: in a link, a redirect, or a test.
 
 ## Pages and Layouts
 
@@ -162,10 +175,10 @@ An app that pulls the kit can have its own settings page in the old settings lay
   - The app navigation links to Internal and System.
   - The internal navigation links to App and System.
   - The system navigation links to App and Internal.
-- A navigation shows the Internal or System link only to users who have the matching permission. The App link goes back to the app dashboard, and it always shows.
+- A navigation shows the Internal or System link only to users who have the matching permission. The App link goes to the home page of the app area, and it always shows.
 - In the local environment, each area navigation also shows a Docs link to `/docs/components`.
 - The local pages have their own navigation, `app/Livewire/Layouts/Local/Navigation.php`. It lists the component docs pages. Below the spacer, it links to App, Internal, and System, each only for users who can open that area. A guest sees no area links.
-- The logo opens the dashboard of its own area. On the local pages, it opens `/docs/components`.
+- The logo opens the home page of its own area. On the local pages, it opens `/docs/components`.
 - Each area has a settings route: `settings`, `internal.settings`, and `system.settings`. Each one opens the settings page of its own area, on the User information tab. The user menu links to the settings route of the current area.
 
 ### Sidebar or Top Bar

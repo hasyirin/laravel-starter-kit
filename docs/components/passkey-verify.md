@@ -8,7 +8,7 @@
 
 The button renders only when the browser supports passkeys, which `window.Passkeys.isSupported()` tells. In a browser without support, the preview is empty.
 
-After a success, the page goes to the `redirect` of the response, or to `/dashboard`. If the check fails, the component shows the error message under the button. If the user cancels, it shows no error.
+After a success, the page opens the `redirect` URL that the server sends. If the check fails, the component shows the error message under the button. If the user cancels, it shows no error.
 
 ## Layout
 

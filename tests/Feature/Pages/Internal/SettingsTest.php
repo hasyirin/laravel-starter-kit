@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 use App\Livewire\Layouts\Internal\Navigation;
 
 beforeEach(function (): void {
@@ -66,5 +67,5 @@ test('a verified user who asks for a new verification email in the internal area
 
     $response = callLivewireAction($page, 'settings.user-information', 'resendVerificationNotification');
 
-    expect($response->json('components.0.effects.redirect'))->toBe(route('internal.dashboard', absolute: false));
+    expect($response->json('components.0.effects.redirect'))->toBe(route(Area::Internal->homeRoute(), absolute: false));
 });

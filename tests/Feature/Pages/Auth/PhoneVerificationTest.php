@@ -8,6 +8,7 @@ use App\Domain\Shared\Sms\Contracts\SmsGateway;
 use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\PhoneVerificationCodeSms;
 use App\Domain\User\Support\Impersonation;
+use App\Http\Enums\Area;
 use App\Livewire\Auth\VerifyPhone;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
@@ -122,7 +123,7 @@ test('the right code verifies the phone number and leaves the page', function ()
     $component = Livewire::test(VerifyPhone::class);
     $code = Notification::sent($user, PhoneVerificationCodeSms::class)->first()->code;
 
-    $component->set('code', $code)->call('confirm')->assertRedirect(route('dashboard'));
+    $component->set('code', $code)->call('confirm')->assertRedirect(route(Area::App->homeRoute()));
 
     expect($user->fresh()->hasVerifiedPhone())->toBeTrue();
 });
@@ -142,7 +143,7 @@ test('a verified phone number leaves the page at once', function (): void {
     Notification::fake();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(VerifyPhone::class)->assertRedirect(route('dashboard'));
+    Livewire::test(VerifyPhone::class)->assertRedirect(route(Area::App->homeRoute()));
 
     Notification::assertNothingSent();
 });

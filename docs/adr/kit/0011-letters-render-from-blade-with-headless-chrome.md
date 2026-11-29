@@ -6,7 +6,7 @@ The kit makes each letter as a Blade view and turns it into a PDF with headless 
 
 - **wkhtmltopdf through Snappy**: rejected. Earlier apps used it. The project is archived, and it has an unfixed SSRF flaw (CVE-2022-35583). Its old WebKit has no flexbox or grid, so each view needed CSS made by Mailwind.
 - **dompdf**: rejected as the default. It needs no binary, but its CSS support is weaker than that of wkhtmltopdf.
-- **Word templates converted by LibreOffice**: rejected for the kit. They need LibreOffice on each server and a second template language next to Blade. An app that must give staff an editable Word file can add this itself.
+- **Word templates converted by LibreOffice**: rejected for the kit. They need LibreOffice on each server and a second template language next to Blade. The kit makes Word documents that are not letters from Word templates, as [kit ADR-0032](0032-word-documents-fill-repo-word-templates-and-convert-with-libreoffice.md) says.
 
 ## Consequences
 

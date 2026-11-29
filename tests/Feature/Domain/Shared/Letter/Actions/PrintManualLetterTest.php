@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Models\AuditEntry;
+use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Actions\PrintManualLetter;
 use App\Domain\Shared\Letter\Actions\SaveLetter;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Letter\Support\LetterTypes;
-use App\Domain\Shared\Letter\Support\PdfFile;
 use App\Domain\Shared\Letter\Support\PrintDetails;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Organization;

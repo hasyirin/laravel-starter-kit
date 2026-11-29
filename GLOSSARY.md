@@ -319,6 +319,18 @@ The scan of a printed letter that a person signed by hand. A letter has one sign
 _Avoid_: Signed copy, scan, Imbasan bertandatangan
 _Malay_: Surat bertandatangan
 
+### Word Documents
+
+**Word template**:
+A Word file with named places that the app fills in to make a Word document.
+_Avoid_: Letter type, form, printable
+_Malay_: Templat Word
+
+**Word document**:
+The file that a Word template makes, for example a purchase order or a permit, as a Word file or a PDF. A Word document is not a letter: it has no reference number, no signer, and no carbon copies.
+_Avoid_: Letter, printable, document
+_Malay_: Dokumen Word
+
 ### Addresses
 
 **Address**:

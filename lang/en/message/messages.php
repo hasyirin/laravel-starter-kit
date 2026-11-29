@@ -56,7 +56,14 @@ return [
     'statuses' => [
         'sending' => 'Sending',
         'sent' => 'Sent',
+        'delivered' => 'Delivered',
+        'undelivered' => 'Undelivered',
         'failed' => 'Failed',
+    ],
+    'delivery' => [
+        'reported_at' => 'Delivery report',
+        'carrier' => 'Carrier',
+        'description' => 'Text of the report',
     ],
     'reasons' => [
         'timeout' => [
@@ -114,6 +121,10 @@ return [
         'prohibited_content' => [
             'label' => 'The SMS has content that mobile carriers in Malaysia block.',
             'suggestion' => 'Remove links, phone numbers, and requests for personal data from the text. A resend of the same text fails again.',
+        ],
+        'expired' => [
+            'label' => 'The carrier could not reach the phone in time.',
+            'suggestion' => 'The phone was off or had no signal. Resend the SMS later.',
         ],
         'unknown' => [
             'label' => 'An unknown error occurred.',

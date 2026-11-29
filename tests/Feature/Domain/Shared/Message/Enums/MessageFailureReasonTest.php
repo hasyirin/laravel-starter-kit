@@ -32,6 +32,7 @@ test('an error of an sms gets a general reason or an sms reason, and never a mai
     'no phone number' => ['no_phone_number', 'The recipient has no phone number.', MessageFailureReason::NoPhoneNumber],
     'a calling code outside the list' => ['calling_code_not_allowed', 'The app sends SMS only to the calling codes in system.sms.calling_codes.', MessageFailureReason::CallingCodeNotAllowed],
     'a calling code outside the list in a row that holds the class name' => [CallingCodeNotAllowed::class, 'The app sends SMS only to the calling codes in system.sms.calling_codes.', MessageFailureReason::CallingCodeNotAllowed],
+    'an expired sms' => ['expired', 'EXPIRED', MessageFailureReason::Expired],
     'prohibited content' => ['prohibited_content', 'The SMS has content that mobile carriers in Malaysia block: a link.', MessageFailureReason::ProhibitedContent],
     'a text that a mail server also sends' => [RuntimeException::class, '550 5.1.1 User unknown', MessageFailureReason::Unknown],
 ]);

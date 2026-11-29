@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Message\Actions\ResendMessage;
+use App\Domain\Shared\Message\Enums\MessageFailureReason;
 use App\Domain\Shared\Message\Enums\MessageStatus;
 use App\Domain\Shared\Message\Models\Message;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
@@ -10,6 +11,7 @@ use App\Domain\Shared\Sms\Contracts\SmsGateway;
 use App\Domain\Shared\Sms\Rules\AllowedCallingCode;
 use App\Domain\User\Models\User;
 use App\Domain\User\Rules\PhoneNumber;
+use App\Domain\User\Support\Preferences;
 use App\Livewire\Pages\Shared\MessageModal;
 use Dom\HTMLDocument;
 use Livewire\Livewire;
@@ -38,7 +40,9 @@ test('the modal shows the email, its failure reason, and its suggestion', functi
         ->call('show', id: $message->id)
         ->assertSee('Letter issued')
         ->assertSee(__('message/messages.reasons.connection_failed.label'))
-        ->assertSee(__('message/messages.reasons.connection_failed.suggestion'));
+        ->assertSee(__('message/messages.reasons.connection_failed.suggestion'))
+        ->assertSeeHtml('font-mono')
+        ->assertSee('Connection could not be established.');
 });
 
 test('the modal of an sms has the channel as its heading and shows its text', function (): void {
@@ -131,6 +135,22 @@ test('a user with system.logs.messages.resend can resend an sms to another phone
         ->call('resend')
         ->assertHasNoErrors();
 });
+
+test('a user with system.logs.messages.resend can resend an sms that has a delivery report', function (MessageStatus $status): void {
+    grantPermissions($this->viewer, 'system.logs.messages.resend');
+    $message = resendableSms();
+    $message->update(['status' => $status]);
+    $this->mock(ResendMessage::class)->shouldReceive('execute')->once()->withArgs(fn (Message $resent, string $address): bool => $resent->is($message) && $address === '+60111111111');
+
+    Livewire::test(MessageModal::class)
+        ->call('show', id: $message->id)
+        ->set('address', '+60111111111')
+        ->call('resend')
+        ->assertHasNoErrors();
+})->with([
+    'delivered' => [MessageStatus::Delivered],
+    'undelivered' => [MessageStatus::Undelivered],
+]);
 
 test('a resend of an sms needs a phone number that the app sends sms to', function (string $phone, string $rule): void {
     grantPermissions($this->viewer, 'system.logs.messages.resend');
@@ -231,6 +251,57 @@ test('the modal needs system.logs.messages.view', function (): void {
     revokePermissions($this->viewer, 'system.logs.messages.view');
 
     Livewire::test(MessageModal::class)->assertForbidden();
+});
+
+test('the modal shows the time, the carrier, and the text of a delivery report', function (): void {
+    $message = Message::factory()->delivered()->create([
+        'delivery_reported_at' => '2026-11-20 10:00:00',
+        'delivery_carrier' => 'Maxis',
+        'delivery_description' => 'Handset received the text',
+    ]);
+
+    Livewire::test(MessageModal::class)
+        ->call('show', id: $message->id)
+        ->assertSee(__('message/messages.delivery.reported_at'))
+        ->assertSee(__('message/messages.delivery.carrier'))
+        ->assertSee('Maxis')
+        ->assertSee(Preferences::current()->datetime($message->delivery_reported_at))
+        ->assertSee(__('message/messages.delivery.description'))
+        ->assertSee('Handset received the text');
+});
+
+test('the modal hides the carrier and the text of a delivery report that lacks them', function (): void {
+    $message = Message::factory()->delivered()->create([
+        'delivery_reported_at' => '2026-11-20 10:00:00',
+        'delivery_carrier' => null,
+        'delivery_description' => null,
+    ]);
+
+    Livewire::test(MessageModal::class)
+        ->call('show', id: $message->id)
+        ->assertSee(__('message/messages.delivery.reported_at'))
+        ->assertDontSee(__('message/messages.delivery.carrier'))
+        ->assertDontSee(__('message/messages.delivery.description'));
+});
+
+test('the modal shows no delivery report for a message without one', function (): void {
+    $message = Message::factory()->sms()->create(['delivery_reported_at' => null]);
+
+    Livewire::test(MessageModal::class)
+        ->call('show', id: $message->id)
+        ->assertDontSee(__('message/messages.delivery.reported_at'))
+        ->assertDontSee(__('message/messages.delivery.carrier'))
+        ->assertDontSee(__('message/messages.delivery.description'));
+});
+
+test('the modal shows the label and the suggestion of the expired reason for an undelivered sms, and no technical message when the error has none', function (): void {
+    $message = Message::factory()->undelivered()->create(['error' => ['type' => MessageFailureReason::Expired->value, 'code' => 0, 'message' => '']]);
+
+    Livewire::test(MessageModal::class)
+        ->call('show', id: $message->id)
+        ->assertSee(MessageFailureReason::Expired->label())
+        ->assertSee(MessageFailureReason::Expired->suggestion())
+        ->assertDontSeeHtml('font-mono');
 });
 
 test('the modal shows the email body inside a sandboxed frame without scripts', function (): void {

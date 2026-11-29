@@ -27,6 +27,7 @@ enum MessageFailureReason: string implements HasLabel
     case NoPhoneNumber = 'no_phone_number';
     case CallingCodeNotAllowed = 'calling_code_not_allowed';
     case ProhibitedContent = 'prohibited_content';
+    case Expired = 'expired';
     case Unknown = 'unknown';
 
     public function label(): string

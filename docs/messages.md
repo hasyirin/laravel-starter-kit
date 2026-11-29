@@ -69,6 +69,7 @@ The subject of an email is the one exception. The row keeps the subject for ever
 | Copy recipients and attachments | Yes | No | No |
 | Opens, clicks, and views | Yes, see [kit ADR-0010](adr/kit/0010-only-a-signed-in-recipient-makes-a-view.md) | No | No |
 | ID from the provider | From the mail server | From the SMS gateway | Only if the channel gives it |
+| Delivery report: time, carrier, and text of the report | Only if the provider reports back: time and text | Only if the provider reports back | Only if the provider reports back |
 | Resend | Yes | Yes | No |
 
 The bodies of an email and the text of an SMS are in the row only for a class with the contract.
@@ -78,10 +79,59 @@ The bodies of an email and the text of an SMS are in the row only for a class wi
 - **Sending**: the app started the send. In a queue job, the row stays in this status between the tries and shows the last error.
 - **Sent**: the mail server or the SMS gateway accepted the message. It is not proof that the message reached the person.
 - **Failed**: the send did not work. The row shows a reason, a suggestion, and the technical message, with the sensitive values hidden. An exception from a channel can name its reason with `HasFailureReason`. See [Add a Channel](#add-a-channel) and [SMS](sms.md#add-a-gateway).
+- **Delivered**: the provider reported that the message reached the person. It is not proof that the person read it. Only a delivery report sets this status. It is final.
+- **Undelivered**: the provider reported that the message did not reach the person. The row can show a reason, such as "expired". Only a delivery report sets this status. A later delivery report can change it.
 
 A row that stays in "sending" for more than 60 minutes lost its queue job. Staff can resend such a row.
 
 The list shows two times. Started is the time when the app started the send. Sent is the time when the mail server or the SMS gateway accepted the message.
+
+## Record a Delivery Report
+
+A provider can report back after it accepts a message. Its delivery report says whether the message reached the recipient. The kit has no route for this report. The app owns the route and the parsing, because each provider has its own format.
+
+The request from the provider is public. Check the signature of the provider before you trust the body. Then build a `DeliveryReport` and give it to `RecordDeliveryReport`:
+
+```php
+class SmsDeliveryReportController
+{
+    public function __invoke(Request $request): Response
+    {
+        abort_unless(hash_equals(sign($request->getContent()), (string) $request->header('X-Signature')), 403);
+
+        RecordDeliveryReport::make()->execute(new DeliveryReport(
+            channel: 'sms',
+            providerId: $request->string('message_id')->toString(),
+            delivered: $request->input('status') === 'delivered',
+            reportedAt: CarbonImmutable::parse($request->input('reported_at')),
+            description: $request->input('description'),
+            carrier: $request->input('carrier'),
+            reason: $request->input('description') === 'expired' ? MessageFailureReason::Expired : null,
+        ));
+
+        return response()->noContent();
+    }
+}
+```
+
+`DeliveryReport` needs the channel, the provider ID, and whether the message was delivered. The time, the carrier, the text of the report, and the reason are optional. Use `MessageFailureReason::Expired` for a report that says "expired". If the reason of the provider is unknown, pass no reason (`null`). Do not pass `MessageFailureReason::Unknown`, because its suggestion points to a technical message, and a delivery report stores none. The row shows a reason only for an undelivered report.
+
+`RecordDeliveryReport` follows these rules:
+
+- It finds the row by channel and provider ID, on any channel.
+- A row in the status failed or sending counts as no row.
+- A deleted row counts as no row.
+- If 2 or more rows match, the rows do not change. The action writes a warning in the Laravel log. An email to 2 or more addresses in To gets one row for each address, with the same provider ID. So the app never records a delivery report for it.
+- A delivered row does not change. Delivered is final.
+- An undelivered row becomes delivered when the report says delivered. The action clears the error of the row.
+- A later undelivered report overwrites the earlier one.
+- A report with the same status, reason, text, and carrier as the row changes nothing. This is also true when its time is newer.
+
+If no row matches, the report can be early. The provider can report back before the app saves the provider ID. The action then queues the job `App\Domain\Shared\Message\Jobs\RecordDeliveryReport` for one retry after 30 seconds. If the retry finds no row, the action writes a warning in the Laravel log. The warning has the channel and the provider ID only.
+
+On the sync queue connection, the delay does nothing, and the retry runs at once. A retry job that fails for good stays in `failed_jobs`.
+
+See [kit ADR-0015](adr/kit/0015-one-message-log-records-every-channel.md).
 
 ## Queue and Tries
 

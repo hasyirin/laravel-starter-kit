@@ -45,6 +45,18 @@
                         <x-entry :label="__('message/messages.sent_at')">{{ $preferences->datetime($message->sent_at) }}</x-entry>
                     @endif
 
+                    @if($message->delivery_reported_at)
+                        <x-entry :label="__('message/messages.delivery.reported_at')">{{ $preferences->datetime($message->delivery_reported_at) }}</x-entry>
+
+                        @if($message->delivery_carrier)
+                            <x-entry :label="__('message/messages.delivery.carrier')">{{ $message->delivery_carrier }}</x-entry>
+                        @endif
+
+                        @if($message->delivery_description)
+                            <x-entry :label="__('message/messages.delivery.description')">{{ $message->delivery_description }}</x-entry>
+                        @endif
+                    @endif
+
                     @if($message->resends->isNotEmpty())
                         <x-entry :label="__('message/messages.resends')">
                             @foreach($message->resends as $resend)
@@ -68,7 +80,9 @@
                 @if($reason)
                     <flux:callout variant="danger" icon="x-circle" :heading="$reason->label()">
                         <flux:callout.text>{{ $reason->suggestion() }}</flux:callout.text>
-                        <flux:callout.text class="font-mono text-xs break-all">{{ $message->error['message'] ?? '' }}</flux:callout.text>
+                        @if(filled($message->error['message'] ?? null))
+                            <flux:callout.text class="font-mono text-xs break-all">{{ $message->error['message'] }}</flux:callout.text>
+                        @endif
                     </flux:callout>
                 @endif
 

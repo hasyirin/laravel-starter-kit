@@ -19,6 +19,8 @@ enum MessageStatus: string implements HasColor, HasIcon, HasLabel
 
     case Sending = 'sending';
     case Sent = 'sent';
+    case Delivered = 'delivered';
+    case Undelivered = 'undelivered';
     case Failed = 'failed';
 
     public function label(): string
@@ -30,8 +32,8 @@ enum MessageStatus: string implements HasColor, HasIcon, HasLabel
     {
         return match ($this) {
             self::Sending => 'amber',
-            self::Sent => 'green',
-            self::Failed => 'red',
+            self::Sent, self::Delivered => 'green',
+            self::Undelivered, self::Failed => 'red',
         };
     }
 
@@ -40,6 +42,8 @@ enum MessageStatus: string implements HasColor, HasIcon, HasLabel
         return match ($this) {
             self::Sending => Heroicon::OutlinedClock,
             self::Sent => Heroicon::OutlinedCheckCircle,
+            self::Delivered => Heroicon::OutlinedCheckBadge,
+            self::Undelivered => Heroicon::OutlinedExclamationCircle,
             self::Failed => Heroicon::OutlinedXCircle,
         };
     }

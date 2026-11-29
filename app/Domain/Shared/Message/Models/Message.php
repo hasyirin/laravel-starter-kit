@@ -58,6 +58,9 @@ use Throwable;
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable|null $failed_at
  * @property int|null $resend_of_id
+ * @property CarbonImmutable|null $delivery_reported_at
+ * @property string|null $delivery_description
+ * @property string|null $delivery_carrier
  * @property-read Notification|null $notification
  * @property-read int|null $resends_count
  * @property-read string $channel_label
@@ -103,6 +106,9 @@ class Message extends Model implements HasMedia
         'sent_at',
         'failed_at',
         'resend_of_id',
+        'delivery_reported_at',
+        'delivery_description',
+        'delivery_carrier',
     ];
 
     protected $hidden = [
@@ -131,6 +137,7 @@ class Message extends Model implements HasMedia
             'viewed_at' => 'datetime',
             'sent_at' => 'datetime',
             'failed_at' => 'datetime',
+            'delivery_reported_at' => 'datetime',
         ];
     }
 

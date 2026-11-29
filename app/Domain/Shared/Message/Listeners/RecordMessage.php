@@ -58,6 +58,9 @@ class RecordMessage
             'status' => MessageStatus::Sending,
             'error' => null,
             'failed_at' => null,
+            'delivery_reported_at' => null,
+            'delivery_description' => null,
+            'delivery_carrier' => null,
             'resend_of_id' => $logged ? $notification->resendOfId : null,
         ]);
         $message->forceFill(['tracked' => $logged && $event->channel === 'mail' && $notification->tracked($notifiable)]);

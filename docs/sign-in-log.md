@@ -27,6 +27,8 @@ The quoted words are the result, or the event for an entry with no result.
 | An impersonator starts or stops an impersonation. | One entry for each. |
 | A user resets a password. | No entry, because the reset does not sign the user in. |
 
+The "locked out" entry finds its user through the user provider of the guard, as the login and the "wrong password" entry do. If an app finds users in an authenticateUsing callback of Fortify, the "locked out" entry does not use that callback. In that case, replace the user provider instead.
+
 An entry of an impersonation start or stop names the impersonated user as its user and the impersonator as its impersonator. Each other entry during an impersonation also names the impersonator. See [kit ADR-0008](adr/kit/0008-impersonation-keeps-the-impersonated-user-as-the-actor.md).
 
 ## What an Entry Holds

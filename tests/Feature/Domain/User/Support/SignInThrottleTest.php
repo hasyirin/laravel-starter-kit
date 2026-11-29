@@ -8,6 +8,10 @@ use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Hashing\HashManager;
 use Illuminate\Testing\TestResponse;
 
 function assertLockedOutResponse(TestResponse $response, int $limit): void
@@ -47,6 +51,31 @@ test('a locked-out sign-in with no matching user records a locked-out entry with
     $entry = SignInEntry::query()->where('result', SignInResult::LockedOut)->sole();
     expect($entry->user_id)->toBeNull()
         ->and(json_encode($entry->getAttributes()))->not->toContain('nobody@example.com');
+});
+
+test('a locked-out sign-in finds its user through the user provider of the guard', function (): void {
+    $this->freezeTime();
+    $user = User::factory()->create(['email' => 'locked@example.com']);
+    auth()->provider('spaceless', fn (Application $app, array $config): EloquentUserProvider => new class($app->make(HashManager::class), $config['model']) extends EloquentUserProvider
+    {
+        /**
+         * @param  array<string, mixed>  $credentials
+         */
+        public function retrieveByCredentials(array $credentials): ?Authenticatable
+        {
+            return parent::retrieveByCredentials(['email' => str_replace(' ', '', (string) $credentials['email'])]);
+        }
+    });
+    config()->set('auth.providers.users.driver', 'spaceless');
+    auth()->forgetGuards();
+    foreach (range(1, 5) as $attempt) {
+        $this->post(route('login.store'), ['email' => 'locked @example.com', 'password' => 'wrong-password']);
+    }
+
+    $response = $this->post(route('login.store'), ['email' => 'locked @example.com', 'password' => 'wrong-password']);
+
+    assertLockedOutResponse($response, 5);
+    expect(SignInEntry::query()->where('result', SignInResult::LockedOut)->sole()->user_id)->toBe($user->id);
 });
 
 test('a locked-out two-factor challenge keeps the 429 response and records one locked-out entry of the challenged user', function (): void {

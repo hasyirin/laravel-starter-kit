@@ -181,13 +181,13 @@ Keep these processes running on the server:
 - The scheduler, every minute. Run it as `www-data` from the app folder, because `www-data` cannot write to a log file that another user created. Run `sudo crontab -u www-data -e`, and add a line such as `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`. You can run it on more than one server. Each task in `routes/console.php` sits in the `onOneServer()` group, so only one server runs it, through a lock in the Redis cache. Put a new task in that group, unless each server must run it, such as a cleanup of local files. It takes the Horizon metric snapshots. Each day, it also starts the audit log retention job, the API log retention job, the sign-in log retention job, and the job that removes expired sessions. It also deletes the failed jobs older than 7 days (`queue:prune-failed`), and deletes the expired password reset tokens (`auth:clear-resets`).
 - Vector, to send the daily-json logs to OpenObserve. Run `sudo deploy/vector/install.sh` once for each app. It adds the app to the Vector service of the server, next to the config of other apps, and the app gets its own stream. See [Ship logs with Vector](docs/vector.md).
 
-To update, run `deploy/update.sh`. It puts the app in maintenance mode, pulls the code, and installs dependencies. Then it builds assets, installs the Chrome that the letter PDFs need, migrates, and seeds the permissions and roles.
+To update, run `deploy/update.sh`. It puts the app in maintenance mode, pulls the code, and installs dependencies. Then it builds assets, installs the Chrome that the letter PDFs need, migrates, and runs `UpdateSeeder`.
 
 Before the pull, `deploy/update.sh` runs `git reset --hard`. This discards edits to tracked files on the server.
 
 Both scripts put Chrome in `.cache/puppeteer` in the app folder. `RenderPdf` uses that folder when it exists, so the web server user finds the same Chrome.
 
-To seed project data on each update, add the class to `SEEDERS` in `deploy/update.sh`. Do not add `GeographySeeder`. See [Database](docs/database.md). The script runs the `SEEDERS` list of the code before the pull. So a seeder that you add in the same release runs on the next update.
+`UpdateSeeder` seeds the permissions, then the roles, then the classes in `system.update_seeders`. To seed project data on each update, add the class to `system.update_seeders` in `config/system.php`. The script runs the seeders from the pulled code, so a seeder that you add in a release runs in that update. The first install also runs them, through `DatabaseSeeder`. Do not add `GeographySeeder`. See [Database](docs/database.md).
 
 `deploy/update.sh` also runs the two steps below, so run them by hand only when you deploy another way.
 

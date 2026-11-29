@@ -15,11 +15,6 @@
     OWNER="$(id -un)"
     STAGE=before-down
 
-    SEEDERS=(
-        'App\Domain\Shared\Permission\Seeders\PermissionSeeder'
-        'App\Domain\Shared\Permission\Seeders\RoleSeeder'
-    )
-
     restore_permissions() {
         sudo chown -R "$OWNER":www-data .
         sudo chmod -R g+rX,g-w .
@@ -84,9 +79,7 @@
 
     php artisan migrate --force
 
-    for seeder in "${SEEDERS[@]}"; do
-        php artisan db:seed --force --class="$seeder"
-    done
+    php artisan db:seed --force --class=UpdateSeeder
 
     restore_permissions
     sudo -u www-data php artisan optimize

@@ -1,6 +1,6 @@
 # API
 
-The app has an API that API clients call with an API token. The app also calls services. The API log records each call in both directions. The [glossary](../GLOSSARY.md#api) defines the terms: API client, service, API token, scope, allowed IP address, and API log. See [kit ADR-0019](adr/kit/0019-the-kit-issues-its-own-api-tokens.md), [kit ADR-0020](adr/kit/0020-one-api-log-records-both-directions.md), and [kit ADR-0021](adr/kit/0021-calls-to-services-go-through-saloon-connectors.md).
+The app has an API that API clients call with an API token. The app also calls services. The API log records each call in both directions. The [glossary](../GLOSSARY.md#api) defines the terms: API client, service, API token, scope, allowed IP address, and API log. See [kit ADR-0019](adr/kit/0019-the-kit-issues-its-own-api-tokens.md), [kit ADR-0020](adr/kit/0020-one-api-log-records-both-directions.md), [kit ADR-0021](adr/kit/0021-calls-to-services-go-through-saloon-connectors.md), and [kit ADR-0030](adr/kit/0030-one-api-log-row-can-count-many-calls-without-a-valid-api-token.md).
 
 ## Register an API Client
 

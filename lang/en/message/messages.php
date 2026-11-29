@@ -64,16 +64,16 @@ return [
             'suggestion' => 'The message may have arrived before the app stopped. Ask the recipient first, so that they do not get it twice.',
         ],
         'invalid_recipient' => [
-            'label' => 'The email address of the recipient is not valid or does not exist.',
-            'suggestion' => 'Check the spelling of the address, then resend the email to the correct address.',
+            'label' => 'The address or phone number of the recipient is not valid or does not exist.',
+            'suggestion' => 'Check the address or phone number, then resend the message to the correct one.',
         ],
         'mailbox_full' => [
             'label' => 'The mailbox of the recipient is full.',
             'suggestion' => 'Ask the recipient to empty their mailbox, or resend the email to another address.',
         ],
         'rejected' => [
-            'label' => 'The mail server of the recipient rejected the email.',
-            'suggestion' => 'Resend the email. If it fails again, resend it to another address.',
+            'label' => 'The mail server or the SMS gateway rejected the message.',
+            'suggestion' => 'Resend the message. If it fails again, resend it to another address or phone number.',
         ],
         'temporarily_rejected' => [
             'label' => 'The mail server rejected the email for a short time.',
@@ -110,6 +110,10 @@ return [
         'calling_code_not_allowed' => [
             'label' => 'The app does not send SMS to the calling code of this phone number.',
             'suggestion' => 'Use a phone number with a calling code that the app sends SMS to.',
+        ],
+        'prohibited_content' => [
+            'label' => 'The SMS has content that mobile carriers in Malaysia block.',
+            'suggestion' => 'Remove links, phone numbers, and requests for personal data from the text. A resend of the same text fails again.',
         ],
         'unknown' => [
             'label' => 'An unknown error occurred.',

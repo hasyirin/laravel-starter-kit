@@ -50,6 +50,7 @@ return [
             'log' => LogGateway::class,
         ],
         'calling_codes' => ['+60'],
+        'block_prohibited_content' => true,
         'intercept' => [
             'enabled' => env('SMS_INTERCEPT', env('MAIL_INTERCEPT', false)),
             'phone' => (string) env('SMS_INTERCEPT_PHONE'),

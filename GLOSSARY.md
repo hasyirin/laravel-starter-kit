@@ -394,6 +394,11 @@ The status of a message that the mail server or the SMS gateway accepted. It is 
 _Avoid_: Delivered, successful
 _Malay_: Dihantar
 
+**Carrier**:
+The mobile network company of the recipient's phone number.
+_Avoid_: Operator, telco
+_Malay_: Syarikat telekomunikasi
+
 **Started**:
 The time when the app started to send a message. For a message on the queue, it is the time of the first try.
 _Avoid_: Created, queued
@@ -427,6 +432,16 @@ _Malay_: Hantar semula
 A setting for servers outside production that keeps messages away from real people. The app sends each email and SMS to the signed-in user in place of the recipient. During impersonation, it sends them to the impersonator.
 _Avoid_: Redirect, sandbox
 _Malay_: Intercept
+
+**Prohibited content**:
+Text that mobile carriers in Malaysia block in an SMS: a link, a phone number to call, or a request for personal data.
+_Avoid_: Spam, banned words
+_Malay_: Kandungan terlarang
+
+**SMS template**:
+The fixed text of one kind of SMS in each language of the app, with blanks for values such as a code.
+_Avoid_: SMS text, message type
+_Malay_: Templat SMS
 
 ### API
 

@@ -64,16 +64,16 @@ return [
             'suggestion' => 'Mesej mungkin telah sampai sebelum aplikasi berhenti. Tanya penerima dahulu, supaya mereka tidak menerimanya dua kali.',
         ],
         'invalid_recipient' => [
-            'label' => 'Alamat e-mel penerima tidak sah atau tidak wujud.',
-            'suggestion' => 'Semak ejaan alamat, kemudian hantar semula e-mel ke alamat yang betul.',
+            'label' => 'Alamat atau nombor telefon penerima tidak sah atau tidak wujud.',
+            'suggestion' => 'Semak alamat atau nombor telefon, kemudian hantar semula mesej ke alamat atau nombor yang betul.',
         ],
         'mailbox_full' => [
             'label' => 'Peti mel penerima penuh.',
             'suggestion' => 'Minta penerima mengosongkan peti mel mereka, atau hantar semula e-mel ke alamat lain.',
         ],
         'rejected' => [
-            'label' => 'Server e-mel penerima menolak e-mel ini.',
-            'suggestion' => 'Hantar semula e-mel. Jika gagal lagi, hantar semula ke alamat lain.',
+            'label' => 'Server e-mel atau gateway SMS menolak mesej ini.',
+            'suggestion' => 'Hantar semula mesej. Jika gagal lagi, hantar semula ke alamat atau nombor telefon lain.',
         ],
         'temporarily_rejected' => [
             'label' => 'Server e-mel menolak e-mel ini buat sementara waktu.',
@@ -110,6 +110,10 @@ return [
         'calling_code_not_allowed' => [
             'label' => 'Aplikasi tidak menghantar SMS ke kod panggilan nombor telefon ini.',
             'suggestion' => 'Gunakan nombor telefon dengan kod panggilan yang diterima oleh aplikasi untuk SMS.',
+        ],
+        'prohibited_content' => [
+            'label' => 'SMS ini mempunyai kandungan terlarang yang disekat oleh syarikat telekomunikasi di Malaysia.',
+            'suggestion' => 'Buang pautan, nombor telefon dan permintaan data peribadi daripada teks. Penghantaran semula teks yang sama akan gagal lagi.',
         ],
         'unknown' => [
             'label' => 'Ralat yang tidak diketahui telah berlaku.',

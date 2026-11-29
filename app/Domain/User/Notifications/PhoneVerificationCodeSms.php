@@ -7,6 +7,7 @@ namespace App\Domain\User\Notifications;
 use App\Domain\Shared\Message\Concerns\InteractsWithMessageLog;
 use App\Domain\Shared\Message\Contracts\HasMessageLog;
 use App\Domain\Shared\Sms\Contracts\SmsNotification;
+use App\Domain\Shared\Sms\Support\SmsTemplate;
 use App\Domain\User\Support\SmsCode;
 use Illuminate\Notifications\Notification;
 use SensitiveParameter;
@@ -33,10 +34,10 @@ class PhoneVerificationCodeSms extends Notification implements HasMessageLog, Sm
         return [$this->code];
     }
 
-    public function toSms(object $notifiable): string
+    public function toSms(object $notifiable): SmsTemplate
     {
-        return (string) __('user/phone.sms.verification', [
-            'app' => config('app.name'),
+        return new SmsTemplate('user/phone.sms.verification', [
+            'app' => config()->string('app.name'),
             'code' => $this->code,
             'minutes' => SmsCode::MINUTES,
         ]);

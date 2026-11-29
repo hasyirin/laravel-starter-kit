@@ -1,10 +1,46 @@
 # SMS
 
-The app sends SMS through Laravel notification classes. A notification class that implements `SmsNotification` returns the channel name `sms` in `via()` and gives the text in `toSms()`. Do not return the class of the channel there: the row in the message log then keeps the class name as its channel, not `sms`. `SmsChannel` reads the number from `User::routeNotificationForSms()`. Then it sends the text through the gateway that `SMS_GATEWAY` names.
+The app sends SMS through Laravel notification classes. A notification class that implements `SmsNotification` returns the channel name `sms` in `via()` and gives the SMS template in `toSms()`. The method returns an `SmsTemplate`: a line in an `sms` group of the lang files, and the values for its blanks. Do not return the class of the channel in `via()`: the row in the message log then keeps the class name as its channel, not `sms`. `SmsChannel` reads the number from `User::routeNotificationForSms()`. Then it renders the template and sends the text through the gateway that `SMS_GATEWAY` names.
+
+```php
+public function toSms(object $notifiable): SmsTemplate
+{
+    return new SmsTemplate('user/phone.sms.verification', [
+        'app' => config()->string('app.name'),
+        'code' => $this->code,
+        'minutes' => SmsCode::MINUTES,
+    ]);
+}
+```
 
 The message log gets a row for each SMS that goes through the channel. A direct call to the gateway leaves no row and skips the intercept. So always send an SMS through a notification class.
 
 `LogGateway` is the only gateway in the kit. It writes each SMS to the log, so the codes show in the log during local work. In production it throws an exception, so an app cannot go live without a real gateway. See [kit ADR-0014](adr/kit/0014-the-kit-sends-sms-through-its-own-channel.md).
+
+## SMS Templates
+
+The first argument of `SmsTemplate` is the key of a lang line. The key has the shape `<file>.sms.<name>`, for example `user/phone.sms.verification`. If the key has another shape, the constructor throws a `LogicException`. If the line does not exist, `render()` throws too.
+
+- Add the line to the `sms` group of the lang file in every language. `render()` uses the fallback language of Laravel, but the parity test checks that each language has the line.
+- Write each blank in lower case, as `:code`, not `:Code`. Laravel does not change the case of the value then, so the hidden marker of the message log still covers a secret.
+- Laravel renders the template in the language of the recipient. See [Localization](localization.md).
+- `tests/Feature/Lang/SmsTemplatesTest.php` renders every `sms` line and the SMS classes of the kit. It checks each text for a blank with no value left in the text, for a blank that is not in lower case, and for prohibited content.
+
+## Prohibited Content
+
+Malaysian mobile carriers drop some SMS after the gateway accepts them. See the notice of the MCMC of 14 February 2023. `SmsContent::prohibited()` finds this content, and `SmsChannel` refuses to send it. See [kit ADR-0014](adr/kit/0014-the-kit-sends-sms-through-its-own-channel.md).
+
+A text is prohibited when it has one of these:
+
+- A link. This is `http` or `https`, `www.`, or a word, a dot, and two letters with no space between them. So an email address is a link, and so is a missing space after a full stop.
+- A Malaysian phone number to call. The check knows the +60, 60, and 0 forms, an area code in parentheses, and the numbers 1-300 and 1-800.
+- A request for personal data. This is a request verb and a data word, such as name, IC number, bank account, password, or OTP, in the same sentence. The check knows English and Malay.
+
+The check runs only for a +60 number. It runs after the calling code check and before the intercept. It also reads the values that fill the blanks of the template.
+
+If the text is prohibited, the channel throws `SmsContentProhibited`. This is a `LogicException`, so a queue job fails at once. The row of the message log fails with the reason Prohibited content and keeps its masked text. The error never holds the text.
+
+To turn the check off, set `system.sms.block_prohibited_content` to `false` in `config/system.php`.
 
 ## Add a Gateway
 
@@ -38,6 +74,18 @@ class AcmeGateway implements SmsGateway
     'log' => LogGateway::class,
     'acme' => AcmeGateway::class,
 ],
+```
+
+To give the reason of a failure to the message log, let the exception implement `HasFailureReason`. Its `failureReason()` returns a case of `MessageFailureReason`. The row then keeps this reason, and not Unknown. Extend `LogicException` when another try cannot succeed. The queue job then fails at once.
+
+```php
+class AcmeNumberUnknown extends LogicException implements HasFailureReason
+{
+    public function failureReason(): MessageFailureReason
+    {
+        return MessageFailureReason::InvalidRecipient;
+    }
+}
 ```
 
 Throw an exception when the provider refuses an SMS. The phone verification page then reports the exception and asks the user to try again later. The code that did not go out stops working, so a later visit sends a new one. The failed send still counts toward the limits. The SMS password reset sends its code after the response, so the response takes the same time for every number. There, a failed send goes to the Laravel log and to the message log.
@@ -106,3 +154,7 @@ $code = Notification::sent($user, PhoneVerificationCodeSms::class)->first()->cod
 ```
 
 To test a gateway, bind `Tests\Fixtures\Gateways\FakeGateway`. It records each SMS in `$sent`.
+
+## Upgrade
+
+`toSms()` no longer returns a string. Move each text to an `sms` group in the lang file of every language. Then return an `SmsTemplate` with the key of the line and its values.

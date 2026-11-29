@@ -10,6 +10,7 @@ use App\Domain\Shared\Common\Concerns\Models\InteractsWithMedia;
 use App\Domain\Shared\Common\Contracts\Models\HasMedia;
 use App\Domain\Shared\Common\Models\Model;
 use App\Domain\Shared\Mail\Models\MailLink;
+use App\Domain\Shared\Message\Contracts\HasFailureReason;
 use App\Domain\Shared\Message\Enums\MessageFailureReason;
 use App\Domain\Shared\Message\Enums\MessageStatus;
 use App\Domain\Shared\Message\Factories\MessageFactory;
@@ -222,8 +223,9 @@ class Message extends Model implements HasMedia
     private function describe(Throwable $exception, ?SensitiveValues $sensitive): array
     {
         $text = $exception->getMessage();
+        $type = $exception instanceof HasFailureReason ? $exception->failureReason()->value : $exception::class;
 
-        return ['type' => $exception::class, 'code' => $exception->getCode(), 'message' => $sensitive?->mask($text) ?? $text];
+        return ['type' => $type, 'code' => $exception->getCode(), 'message' => $sensitive?->mask($text) ?? $text];
     }
 
     /**

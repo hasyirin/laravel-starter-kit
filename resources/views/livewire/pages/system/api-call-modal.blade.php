@@ -21,6 +21,12 @@
                 <div class="grid gap-6 sm:grid-cols-2">
                     <x-entry :label="__('api/api-calls.time')">{{ Preferences::current()->datetime($apiCall->created_at) }}</x-entry>
 
+                    @if($apiCall->call_count > 1)
+                        <x-entry :label="__('api/api-calls.calls')">{{ $apiCall->call_count }}</x-entry>
+
+                        <x-entry :label="__('api/api-calls.last_call')">{{ Preferences::current()->datetime($apiCall->updated_at) }}</x-entry>
+                    @endif
+
                     @if($apiCall->status !== null)
                         <x-entry :label="__('api/api-calls.status')">{{ $apiCall->status }}</x-entry>
                     @endif
@@ -73,6 +79,12 @@
                         <x-entry :label="__('api/api-calls.resource')">{{ AuditLog::typeLabel($apiCall->resource_type) }} #{{ $apiCall->resource_id }}</x-entry>
                     @endif
                 </div>
+
+                @if($apiCall->call_count > 1)
+                    <flux:callout icon="information-circle">
+                        <flux:callout.text>{{ __('api/api-calls.counted_calls_note', ['count' => $apiCall->call_count]) }}</flux:callout.text>
+                    </flux:callout>
+                @endif
 
                 @if($apiCall->error)
                     <flux:callout variant="danger" icon="x-circle" :heading="__('api/api-calls.error')">

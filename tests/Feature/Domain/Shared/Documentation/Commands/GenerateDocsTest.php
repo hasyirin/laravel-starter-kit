@@ -2,13 +2,28 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Documentation\Contracts\Section;
+use App\Domain\Shared\Documentation\Sections\PermissionMatrix;
+use App\Domain\Shared\Permission\Models\Role;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Contracts\Mail\Factory;
+use Illuminate\Contracts\Queue\Queue as QueueContract;
+use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Support\Testing\Fakes\QueueFake;
+use Tests\Fixtures\Seeders\RecordingSeeder;
 
 beforeEach(function (): void {
     $this->docs = sys_get_temp_dir().'/docs-'.Str::random(8);
@@ -100,6 +115,136 @@ test('it leaves markers in code blocks alone', function (string $contents): void
     'a section' => ["```markdown\n<!-- generated:unknown -->\n<!-- /generated:unknown -->\n```\n"],
     'an opening marker' => ["```markdown\n<!-- generated:permission-matrix -->\n```\n"],
 ]);
+
+test('it seeds only the permissions and the roles, not the app seeders', function (): void {
+    $seeder = new class extends Seeder
+    {
+        public bool $ran = false;
+
+        public function run(): void
+        {
+            $this->ran = true;
+        }
+    };
+    $this->app->instance(DatabaseSeeder::class, $seeder);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect($seeder->ran)->toBeFalse()
+        ->and(File::get("{$this->docs}/permissions.md"))->toContain('| `internal.access` ', 'System Administrator');
+});
+
+test('it seeds every concrete seeder that extends the role seeder, so the matrix shows its roles', function (): void {
+    $this->app->useAppPath(base_path('tests/Fixtures'));
+    $this->app->instance(RecordingSeeder::class, $recording = new RecordingSeeder);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(File::get("{$this->docs}/permissions.md"))->toContain('| Permission ', 'System Administrator', 'auditor')
+        ->and($recording->seeded)->toBeEmpty();
+});
+
+test('it fakes the disks, queues, jobs, mail, and notifications during the run, and gives the real ones back after it', function (): void {
+    $storage = Storage::getFacadeRoot();
+    $mail = Mail::getFacadeRoot();
+    $queue = Queue::getFacadeRoot();
+    $bus = Bus::getFacadeRoot();
+    $notification = Notification::getFacadeRoot();
+    $disks = collect(config()->array('filesystems.disks'))
+        ->keys()
+        ->map(fn (int|string $disk): string => (string) $disk);
+    $path = 'docs-'.Str::random(8).'.txt';
+    $section = new class($disks->all(), $path) implements Section
+    {
+        /** @var array<string, bool> */
+        public array $fakes = [];
+
+        /**
+         * @param  list<string>  $disks
+         */
+        public function __construct(private readonly array $disks, private readonly string $path) {}
+
+        public function render(array $options): string
+        {
+            foreach ($this->disks as $disk) {
+                Storage::disk($disk)->put($this->path, 'docs');
+            }
+
+            $this->fakes = [
+                'storage' => collect($this->disks)->every(fn (string $disk): bool => str(Storage::disk($disk)->path(''))->startsWith(storage_path("framework/testing/disks/{$disk}"))),
+                'mail' => Mail::isFake(),
+                'queue' => Queue::isFake(),
+                'bus' => Bus::isFake(),
+                'notification' => Notification::isFake(),
+                'roles' => Role::query()->exists(),
+            ];
+
+            return '';
+        }
+    };
+    $this->app->instance(PermissionMatrix::class, $section);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    $localDisks = $disks
+        ->filter(fn (string $disk): bool => config("filesystems.disks.{$disk}.driver") === 'local')
+        ->values();
+
+    expect($section->fakes)->toBe(['storage' => true, 'mail' => true, 'queue' => true, 'bus' => true, 'notification' => true, 'roles' => true])
+        ->and($localDisks->all())->not->toBeEmpty()
+        ->and($localDisks->reject(fn (string $disk): bool => Storage::disk($disk)->missing($path))->all())->toBeEmpty()
+        ->and(Storage::getFacadeRoot())->toBe($storage)
+        ->and(Mail::getFacadeRoot())->toBe($mail)
+        ->and(Queue::getFacadeRoot())->toBe($queue)
+        ->and(Bus::getFacadeRoot())->toBe($bus)
+        ->and(Notification::getFacadeRoot())->toBe($notification)
+        ->and(resolve(Factory::class))->toBe($mail);
+});
+
+test('the default disk and queue connection that the run resolves are the real ones after it', function (): void {
+    $section = new class implements Section
+    {
+        public ?Filesystem $disk = null;
+
+        public ?QueueContract $queue = null;
+
+        public function render(array $options): string
+        {
+            $this->disk = resolve(Filesystem::class);
+            $this->queue = resolve(QueueContract::class);
+
+            return '';
+        }
+    };
+    $this->app->instance(PermissionMatrix::class, $section);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect($section->queue)->toBeInstanceOf(QueueFake::class)
+        ->and(resolve(Filesystem::class))->not->toBe($section->disk)
+        ->and(resolve(Filesystem::class)->path(''))->not->toContain('framework/testing')
+        ->and(resolve(QueueContract::class))->not->toBeInstanceOf(QueueFake::class);
+});
+
+test('a run that fails gives the real disks, queues, and mail back', function (): void {
+    $storage = Storage::getFacadeRoot();
+    $mail = Mail::getFacadeRoot();
+    $queue = Queue::getFacadeRoot();
+    File::put("{$this->docs}/guide.md", "<!-- generated:unknown -->\n<!-- /generated:unknown -->\n");
+
+    expect(fn () => $this->artisan('docs:generate', ['--path' => $this->docs])->run())->toThrow(InvalidArgumentException::class)
+        ->and(Storage::getFacadeRoot())->toBe($storage)
+        ->and(Mail::getFacadeRoot())->toBe($mail)
+        ->and(Queue::getFacadeRoot())->toBe($queue)
+        ->and(Mail::isFake())->toBeFalse()
+        ->and(Queue::isFake())->toBeFalse()
+        ->and(Bus::isFake())->toBeFalse()
+        ->and(Notification::isFake())->toBeFalse();
+});
 
 test('the docs match the code with every feature off', function (): void {
     $app = require base_path('bootstrap/app.php');

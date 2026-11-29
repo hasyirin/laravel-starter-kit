@@ -10,7 +10,7 @@ The app checks access with permissions, and roles group permissions. A user gets
 
 ## Add a Role
 
-Add the role to `RoleSeeder::data()`, or to the `data()` method of a seeder that extends `RoleSeeder`. Call a new role seeder from `DatabaseSeeder`, so that the seeding and the permission matrix include it. Each role lists permission patterns and exceptions, and `*` matches any text. `RoleSeeder` only adds permissions to a role, so the changes that people make in production stay.
+Add the role to `RoleSeeder::data()`, or to the `data()` method of a seeder that extends `RoleSeeder`. Call a new role seeder from `DatabaseSeeder`, so that the seeding includes it. `php artisan docs:generate` runs every seeder that extends `RoleSeeder`, so the permission matrix shows its roles. It finds them in each Seeders folder under `app/` and in `database/seeders`. Each role lists permission patterns and exceptions, and `*` matches any text. `RoleSeeder` only adds permissions to a role, so the changes that people make in production stay.
 
 The seeders create system roles. Nobody can rename or delete a system role.
 
@@ -22,7 +22,7 @@ An API client is not a `User`, so `Gate::before` gives no answer for it, and it 
 
 ## Permission Matrix
 
-The roles that the seeders create, and the permissions of each role. `php artisan docs:generate` writes this table.
+The roles that `RoleSeeder` and the seeders that extend it create, and the permissions of each role. `php artisan docs:generate` writes this table.
 
 <!-- generated:permission-matrix -->
 

@@ -67,7 +67,7 @@ test('a labelled group in the top bar is marked current only when one of its ite
     expect($document->querySelector('[data-flux-dropdown] [data-flux-navbar-items][data-current]') instanceof Element)->toBe($marked);
 })->with([
     'on the page of an item' => ['preferences.edit', true],
-    'on another page' => ['dashboard', false],
+    'on another page' => ['settings', false],
 ]);
 
 test('an unlabelled group shows a separator before its items in the top bar', function (): void {

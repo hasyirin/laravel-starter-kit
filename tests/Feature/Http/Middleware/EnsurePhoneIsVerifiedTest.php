@@ -18,7 +18,15 @@ test('a user with an unverified phone number goes to the phone verification page
     $this->actingAs($user);
 
     $this->get(route($route))->assertRedirect(route('phone-verification.notice'));
-})->with(['dashboard', 'internal.dashboard', 'system.dashboard']);
+})->with(['internal.dashboard', 'system.dashboard']);
+
+test('a user with an unverified phone number goes to the phone verification page from an app page', function (): void {
+    $this->skipUnlessFeature(Feature::PhoneVerification);
+
+    $this->actingAs(User::factory()->unverifiedPhone()->create());
+
+    $this->get(signedInPage())->assertRedirect(route('phone-verification.notice'));
+});
 
 test('user information and preferences stay open to a user with an unverified phone number', function (string $tab): void {
     $this->actingAs(User::factory()->unverifiedPhone()->create());
@@ -32,13 +40,21 @@ test('a user with a verified phone number passes', function (): void {
     $this->get(signedInPage())->assertOk();
 });
 
-test('a holder of bypass-authorization passes without a phone number', function (string $route): void {
+test('a holder of bypass-authorization passes without a phone number', function (): void {
     $user = User::factory()->withoutPhone()->create();
     grantPermissions($user, 'bypass-authorization');
     $this->actingAs($user);
 
-    $this->get(route($route))->assertOk();
-})->with(['dashboard', 'system.dashboard']);
+    $this->get(route('system.dashboard'))->assertOk();
+});
+
+test('a holder of bypass-authorization passes without a phone number on an app page', function (): void {
+    $user = User::factory()->withoutPhone()->create();
+    grantPermissions($user, 'bypass-authorization');
+    $this->actingAs($user);
+
+    $this->get(signedInPage())->assertOk();
+});
 
 test('a json request with an unverified phone number is forbidden', function (): void {
     $this->skipUnlessFeature(Feature::PhoneVerification);

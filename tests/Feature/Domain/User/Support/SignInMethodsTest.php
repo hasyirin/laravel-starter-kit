@@ -61,7 +61,7 @@ test('the route of a sign-in gives the method of the first listed enum that know
 })->with([
     'a kit route' => ['passkey.login', SignInMethod::Passkey, null],
     'an app route' => ['sso.callback', null, SsoSignInMethod::Sso],
-    'another route' => ['dashboard', null, null],
+    'another route' => ['settings', null, null],
     'no route' => [null, null, null],
 ]);
 

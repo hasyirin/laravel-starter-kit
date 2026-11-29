@@ -14,7 +14,7 @@ test('the user menu links to the settings of the current area', function (string
 
     $view->assertSee('href="'.route($settings).'"', false);
 })->with([
-    'on an app page' => ['dashboard', 'settings'],
+    'on an app page' => ['user-information.edit', 'settings'],
     'on an internal page' => ['internal.dashboard', 'internal.settings'],
     'on a system page' => ['system.dashboard', 'system.settings'],
 ]);

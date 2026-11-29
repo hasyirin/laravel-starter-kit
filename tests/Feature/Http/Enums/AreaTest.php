@@ -7,7 +7,7 @@ use Illuminate\Routing\Router;
 
 dataset('pages', [
     'a guest page' => ['home', Area::Guest],
-    'an app page' => ['dashboard', Area::App],
+    'an app page' => ['settings', Area::App],
     'an internal page' => ['internal.dashboard', Area::Internal],
     'a system page' => ['system.dashboard', Area::System],
 ]);
@@ -40,4 +40,15 @@ test('an area gives the name that a route has in that area', function (Area $are
     'the app area' => [Area::App, 'settings'],
     'the internal area' => [Area::Internal, 'internal.settings'],
     'the system area' => [Area::System, 'system.settings'],
+]);
+
+test('each area has the route of its home page, and the app area takes it from the config', function (Area $area, string $route): void {
+    config(['system.app_home_route' => 'settings']);
+
+    expect($area->homeRoute())->toBe($route);
+})->with([
+    'the guest area' => [Area::Guest, 'home'],
+    'the app area' => [Area::App, 'settings'],
+    'the internal area' => [Area::Internal, 'internal.dashboard'],
+    'the system area' => [Area::System, 'system.dashboard'],
 ]);

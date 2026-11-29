@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\User\Models\User;
 use App\Http\Middleware\AddIpAddressAndUserAgentToAuditLog;
 use App\Http\Middleware\AddTraceIdToContext;
 use App\Http\Middleware\AuthenticateApiClient;
@@ -13,6 +14,7 @@ use App\Http\Middleware\LogApiCallBodies;
 use App\Http\Middleware\RecordInboundApiCall;
 use App\Http\Middleware\ResolveUserPreferences;
 use App\Http\Middleware\TrackSession;
+use App\Http\Responses\LoginResponse;
 use App\Http\Responses\ProblemDetails;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Foundation\Application;
@@ -65,6 +67,12 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureTokenHasScope::class);
         $middleware->web(append: [ResolveUserPreferences::class, TrackSession::class]);
         $middleware->authenticateSessions();
+        $middleware->redirectUsersTo(function (Request $request): string {
+            /** @var User $user */
+            $user = $request->user();
+
+            return LoginResponse::home($user);
+        });
         // app.js writes these from the browser, so the app does not encrypt them.
         $middleware->encryptCookies(except: ['timezone', 'locale']);
     })

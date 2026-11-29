@@ -94,6 +94,11 @@ The area with the tools that run the app, such as the queue dashboard.
 _Avoid_: Admin area, admin panel
 _Malay_: Kawasan sistem
 
+**Home page**:
+The first page of an area. In the guest area it is the welcome page, and in the other areas it is a dashboard.
+_Avoid_: Landing page, start page, main page
+_Malay_: Laman utama
+
 **Staff**:
 The users who can open the internal area.
 _Malay_: Pegawai

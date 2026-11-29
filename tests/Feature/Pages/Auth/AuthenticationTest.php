@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 
 test('login screen can be rendered', function (): void {
     $response = $this->get(route('login'));
@@ -45,12 +46,12 @@ test('users can authenticate using the login screen', function (): void {
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard', absolute: false));
+        ->assertRedirect(route(Area::App->homeRoute()));
 
     $this->assertAuthenticated();
 });
 
-test('users go to the highest area they can open after login', function (array $permissions, string $dashboard): void {
+test('users go to the highest area they can open after login', function (array $permissions, Area $area): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create();
     grantPermissions($user, ...$permissions);
@@ -60,11 +61,11 @@ test('users go to the highest area they can open after login', function (array $
         'password' => 'password',
     ]);
 
-    $response->assertRedirect(route($dashboard));
+    $response->assertRedirect(route($area->homeRoute()));
 })->with([
-    'with internal and system access' => [['internal.access', 'system.access'], 'system.dashboard'],
-    'with system access only' => [['system.access'], 'system.dashboard'],
-    'with internal access only' => [['internal.access'], 'internal.dashboard'],
+    'with internal and system access' => [['internal.access', 'system.access'], Area::System],
+    'with system access only' => [['system.access'], Area::System],
+    'with internal access only' => [['internal.access'], Area::Internal],
 ]);
 
 test('users go to the page they asked for before login', function (): void {

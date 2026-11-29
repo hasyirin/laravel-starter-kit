@@ -5,11 +5,12 @@ declare(strict_types=1);
 use App\Domain\Shared\Api\Models\ApiClient;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 use App\Livewire\Layouts\System\Navigation;
 use Dom\HTMLDocument;
 use Livewire\Livewire;
 
-test('the system sidebar links back to the app dashboard below a spacer', function (): void {
+test('the system sidebar links back to the app home page below a spacer', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create();
     grantPermissions($user, 'system.access');
@@ -17,8 +18,8 @@ test('the system sidebar links back to the app dashboard below a spacer', functi
 
     $component = Livewire::test(Navigation::class);
 
-    $component->assertSeeInOrder([route('system.dashboard'), 'data-flux-sidebar-spacer', route('dashboard')], false)
-        ->assertDontSee(route('internal.dashboard'));
+    $component->assertSeeInOrder([route(Area::System->homeRoute()), 'data-flux-sidebar-spacer', route(Area::App->homeRoute())], false)
+        ->assertDontSee(route(Area::Internal->homeRoute()));
 });
 
 test('the system sidebar shows the internal link to users with internal access', function (): void {
@@ -29,7 +30,7 @@ test('the system sidebar shows the internal link to users with internal access',
 
     $component = Livewire::test(Navigation::class);
 
-    $component->assertSee(route('internal.dashboard'));
+    $component->assertSee(route(Area::Internal->homeRoute()));
 });
 
 test('the system sidebar shows the horizon link only to users who can view horizon', function (): void {
@@ -42,7 +43,7 @@ test('the system sidebar shows the horizon link only to users who can view horiz
 
     grantPermissions($user, 'system.horizon.view');
 
-    Livewire::test(Navigation::class)->assertSeeInOrder([route('system.dashboard'), route('horizon.index'), 'data-flux-sidebar-spacer'], false);
+    Livewire::test(Navigation::class)->assertSeeInOrder([route(Area::System->homeRoute()), route('horizon.index'), 'data-flux-sidebar-spacer'], false);
 });
 
 test('the horizon link loads the whole page, without wire:navigate', function (): void {
@@ -81,7 +82,7 @@ test('the system sidebar shows the audit log link only to users who can view the
 
     grantPermissions($user, 'system.logs.audits.view');
 
-    Livewire::test(Navigation::class)->assertSeeInOrder([route('system.dashboard'), route('system.logs.audits'), 'data-flux-sidebar-spacer'], false);
+    Livewire::test(Navigation::class)->assertSeeInOrder([route(Area::System->homeRoute()), route('system.logs.audits'), 'data-flux-sidebar-spacer'], false);
 });
 
 test('the system sidebar shows the message log link only to users who can view the message log', function (): void {
@@ -94,7 +95,7 @@ test('the system sidebar shows the message log link only to users who can view t
 
     grantPermissions($user, 'system.logs.messages.view');
 
-    Livewire::test(Navigation::class)->assertSeeInOrder([route('system.dashboard'), route('system.logs.messages'), 'data-flux-sidebar-spacer'], false);
+    Livewire::test(Navigation::class)->assertSeeInOrder([route(Area::System->homeRoute()), route('system.logs.messages'), 'data-flux-sidebar-spacer'], false);
 });
 
 test('the system sidebar shows the API log link only to users who can view the API log', function (): void {
@@ -107,7 +108,7 @@ test('the system sidebar shows the API log link only to users who can view the A
 
     grantPermissions($user, 'system.logs.api.view');
 
-    Livewire::test(Navigation::class)->assertSeeInOrder([route('system.dashboard'), route('system.logs.api'), 'data-flux-sidebar-spacer'], false);
+    Livewire::test(Navigation::class)->assertSeeInOrder([route(Area::System->homeRoute()), route('system.logs.api'), 'data-flux-sidebar-spacer'], false);
 });
 
 test('the system sidebar shows the sign-in log link only to users who can view the sign-in log', function (): void {
@@ -120,7 +121,7 @@ test('the system sidebar shows the sign-in log link only to users who can view t
 
     grantPermissions($user, 'system.logs.sign-ins.view');
 
-    Livewire::test(Navigation::class)->assertSeeInOrder([route('system.dashboard'), route('system.logs.sign-ins'), 'data-flux-sidebar-spacer'], false);
+    Livewire::test(Navigation::class)->assertSeeInOrder([route(Area::System->homeRoute()), route('system.logs.sign-ins'), 'data-flux-sidebar-spacer'], false);
 });
 
 test('the API clients link stays current on the create page and on the page and tabs of an API client', function (Closure $url): void {

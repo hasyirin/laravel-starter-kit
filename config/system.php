@@ -60,6 +60,8 @@ return [
         'app' => Style::Topbar,
     ],
 
+    'app_home_route' => 'dashboard',
+
     'owner' => [
         'organization' => ['code' => 'OWNER', 'name' => 'Owner Organization'],
         'department' => ['code' => 'MAIN', 'name' => 'Main Department'],

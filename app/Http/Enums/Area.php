@@ -41,6 +41,16 @@ enum Area: string
         };
     }
 
+    public function homeRoute(): string
+    {
+        return match ($this) {
+            self::Guest => 'home',
+            self::App => config()->string('system.app_home_route'),
+            self::Internal => 'internal.dashboard',
+            self::System => 'system.dashboard',
+        };
+    }
+
     // A Livewire update request has Livewire's own route, so this finds the route of the page that sent it.
     private static function pageRoute(): ?Route
     {

@@ -8,6 +8,7 @@ use App\Domain\Shared\Geography\Models\Country;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\User\Models\User;
+use App\Http\Enums\Area;
 use App\Livewire\Components\Navigation as BaseNavigation;
 use App\Livewire\Components\Navigation\Group;
 use App\Livewire\Components\Navigation\Item;
@@ -28,7 +29,7 @@ class Navigation extends BaseNavigation
             ]),
             Spacer::make(),
             Item::make(label: (string) __('navigation.system'), icon: 'shield-check', route: 'system.dashboard', accessible: config('system.permissions.system.access')),
-            Item::make(label: (string) __('navigation.app'), icon: 'arrow-uturn-left', route: 'dashboard'),
+            Item::make(label: (string) __('navigation.app'), icon: 'arrow-uturn-left', route: Area::App->homeRoute()),
             Item::make(label: (string) __('navigation.docs'), icon: 'book-open', route: 'docs.components', accessible: app()->isLocal()),
         ];
     }

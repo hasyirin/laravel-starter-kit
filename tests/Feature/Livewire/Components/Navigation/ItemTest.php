@@ -107,11 +107,11 @@ test('an item keeps a badge only when it is not empty', function (string|int $ba
 test('an item is active only on its own route', function (string $current, bool $active): void {
     request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName($current));
 
-    $item = Item::make(label: 'Dashboard', route: 'dashboard');
+    $item = Item::make(label: 'Dashboard', route: 'settings');
 
     expect($item->active())->toBe($active);
 })->with([
-    'on its route' => ['dashboard', true],
+    'on its route' => ['settings', true],
     'on another route' => ['home', false],
 ]);
 
@@ -134,13 +134,13 @@ test('an item with children is active only when one of its children is', functio
     expect($item->active())->toBe($active);
 })->with([
     'on a child route' => ['appearance.edit', true],
-    'on another route' => ['dashboard', false],
+    'on another route' => ['settings', false],
 ]);
 
 test('an item links to its route', function (): void {
-    $item = Item::make(label: 'Dashboard', route: 'dashboard');
+    $item = Item::make(label: 'Dashboard', route: 'settings');
 
-    expect($item->href())->toBe(url('dashboard'));
+    expect($item->href())->toBe(url('settings'));
 });
 
 test('an item without a route links to its href', function (): void {
@@ -163,7 +163,7 @@ test('an item uses Livewire navigation only for a route', function (Style $style
     'in the sidebar' => Style::Sidebar,
     'in the top bar' => Style::Topbar,
 ])->with([
-    'route' => [fn (): Item => Item::make(label: 'Dashboard', route: 'dashboard'), true],
+    'route' => [fn (): Item => Item::make(label: 'Dashboard', route: 'settings'), true],
     'href' => [fn (): Item => Item::make(label: 'Docs', href: 'https://laravel.com/docs'), false],
 ]);
 
@@ -180,13 +180,13 @@ test('an item with children renders them inside its group', function (): void {
 
 test('an item with children opens them in a dropdown in the top bar', function (): void {
     $item = Item::make(label: 'Reports', children: [
-        Item::make(label: 'Sales', route: 'dashboard'),
+        Item::make(label: 'Sales', route: 'settings'),
     ]);
 
     $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]);
 
     $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
-    expect($document->querySelector('[data-flux-dropdown] [data-flux-menu] [data-flux-menu-item][href="'.route('dashboard').'"][wire\:navigate]'))->not->toBeNull();
+    expect($document->querySelector('[data-flux-dropdown] [data-flux-menu] [data-flux-menu-item][href="'.route('settings').'"][wire\:navigate]'))->not->toBeNull();
 });
 
 test('a child with its own children opens a submenu in the top bar', function (): void {

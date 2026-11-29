@@ -56,7 +56,14 @@ return [
     'statuses' => [
         'sending' => 'Sedang dihantar',
         'sent' => 'Dihantar',
+        'delivered' => 'Sampai',
+        'undelivered' => 'Tidak sampai',
         'failed' => 'Gagal',
+    ],
+    'delivery' => [
+        'reported_at' => 'Laporan penghantaran',
+        'carrier' => 'Syarikat telekomunikasi',
+        'description' => 'Teks laporan',
     ],
     'reasons' => [
         'timeout' => [
@@ -114,6 +121,10 @@ return [
         'prohibited_content' => [
             'label' => 'SMS ini mempunyai kandungan terlarang yang disekat oleh syarikat telekomunikasi di Malaysia.',
             'suggestion' => 'Buang pautan, nombor telefon dan permintaan data peribadi daripada teks. Penghantaran semula teks yang sama akan gagal lagi.',
+        ],
+        'expired' => [
+            'label' => 'Syarikat telekomunikasi tidak dapat menyampaikan SMS ke telefon dalam masa yang ditetapkan.',
+            'suggestion' => 'Telefon itu dimatikan atau tiada isyarat. Sila hantar semula SMS kemudian.',
         ],
         'unknown' => [
             'label' => 'Ralat yang tidak diketahui telah berlaku.',

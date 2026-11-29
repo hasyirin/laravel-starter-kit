@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Message\Factories;
 
+use App\Domain\Shared\Message\Enums\MessageFailureReason;
 use App\Domain\Shared\Message\Enums\MessageStatus;
 use App\Domain\Shared\Message\Models\Message;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -62,6 +63,29 @@ class MessageFactory extends Factory
             'error' => ['type' => TransportException::class, 'code' => 0, 'message' => 'Connection could not be established.'],
             'sent_at' => null,
             'failed_at' => now(),
+        ]);
+    }
+
+    public function delivered(): static
+    {
+        return $this->sms()->state(fn (): array => [
+            'provider_id' => fake()->uuid(),
+            'status' => MessageStatus::Delivered,
+            'delivery_reported_at' => now(),
+            'delivery_description' => 'DELIVRD',
+            'delivery_carrier' => fake()->randomElement(['Maxis', 'CelcomDigi', 'U Mobile']),
+        ]);
+    }
+
+    public function undelivered(): static
+    {
+        return $this->sms()->state(fn (): array => [
+            'provider_id' => fake()->uuid(),
+            'status' => MessageStatus::Undelivered,
+            'error' => ['type' => MessageFailureReason::Expired->value, 'code' => 0, 'message' => ''],
+            'delivery_reported_at' => now(),
+            'delivery_description' => 'EXPIRED',
+            'delivery_carrier' => fake()->randomElement(['Maxis', 'CelcomDigi', 'U Mobile']),
         ]);
     }
 }

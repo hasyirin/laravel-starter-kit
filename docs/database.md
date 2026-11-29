@@ -240,6 +240,9 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime deleted_at
+        datetime delivery_reported_at
+        text delivery_description
+        string delivery_carrier
     }
     model_has_permissions {
         integer permission_id PK, FK

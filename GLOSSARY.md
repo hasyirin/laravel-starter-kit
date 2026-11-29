@@ -402,9 +402,24 @@ _Avoid_: Mail log, email log, SMS log, outbox, sent items
 _Malay_: Log mesej
 
 **Sent**:
-The status of a message that the mail server or the SMS gateway accepted. It is not proof that the message reached the person.
-_Avoid_: Delivered, successful
+The status of a message that the mail server or the SMS gateway accepted. It is not proof that the message reached the person. A provider can report later whether the message reached the person.
+_Avoid_: Successful
 _Malay_: Dihantar
+
+**Delivered**:
+The status of a message that the provider reported as received by the phone or the mailbox of the recipient. It is not proof that a person read it.
+_Avoid_: Received, read
+_Malay_: Sampai
+
+**Undelivered**:
+The status of a message that the gateway accepted, and that the provider later reported as not received.
+_Avoid_: Bounced; Failed, which is a send that did not succeed
+_Malay_: Tidak sampai
+
+**Delivery report**:
+What a provider tells the app after a send: whether the message reached the recipient, the time, its text, and the carrier.
+_Avoid_: DLR, receipt, callback
+_Malay_: Laporan penghantaran
 
 **Carrier**:
 The mobile network company of the recipient's phone number.

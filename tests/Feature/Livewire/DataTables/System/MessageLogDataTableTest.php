@@ -31,6 +31,20 @@ test('the list shows every email and filters them by status', function (): void 
         ->assertCanNotSeeTableRecords([$sent]);
 });
 
+test('the list filters the messages by a delivery report status', function (): void {
+    $sent = Message::factory()->sms()->create();
+    $delivered = Message::factory()->delivered()->create();
+    $undelivered = Message::factory()->undelivered()->create();
+
+    Livewire::test(MessageLogDataTable::class)
+        ->filterTable('status', [MessageStatus::Delivered->value])
+        ->assertCanSeeTableRecords([$delivered])
+        ->assertCanNotSeeTableRecords([$sent, $undelivered])
+        ->filterTable('status', [MessageStatus::Undelivered->value])
+        ->assertCanSeeTableRecords([$undelivered])
+        ->assertCanNotSeeTableRecords([$sent, $delivered]);
+});
+
 test('the list shows an email without a recipient', function (): void {
     $message = Message::factory()->create(['recipient_address' => null]);
 

@@ -216,6 +216,24 @@ test('another try of the same notification updates its row', function (): void {
         ->and($message->failed_at)->toBeNull();
 });
 
+test('another try of the same notification clears the delivery report of its row', function (): void {
+    app()->instance(SmsGateway::class, new FakeGateway('msg-2002'));
+    $user = User::factory()->create(['phone' => '+60123456789']);
+    $notification = new LetterReady(channels: ['sms']);
+    $notification->id = 'f3b1b8a2-1d8e-4a0e-9a57-2a7c3f6b0c14';
+    Message::factory()->undelivered()->create(['notification_id' => $notification->id]);
+
+    Notification::sendNow($user, $notification);
+
+    $message = Message::query()->sole();
+    expect($message->status)->toBe(MessageStatus::Sent)
+        ->and($message->provider_id)->toBe('msg-2002')
+        ->and($message->error)->toBeNull()
+        ->and($message->delivery_reported_at)->toBeNull()
+        ->and($message->delivery_description)->toBeNull()
+        ->and($message->delivery_carrier)->toBeNull();
+});
+
 test('a notification that a listener skips is logged as dropped', function (): void {
     Event::listen(NotificationSending::class, fn (): bool => false);
 

@@ -9,7 +9,9 @@ use App\Domain\Shared\Message\Support\CurrentMessage;
 use App\Domain\Shared\Sms\Contracts\SmsGateway;
 use App\Domain\Shared\Sms\Contracts\SmsNotification;
 use App\Domain\Shared\Sms\Exceptions\CallingCodeNotAllowed;
+use App\Domain\Shared\Sms\Exceptions\SmsContentProhibited;
 use App\Domain\Shared\Sms\Support\CallingCodes;
+use App\Domain\Shared\Sms\Support\SmsContent;
 use App\Domain\Shared\Sms\Support\SmsIntercept;
 use App\Domain\User\Models\User;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -29,11 +31,17 @@ class SmsChannel
             return null;
         }
 
-        $text = $notification->toSms($notifiable);
+        $text = $notification->toSms($notifiable)->render();
 
         $current->record($phone, $text);
 
         throw_unless(CallingCodes::allows($phone), CallingCodeNotAllowed::class);
+
+        if (config()->boolean('system.sms.block_prohibited_content') && str($phone)->startsWith('+60')) {
+            $kind = SmsContent::prohibited($text);
+
+            throw_if($kind !== null, SmsContentProhibited::class, $kind);
+        }
 
         if (SmsIntercept::enabled()) {
             return $this->sendIntercepted($text);

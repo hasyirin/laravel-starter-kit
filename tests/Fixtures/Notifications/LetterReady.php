@@ -6,6 +6,8 @@ namespace Tests\Fixtures\Notifications;
 
 use App\Domain\Shared\Message\Notifications\Notification;
 use App\Domain\Shared\Sms\Contracts\SmsNotification;
+use App\Domain\Shared\Sms\Support\SmsTemplate;
+use App\Domain\User\Support\Languages;
 use Illuminate\Notifications\Messages\MailMessage;
 
 class LetterReady extends Notification implements SmsNotification
@@ -35,13 +37,17 @@ class LetterReady extends Notification implements SmsNotification
         return [$this->secret];
     }
 
-    public function toSms(object $notifiable): string
+    public function toSms(object $notifiable): SmsTemplate
     {
-        if ($this->secret === null) {
-            return 'Your letter is ready.';
+        Languages::all()->keys()->each(fn (string $language) => trans()->addLines(['fixtures.sms.letter_ready' => ':text'], $language));
+
+        $text = 'Your letter is ready.';
+
+        if ($this->secret !== null) {
+            $text = "Your letter is ready. Collect it with code {$this->secret}.";
         }
 
-        return "Your letter is ready. Collect it with code {$this->secret}.";
+        return new SmsTemplate('fixtures.sms.letter_ready', ['text' => $text]);
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -26,6 +26,7 @@ enum MessageFailureReason: string implements HasLabel
     case NoAddress = 'no_address';
     case NoPhoneNumber = 'no_phone_number';
     case CallingCodeNotAllowed = 'calling_code_not_allowed';
+    case ProhibitedContent = 'prohibited_content';
     case Unknown = 'unknown';
 
     public function label(): string
@@ -56,6 +57,7 @@ enum MessageFailureReason: string implements HasLabel
             return $reason;
         }
 
+        // Rows that were stored before CallingCodeNotAllowed named its reason hold the class name.
         if ($type === CallingCodeNotAllowed::class) {
             return self::CallingCodeNotAllowed;
         }

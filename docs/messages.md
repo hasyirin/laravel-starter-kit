@@ -37,9 +37,9 @@ class PermitApproved extends Notification implements SmsNotification
         return new MailMessage()->subject('Permit approved')->line('Your permit is approved.');
     }
 
-    public function toSms(object $notifiable): string
+    public function toSms(object $notifiable): SmsTemplate
     {
-        return 'Your permit is approved.';
+        return new SmsTemplate('permit.sms.approved', ['number' => $this->permit->number]);
     }
 }
 ```
@@ -77,7 +77,7 @@ The bodies of an email and the text of an SMS are in the row only for a class wi
 
 - **Sending**: the app started the send. In a queue job, the row stays in this status between the tries and shows the last error.
 - **Sent**: the mail server or the SMS gateway accepted the message. It is not proof that the message reached the person.
-- **Failed**: the send did not work. The row shows a reason, a suggestion, and the technical message, with the sensitive values hidden.
+- **Failed**: the send did not work. The row shows a reason, a suggestion, and the technical message, with the sensitive values hidden. An exception from a channel can name its reason with `HasFailureReason`. See [Add a Channel](#add-a-channel) and [SMS](sms.md#add-a-gateway).
 
 A row that stays in "sending" for more than 60 minutes lost its queue job. Staff can resend such a row.
 
@@ -137,7 +137,7 @@ class PagerChannel
 - `sent()` marks the row as sent and gives the ID from the provider. Without this call, the row is sent when the channel returns.
 - `fail()` marks the row as failed when the channel sends nothing and throws nothing. It takes a case of `MessageFailureReason` and a text.
 - `intercept()` gives the address that got the message in place of the recipient.
-- An exception from the channel also gives a failed row.
+- An exception from the channel also gives a failed row. If the exception implements `HasFailureReason`, the row keeps the reason that `failureReason()` returns.
 
 Give the channel a short name in a service provider, as `AppServiceProvider` does for `sms`. The row then keeps that name. Without a name, the row keeps the class name of the channel.
 

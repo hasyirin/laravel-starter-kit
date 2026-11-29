@@ -9,6 +9,9 @@ use App\Domain\Shared\Api\Models\ApiClient;
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Sms\Channels\SmsChannel;
 use App\Domain\Shared\Sms\Contracts\SmsGateway;
+use App\Domain\Shared\Word\Contracts\WordEngine;
+use App\Domain\Shared\Word\Engines\GotenbergEngine;
+use App\Domain\Shared\Word\Engines\SofficeEngine;
 use App\Domain\User\Models\User;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsurePhoneIsVerified;
@@ -48,6 +51,12 @@ class AppServiceProvider extends ServiceProvider
             throw_unless($gateway instanceof SmsGateway, LogicException::class, "system.sms.gateways.{$name} must name a class that implements SmsGateway.");
 
             return $gateway;
+        });
+
+        $this->app->bind(fn (): WordEngine => match ($driver = config()->string('word.driver')) {
+            'soffice' => resolve(SofficeEngine::class),
+            'gotenberg' => resolve(GotenbergEngine::class),
+            default => throw new LogicException("The Word driver [{$driver}] is not soffice or gotenberg."),
         });
 
         Notification::resolved(function (ChannelManager $channels): void {

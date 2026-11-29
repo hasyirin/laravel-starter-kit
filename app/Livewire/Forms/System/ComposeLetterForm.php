@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms\System;
 
+use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Actions\PrintManualLetter;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\LetterTypes;
-use App\Domain\Shared\Letter\Support\PdfFile;
 use App\Domain\Shared\Letter\Support\PrintDetails;
 use App\Domain\User\Models\User;
 use App\Livewire\Concerns\HandlesLetterFields;

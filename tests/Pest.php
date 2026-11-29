@@ -30,6 +30,9 @@ pest()->tia()->watch([
 ])->watch([
     'resources/css/letter.css' => 'tests/Feature/Domain/Shared/Letter/Actions',
     'resources/fonts/letter/**' => 'tests/Feature/Domain/Shared/Letter/Actions',
+])->watch([
+    'tests/Fixtures/Word/**' => 'tests/Feature/Domain/Shared/Word',
+    'tests/Fixtures/Files/pixel.png' => 'tests/Feature/Domain/Shared/Word',
 ]);
 
 /**

@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
+use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Actions\AssignReferenceNumber;
 use App\Domain\Shared\Letter\Actions\PrintLetter;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
-use App\Domain\Shared\Letter\Support\PdfFile;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;

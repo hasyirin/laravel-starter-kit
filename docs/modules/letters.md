@@ -25,12 +25,12 @@ class Permit extends Model
 
 A letter type extends `App\Domain\Shared\Letter\Support\LetterType`. Four methods are required.
 
-| Method     | What it returns                                                            |
-| ---------- | -------------------------------------------------------------------------- |
-| `view()`   | The name of the Blade view.                                                |
-| `fields()` | The list of `Field` objects. They declare all the letter data.             |
-| `source()` | The class of the letter source. It needs an integer key.                   |
-| `data()`   | The values of the letter data, made from the source and the letter date.   |
+| Method     | What it returns                                                          |
+| ---------- | ------------------------------------------------------------------------ |
+| `view()`   | The name of the Blade view.                                              |
+| `fields()` | The list of `Field` objects. They declare all the letter data.           |
+| `source()` | The class of the letter source. It needs an integer key.                 |
+| `data()`   | The values of the letter data, made from the source and the letter date. |
 
 ```php
 class PermitApprovalLetter extends LetterType
@@ -118,11 +118,11 @@ The view only prints and checks whether a value is filled. It runs no query, cal
 
 Every letter view gets three values.
 
-| Value     | Holds                                                                               |
-| --------- | ----------------------------------------------------------------------------------- |
+| Value     | Holds                                                                                |
+| --------- | ------------------------------------------------------------------------------------ |
 | `$data`   | The letter data of `fields()`. A group is null when absent. A date is a Carbon date. |
-| `$extra`  | The letter data of `extraFields()`.                                                 |
-| `$letter` | The reference number, the date, the signer, the carbon copies, and the letterhead.  |
+| `$extra`  | The letter data of `extraFields()`.                                                  |
+| `$letter` | The reference number, the date, the signer, the carbon copies, and the letterhead.   |
 
 ```blade
 <x-letter :letter="$letter">
@@ -147,14 +147,14 @@ Put the view in the folder resources/views/letters. The letter stylesheet `resou
 
 The letter parts are Blade components:
 
-| Component                  | Prints                                                           |
-| -------------------------- | ---------------------------------------------------------------- |
-| `<x-letter>`               | The page, the reference number, and the date. Takes `:letter`.   |
-| `<x-letter.recipient>`     | The recipient block.                                             |
-| `<x-letter.subject>`       | The subject line in bold capitals.                               |
-| `<x-letter.item>`          | One numbered paragraph.                                          |
-| `<x-letter.signature>`     | The signer name and position, or space for a hand signature.     |
-| `<x-letter.carbon-copies>` | The list of carbon copies.                                       |
+| Component                  | Prints                                                         |
+| -------------------------- | -------------------------------------------------------------- |
+| `<x-letter>`               | The page, the reference number, and the date. Takes `:letter`. |
+| `<x-letter.recipient>`     | The recipient block.                                           |
+| `<x-letter.subject>`       | The subject line in bold capitals.                             |
+| `<x-letter.item>`          | One numbered paragraph.                                        |
+| `<x-letter.signature>`     | The signer name and position, or space for a hand signature.   |
+| `<x-letter.carbon-copies>` | The list of carbon copies.                                     |
 
 The draft mark on a preview comes from a hidden context key that `RenderPdf` sets. The view needs no flag.
 
@@ -287,12 +287,12 @@ To build a page yourself, use `<x-letter.page>` and its slots.
 </x-letter.page>
 ```
 
-| Slot or attribute            | Meaning                                                           |
-| ---------------------------- | ----------------------------------------------------------------- |
-| `header`, `footer`           | Print on every page.                                              |
-| `firstHeader`, `firstFooter` | Print on page 1 only.                                             |
-| `src` on a slot              | The slot is an image, and the page draws it as a CSS background.  |
-| `header-height`, `first-header-height`, `footer-height` | The height in mm that the page reserves. |
+| Slot or attribute                                       | Meaning                                                          |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| `header`, `footer`                                      | Print on every page.                                             |
+| `firstHeader`, `firstFooter`                            | Print on page 1 only.                                            |
+| `src` on a slot                                         | The slot is an image, and the page draws it as a CSS background. |
+| `header-height`, `first-header-height`, `footer-height` | The height in mm that the page reserves.                         |
 
 Follow these limits:
 
@@ -322,14 +322,16 @@ return $pdf->download('sales.pdf');
 
 Put the view in the folder resources/views/pdf, for example resources/views/pdf/sales.blade.php. The letter stylesheet `resources/css/letter.css` scans this folder for Tailwind classes. A view in another folder gets only the classes that the letter views and components already use. Run `bun run build` after you add a view or a class.
 
+If the client gives the form as a Word file, make a Word document instead. See [Word Documents](word-documents.md).
+
 ## Access
 
 `LetterPolicy` asks the policy of the letter source. It does not check a permission of its own. `LetterType::sourceAbility()` maps each letter ability to an ability on the source.
 
-| Letter ability                  | Source ability |
-| ------------------------------- | -------------- |
-| `view`, `print`                 | `view`         |
-| `create`, `update`, `delete`    | `update`       |
+| Letter ability               | Source ability |
+| ---------------------------- | -------------- |
+| `view`, `print`              | `view`         |
+| `create`, `update`, `delete` | `update`       |
 
 A letter type can override `sourceAbility()`. For example, it can return `archive` for `create`.
 
@@ -796,10 +798,6 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - it gives the config key of a letter type
 - it gives the config key of a letter type that the container swaps for a subclass
 - it returns only the letter types of the given source
-
-### PdfFile
-
-- the file name keeps the separators of the reference number and falls back when the slug is empty
 
 ### ReferenceSequence
 

@@ -31,14 +31,14 @@ test('stopping redirects to the start url', function (): void {
 
 test('an impersonation of a user with another password keeps the session signed in through the start and the stop', function (): void {
     $this->user->update(['password' => 'another-password']);
-    $this->actingAs($this->impersonator)->get(route('dashboard'))->assertOk();
+    $this->actingAs($this->impersonator)->get(signedInPage())->assertOk();
     startImpersonation($this->impersonator, $this->user);
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
     $this->assertAuthenticatedAs($this->user);
 
     $this->post(route('impersonation.stop'));
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
     $this->assertAuthenticatedAs($this->impersonator);
 });
 

@@ -40,13 +40,13 @@ test('an open page that needs a verified email sends the user to verify it once 
 
     $user = User::factory()->create();
     $this->actingAs($user);
-    $page = $this->get(route('dashboard'));
+    $page = $this->get(signedInPage());
 
     if (! $verified) {
         $user->forceFill(['email_verified_at' => null])->save();
     }
 
-    $response = callLivewireAction($page, 'pages.app.dashboard', 'refresh');
+    $response = callLivewireAction($page, 'layouts.app.navigation', 'refresh');
 
     $response->assertStatus($status);
 
@@ -61,13 +61,13 @@ test('an open page that needs a verified phone number sends the user to verify i
 
     $user = User::factory()->create();
     $this->actingAs($user);
-    $page = $this->get(route('dashboard'));
+    $page = $this->get(signedInPage());
 
     if (! $verified) {
         $user->forceFill(['phone_verified_at' => null])->save();
     }
 
-    $response = callLivewireAction($page, 'pages.app.dashboard', 'refresh');
+    $response = callLivewireAction($page, 'layouts.app.navigation', 'refresh');
 
     $response->assertStatus($status);
 

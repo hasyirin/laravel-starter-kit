@@ -11,7 +11,7 @@ test('a sign-in after a session whose row is gone starts its own row and stays s
     session()->put(UserSession::SESSION_KEY, 999);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 
     $this->assertAuthenticatedAs($user);
     expect(UserSession::query()->sole()->user_id)->toBe($user->id);

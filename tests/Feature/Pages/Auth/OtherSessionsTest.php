@@ -10,11 +10,11 @@ use App\Domain\User\Support\Placement;
 
 test('a password change sends the other sessions of the user to the login page', function (Closure $changePassword): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
 
     $changePassword(User::query()->findOrFail($user->id));
 
-    $this->actingAs($user->fresh())->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->actingAs($user->fresh())->get(signedInPage())->assertRedirect(route('login'));
     $this->assertGuest();
 })->with([
     'an update in the settings' => [fn (User $user) => UpdatePassword::make()->execute($user, 'new-password')],
@@ -32,11 +32,11 @@ test('a password change sends the other sessions of the user to the login page',
 
 test('an open page sends the user to the login page once their password changes elsewhere', function (): void {
     $user = User::factory()->create();
-    $page = $this->actingAs($user)->get(route('dashboard'));
+    $page = $this->actingAs($user)->get(signedInPage());
     UpdatePassword::make()->execute(User::query()->findOrFail($user->id), 'new-password');
     $this->actingAs($user->fresh());
 
-    $response = callLivewireAction($page, 'pages.app.dashboard', 'refresh');
+    $response = callLivewireAction($page, 'layouts.app.navigation', 'refresh');
 
     $response->assertRedirect(route('login'));
 });

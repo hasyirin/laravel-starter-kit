@@ -39,11 +39,11 @@ test('ending a session destroys its id through the session handler, deletes the 
 
 test('an ended session goes to the login page at its next request', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
 
     EndSession::make()->execute(UserSession::query()->sole(), User::factory()->create());
 
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get(signedInPage())->assertRedirect(route('login'));
     $this->assertGuest();
 });
 

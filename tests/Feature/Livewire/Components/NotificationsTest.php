@@ -13,7 +13,7 @@ test('a page prints no broadcast channel while broadcasting is off', function (?
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(signedInPage())
         ->assertOk()
         ->assertDontSee('App.Domain.User.Models.User.', false)
         ->assertDontSee('broadcastChannel', false);
@@ -32,7 +32,7 @@ test('a page prints the broadcast channel when broadcasting is on', function ():
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(signedInPage())
         ->assertOk()
         ->assertSee("App.Domain.User.Models.User.{$user->id}", false);
 });

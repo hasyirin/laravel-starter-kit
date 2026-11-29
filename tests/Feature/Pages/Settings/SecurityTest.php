@@ -200,7 +200,7 @@ test('the session that changes the password stays signed in', function (): void 
     ]);
 
     expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
-    $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
+    $this->actingAs($user->fresh())->get(signedInPage())->assertOk();
 });
 
 test('an open security page asks for identity confirmation again after the confirmation expires', function (string $method): void {

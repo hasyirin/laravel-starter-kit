@@ -11,7 +11,7 @@ use Illuminate\Auth\Events\Logout;
 
 test('a sign-out deletes the session row and writes no session-ended entry', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
 
     $this->post(route('logout'));
 
@@ -22,10 +22,10 @@ test('a sign-out deletes the session row and writes no session-ended entry', fun
 
 test('a session that auth.session signs out after a password change loses its row and writes no entry', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     UpdatePassword::make()->execute(User::query()->findOrFail($user->id), 'new-password');
 
-    $this->actingAs($user->fresh())->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->actingAs($user->fresh())->get(signedInPage())->assertRedirect(route('login'));
 
     expect(UserSession::withTrashed()->count())->toBe(0)
         ->and(SignInEntry::query()->count())->toBe(0);
@@ -33,7 +33,7 @@ test('a session that auth.session signs out after a password change loses its ro
 
 test('a sign-out on another guard than the Fortify guard keeps the session row', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
 
     event(new Logout('other', $user));
 

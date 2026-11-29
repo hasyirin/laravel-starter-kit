@@ -17,7 +17,7 @@ test('the bell prints no broadcast channel while broadcasting is off', function 
     expect($user->notifications()->count())->toBe(1);
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(signedInPage())
         ->assertOk()
         ->assertDontSee('App.Domain.User.Models.User.', false)
         ->assertDontSee('broadcastChannel', false);
@@ -33,7 +33,7 @@ test('the bell prints the broadcast channel when broadcasting is on', function (
         ->sendToDatabase($user);
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(signedInPage())
         ->assertOk()
         ->assertSee('database-notifications.sent', false)
         ->assertSee("App.Domain.User.Models.User.{$user->id}", false);

@@ -55,7 +55,7 @@ test('a guest gets no session row', function (): void {
 test('a signed-in session with no row gets one at its next request', function (): void {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
 
     expect(UserSession::query()->sole()->user_id)->toBe($user->id)
         ->and(session(UserSession::SESSION_KEY))->toBe(UserSession::query()->sole()->id);
@@ -63,11 +63,11 @@ test('a signed-in session with no row gets one at its next request', function ()
 
 test('a change of the session id updates the session id on the same row', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     $session = UserSession::query()->sole();
     $oldId = session()->getId();
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 
     expect(session()->getId())->not->toBe($oldId)
         ->and(UserSession::query()->sole()->only('id', 'session_id'))->toBe(['id' => $session->id, 'session_id' => session()->getId()]);
@@ -76,16 +76,16 @@ test('a change of the session id updates the session id on the same row', functi
 test('a second request inside 60 seconds does not write the last activity, and a later one does', function (): void {
     $this->freezeSecond();
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     $session = UserSession::query()->sole();
 
     $this->travel(59)->seconds();
-    $this->withCookie(config()->string('session.cookie'), session()->getId())->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])->get(route('dashboard'))->assertOk();
+    $this->withCookie(config()->string('session.cookie'), session()->getId())->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])->get(signedInPage())->assertOk();
 
     expect($session->fresh()?->only('last_activity_at', 'updated_at', 'ip_address'))->toEqual($session->only('last_activity_at', 'updated_at', 'ip_address'));
 
     $this->travel(2)->seconds();
-    $this->withCookie(config()->string('session.cookie'), session()->getId())->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])->get(route('dashboard'))->assertOk();
+    $this->withCookie(config()->string('session.cookie'), session()->getId())->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])->get(signedInPage())->assertOk();
 
     expect($session->fresh())
         ->last_activity_at->equalTo(now())->toBeTrue()
@@ -94,7 +94,7 @@ test('a second request inside 60 seconds does not write the last activity, and a
 
 test('a tracked request reads its session row once', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     $selects = collect();
     DB::listen(function (QueryExecuted $query) use ($selects): void {
         if (str($query->sql)->startsWith('select') && str($query->sql)->contains('"user_sessions"')) {
@@ -102,7 +102,7 @@ test('a tracked request reads its session row once', function (): void {
         }
     });
 
-    $this->withCookie(config()->string('session.cookie'), session()->getId())->get(route('dashboard'))->assertOk();
+    $this->withCookie(config()->string('session.cookie'), session()->getId())->get(signedInPage())->assertOk();
 
     expect($selects)->toHaveCount(1);
 });
@@ -113,12 +113,12 @@ test('a start and a stop of an impersonation keep the same row and sign-in time,
     $impersonator = User::factory()->create();
     $user = User::factory()->create();
     grantPermissions($impersonator, 'internal.controls.users.impersonate', 'internal.controls.users.update');
-    $this->actingAs($impersonator)->get(route('dashboard'))->assertOk();
+    $this->actingAs($impersonator)->get(signedInPage())->assertOk();
     $session = UserSession::query()->sole();
     $this->travel(1)->hour();
 
     StartImpersonation::make()->execute($impersonator, $user, route('internal.controls.users.show', $user));
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 
     expect(UserSession::query()->sole()->only('id', 'user_id', 'impersonator_id', 'session_id'))->toBe([
         'id' => $session->id,
@@ -140,10 +140,10 @@ test('a start and a stop of an impersonation keep the same row and sign-in time,
 
 test('a session whose row is gone goes to the login page without a sign-out entry', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     UserSession::query()->sole()->forceDelete();
 
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get(signedInPage())->assertRedirect(route('login'));
 
     $this->assertGuest();
     expect(SignInEntry::query()->count())->toBe(0)
@@ -152,10 +152,10 @@ test('a session whose row is gone goes to the login page without a sign-out entr
 
 test('a Livewire update of a session whose row is gone goes to the login page', function (): void {
     $user = User::factory()->create();
-    $page = $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $page = $this->actingAs($user)->get(signedInPage())->assertOk();
     UserSession::query()->sole()->forceDelete();
 
-    $response = callLivewireAction($page, 'pages.app.dashboard', 'refresh');
+    $response = callLivewireAction($page, 'layouts.app.navigation', 'refresh');
 
     $response->assertRedirect(route('login'));
     $this->assertGuest();
@@ -164,11 +164,11 @@ test('a Livewire update of a session whose row is gone goes to the login page', 
 test('a session past the maximum days is signed out at its next request with one expired entry', function (): void {
     config(['system.sessions.max_days' => 90]);
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     $session = UserSession::query()->sole();
     $session->forceFill(['signed_in_at' => now()->subDays(90)->subMinute()])->save();
 
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get(signedInPage())->assertRedirect(route('login'));
 
     $this->assertGuest();
     expect(UserSession::query()->count())->toBe(0)
@@ -182,10 +182,10 @@ test('a session past the maximum days is signed out at its next request with one
 test('a session inside the maximum days, or with no maximum, stays signed in', function (mixed $maxDays, int $days): void {
     config(['system.sessions.max_days' => $maxDays]);
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(signedInPage())->assertOk();
     UserSession::query()->sole()->forceFill(['signed_in_at' => now()->subDays($days)])->save();
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 
     $this->assertAuthenticatedAs($user);
     expect(SignInEntry::query()->count())->toBe(0);

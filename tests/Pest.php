@@ -32,6 +32,18 @@ pest()->tia()->watch([
 ]);
 
 /**
+ * The page that a kit test opens when it needs only a page for a signed-in user.
+ * An app that renames or removes the `dashboard` route names its own page here.
+ * The page must use the app layout, which has the `layouts.app.navigation` component.
+ * It must use the `verified` and `phone.verified` middleware.
+ * It must open for a user without permissions.
+ */
+function signedInPage(bool $absolute = true): string
+{
+    return route('dashboard', absolute: $absolute);
+}
+
+/**
  * @param  string|array<int, string>  ...$permissions
  */
 function grantPermissions(User $user, string|array ...$permissions): void

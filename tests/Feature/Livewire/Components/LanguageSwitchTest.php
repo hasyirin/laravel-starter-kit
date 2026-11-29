@@ -75,7 +75,7 @@ test('a language without an abbreviation shows its code in capitals', function (
 
 test('the signed-in pages show the short switch', function (): void {
     $this->actingAs(User::factory()->create())
-        ->get(route('dashboard'))
+        ->get(signedInPage())
         ->assertOk()
         ->assertSeeLivewire(LanguageSwitch::class)
         ->assertSeeInOrder(['EN', 'BM']);
@@ -85,7 +85,7 @@ test('the switch does not show during impersonation, and it changes nothing', fu
     $user = User::factory()->create(['language' => 'en']);
 
     $this->actingAs($user);
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
 
     Livewire::test(LanguageSwitch::class, ['short' => true])
         ->assertDontSee('BM')

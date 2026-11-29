@@ -14,6 +14,9 @@ Test a shared base class, trait, or enum concern that apps use in their own code
 ## Use helpers instead of facades
 Call the `auth()`, `config()`, `cache()`, `context()`, and `logger()` helpers instead of their facades. Use a facade only when no helper covers the call, such as `Gate::before()` or `Log::spy()`.
 
+## Open the signed-in page through `signedInPage()`
+When a test needs only a page for a signed-in user, open `signedInPage()` from `tests/Pest.php`, not `route('dashboard')`. When a test checks the dashboard, a link to it, or a redirect to it, name the `dashboard` route. A dataset can also name the `dashboard` route as a route of the app area. If an app renames or removes the `dashboard` route, it names its own page in `signedInPage()`. It then changes the tests that still name the `dashboard` route. The page of `signedInPage()` must use the app layout, which has the `layouts.app.navigation` component. It must use the `verified` and `phone.verified` middleware. It must open for a user without permissions.
+
 ## Name each test as a rule
 A module doc can list the test names of the module as its rules. Write each name as one rule in plain words, for example `a system role cannot be deleted`.
 

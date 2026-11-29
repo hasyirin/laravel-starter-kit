@@ -103,7 +103,7 @@ test('a signed-in session goes to the login page at its next request after the u
     DeactivateUser::make()->execute($staff, $user, 'Left the organization.');
     auth()->forgetGuards();
 
-    $response = $this->get(route('dashboard'));
+    $response = $this->get(signedInPage());
 
     $response->assertRedirect(route('login'));
     $this->assertGuest();
@@ -118,7 +118,7 @@ test('a session from before a deactivation stays ended after the user is activat
     activateByStaff($user);
     auth()->forgetGuards();
 
-    $response = $this->get(route('dashboard'));
+    $response = $this->get(signedInPage());
 
     $response->assertRedirect(route('login'));
     $this->assertGuest();
@@ -133,7 +133,7 @@ test('a user who signs in again after activation stays signed in', function (): 
     signInWithPassword($user);
     auth()->forgetGuards();
 
-    $response = $this->get(route('dashboard'));
+    $response = $this->get(signedInPage());
 
     $response->assertOk();
     $this->assertAuthenticatedAs($user);

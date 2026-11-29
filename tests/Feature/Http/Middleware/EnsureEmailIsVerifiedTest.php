@@ -12,12 +12,12 @@ test('a holder of bypass-authorization passes with an unverified email', functio
     grantPermissions($user, 'bypass-authorization');
     $this->actingAs($user);
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 });
 
 test('a user with an unverified email passes when email verification is off', function (): void {
     $this->disableFeature(Feature::EmailVerification);
     $this->actingAs(User::factory()->unverified()->create());
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 });

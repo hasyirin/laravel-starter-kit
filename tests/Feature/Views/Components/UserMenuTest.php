@@ -21,7 +21,7 @@ test('the user menu links to the settings of the current area', function (string
 
 test('the user menu shows the impersonator and a stop button while impersonating', function (): void {
     $impersonator = User::factory()->create(['name' => 'Ina Impersonator']);
-    Impersonation::begin($impersonator, route('dashboard'));
+    Impersonation::begin($impersonator, signedInPage());
     $this->actingAs(User::factory()->create());
 
     $view = $this->blade('<x-user-menu />');
@@ -42,7 +42,7 @@ test('the user menu shows no impersonator and no stop button otherwise', functio
 
 test('the user menu shows the stop button when the impersonator was deleted', function (): void {
     $impersonator = User::factory()->create();
-    Impersonation::begin($impersonator, route('dashboard'));
+    Impersonation::begin($impersonator, signedInPage());
     $impersonator->delete();
     $this->actingAs(User::factory()->create());
 

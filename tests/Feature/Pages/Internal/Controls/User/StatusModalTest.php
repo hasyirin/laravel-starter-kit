@@ -174,7 +174,7 @@ test('a reason of 1000 characters is accepted', function (): void {
 });
 
 test('during an impersonation the modal asks the impersonator for identity confirmation', function (): void {
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
     $user = User::factory()->create();
 
     Livewire::test(StatusModal::class, ['user' => $user])
@@ -186,7 +186,7 @@ test('during an impersonation the modal asks the impersonator for identity confi
 });
 
 test('during an impersonation staff deactivate a user after identity confirmation', function (): void {
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
     $this->withSession(['auth.password_confirmed_at' => time()]);
     $user = User::factory()->create();
 

@@ -61,7 +61,7 @@ test('the account cannot be deleted during an impersonation', function (): void 
     $user = User::factory()->create();
 
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
 
     Livewire::test(DeleteUserForm::class)
         ->call('show')
@@ -78,7 +78,7 @@ test('during an impersonation without identity confirmation the dialog answers 4
     $user = User::factory()->create();
 
     $this->actingAs($user);
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
 
     Livewire::test(DeleteUserForm::class)
         ->call('show')
@@ -126,7 +126,7 @@ test('the delete account button is hidden during an impersonation and shown othe
     Livewire::test(DeleteUserForm::class)
         ->assertSeeHtml('wire:click="show"');
 
-    Impersonation::begin(User::factory()->create(), route('dashboard'));
+    Impersonation::begin(User::factory()->create(), signedInPage());
 
     Livewire::test(DeleteUserForm::class)
         ->assertDontSeeHtml('wire:click="show"')

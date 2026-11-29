@@ -216,7 +216,7 @@ test('a user who changes their own password on the user page stays signed in', f
     ]);
 
     expect(Hash::check('Str0ng-Passw0rd!', $this->actor->fresh()->password))->toBeTrue();
-    $this->actingAs($this->actor->fresh())->get(route('dashboard'))->assertOk();
+    $this->actingAs($this->actor->fresh())->get(signedInPage())->assertOk();
 });
 
 test('the form is read-only without update', function (): void {

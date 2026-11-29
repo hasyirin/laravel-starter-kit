@@ -8,7 +8,7 @@ test('the first page of a user without preferences loads again once with the bro
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    $page = visit(route('dashboard', absolute: false));
+    $page = visit(signedInPage(absolute: false));
 
     expect($page->script(browserScript(<<<'SCRIPT'
         return await until(() => window.Livewire?.all().length > 0)
@@ -22,7 +22,7 @@ test('the first page of a user without preferences loads again once with the bro
 test('the page of a user with preferences does not load again', function (): void {
     $this->actingAs(User::factory()->create(['timezone' => 'Asia/Kuala_Lumpur', 'locale' => 'en-MY', 'language' => 'en']));
 
-    $page = visit(route('dashboard', absolute: false));
+    $page = visit(signedInPage(absolute: false));
 
     expect($page->script(browserScript(<<<'SCRIPT'
         return await until(() => window.Livewire?.all().length > 0)

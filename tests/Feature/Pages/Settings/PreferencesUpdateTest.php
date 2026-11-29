@@ -105,7 +105,7 @@ test('a save during impersonation never gives the language of the impersonator t
     $user = User::factory()->create();
 
     $this->actingAs($user);
-    Impersonation::begin(User::factory()->create(['language' => 'ms']), route('dashboard'));
+    Impersonation::begin(User::factory()->create(['language' => 'ms']), signedInPage());
     app()->setLocale('ms');
 
     Livewire::test(Preferences::class)

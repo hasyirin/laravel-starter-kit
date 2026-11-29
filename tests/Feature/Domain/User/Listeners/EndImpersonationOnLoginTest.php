@@ -19,7 +19,7 @@ test('a new login ends an impersonation left in the session', function (): void 
     $user->delete();
     auth()->forgetGuards();
 
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get(signedInPage())->assertRedirect(route('login'));
     auth()->forgetGuards();
     $this->post(route('login.store'), ['email' => $next->email, 'password' => 'password']);
 

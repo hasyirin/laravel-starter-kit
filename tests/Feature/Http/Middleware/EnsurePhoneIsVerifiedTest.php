@@ -29,7 +29,7 @@ test('user information and preferences stay open to a user with an unverified ph
 test('a user with a verified phone number passes', function (): void {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 });
 
 test('a holder of bypass-authorization passes without a phone number', function (string $route): void {
@@ -45,7 +45,7 @@ test('a json request with an unverified phone number is forbidden', function ():
 
     $this->actingAs(User::factory()->unverifiedPhone()->create());
 
-    $this->getJson(route('dashboard'))->assertForbidden();
+    $this->getJson(signedInPage())->assertForbidden();
 });
 
 test('the email check comes before the phone check', function (): void {
@@ -53,12 +53,12 @@ test('the email check comes before the phone check', function (): void {
 
     $this->actingAs(User::factory()->unverified()->unverifiedPhone()->create());
 
-    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->get(signedInPage())->assertRedirect(route('verification.notice'));
 });
 
 test('a user with an unverified phone number passes when phone verification is off', function (): void {
     $this->disableFeature(Feature::PhoneVerification, Feature::SmsPasswordReset);
     $this->actingAs(User::factory()->unverifiedPhone()->create());
 
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(signedInPage())->assertOk();
 });

@@ -19,10 +19,7 @@ class SignInThrottle
      */
     public static function login(string $key, array $headers): never
     {
-        $email = request()->string(Fortify::username())->lower()->value();
-        $user = User::query()->where(Fortify::username(), $email)->first();
-
-        self::record("login|$key", $headers, $user, SignInMethod::Password);
+        self::record("login|$key", $headers, self::user(), SignInMethod::Password);
 
         self::tooManyAttempts($headers);
     }
@@ -53,6 +50,29 @@ class SignInThrottle
         self::record("passkeys|$key", $headers, $user, SignInMethod::Passkey);
 
         self::tooManyAttempts($headers);
+    }
+
+    private static function user(): ?User
+    {
+        $username = request()->string(Fortify::username());
+
+        if ($username->isEmpty()) {
+            return null;
+        }
+
+        if (config()->boolean('fortify.lowercase_usernames')) {
+            $username = $username->lower();
+        }
+
+        $user = auth()->guard(config()->string('fortify.guard'))
+            ->getProvider()
+            ->retrieveByCredentials([Fortify::username() => $username->value()]);
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        return $user;
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Domain\Shared\Common\Exceptions\StateNotSaved;
 use App\Domain\Shared\Common\Exceptions\TransitionBlocked;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ use Tests\Fixtures\Models\Ticket;
 use Tests\Fixtures\States\Ticket\Approved;
 use Tests\Fixtures\States\Ticket\InReview;
 use Tests\Fixtures\States\Ticket\Open;
+use Tests\Fixtures\Transitions\LockFirst;
 
 beforeEach(function (): void {
     Schema::create('tickets', function (Blueprint $table): void {
@@ -31,6 +33,7 @@ beforeEach(function (): void {
     });
 
     Relation::morphMap(['ticket' => Ticket::class]);
+    LockFirst::$log = [];
 });
 
 test('a step without its own class saves the new state', function (): void {
@@ -215,4 +218,25 @@ test('the state changed event waits for the transaction to commit', function ():
         ->and($events[0]->initialState)->toBeInstanceOf(Open::class)
         ->and($events[0]->finalState)->toBeInstanceOf(InReview::class)
         ->and($events[0]->field)->toBe('state');
+});
+
+test('a step locks its earlier rows inside the transaction before the record', function (): void {
+    $ticket = Ticket::query()->create(['title' => 'Leak']);
+    DB::listen(function (QueryExecuted $query): void {
+        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"tickets"')) {
+            LockFirst::$log[] = 'record select';
+        }
+    });
+
+    new LockFirst($ticket, 'state', new InReview($ticket))->handle();
+
+    expect(array_slice(LockFirst::$log, 0, 2))->toBe(['lock at level '.(DB::transactionLevel() + 1), 'record select']);
+});
+
+test('a step on a new model also locks the rows before the record', function (): void {
+    $ticket = new Ticket(['title' => 'Leak']);
+
+    new LockFirst($ticket, 'state', new InReview($ticket))->handle();
+
+    expect(LockFirst::$log)->toBe(['lock at level '.(DB::transactionLevel() + 1)]);
 });

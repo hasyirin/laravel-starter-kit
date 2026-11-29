@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Providers\FortifyServiceProvider;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
@@ -15,6 +16,15 @@ use Saloon\Config;
 abstract class TestCase extends BaseTestCase
 {
     private static bool $strayRequestsPrevented = false;
+
+    public function createApplication(): Application
+    {
+        $app = parent::createApplication();
+
+        throw_if(is_file($app->getCachedConfigPath()), LogicException::class, 'The config is cached, so the tests would ignore phpunit.xml and run on the local database. Run "php artisan config:clear" and try again.');
+
+        return $app;
+    }
 
     protected function setUp(): void
     {

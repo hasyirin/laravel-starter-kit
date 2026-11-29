@@ -195,3 +195,201 @@ test('a call to a web route writes no row', function (): void {
 
     $this->assertDatabaseEmpty(ApiCall::class);
 });
+
+test('calls without a valid API token from one IP address in a minute write 20 rows and one row that counts the rest', function (): void {
+    foreach (range(1, 25) as $ignored) {
+        $this->getJson('/api/v1/ping');
+    }
+
+    $calls = ApiCall::query()->oldest('id')->get();
+    expect($calls)->toHaveCount(21)
+        ->and($calls->take(20)->pluck('call_count')->unique()->all())->toBe([1])
+        ->and($calls->take(10)->pluck('status')->unique()->all())->toBe([401])
+        ->and($calls->last())
+        ->call_count->toBe(5)
+        ->status->toBe(429);
+});
+
+test('the row that counts the calls without a valid API token keeps the time of the first counted call and updates to the time of the last', function (): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+    $this->freezeTime();
+    $this->getJson('/api/v1/ping');
+    $this->getJson('/api/v1/ping');
+    $this->travel(5)->seconds();
+    $firstCounted = now()->toDateTimeString();
+    $this->getJson('/api/v1/ping');
+    $this->travel(10)->seconds();
+    $this->getJson('/api/v1/ping');
+    $this->travel(5)->seconds();
+    $lastCounted = now()->toDateTimeString();
+
+    $this->getJson('/api/v1/ping');
+
+    $countRow = ApiCall::query()->latest('id')->first();
+    expect(ApiCall::query()->count())->toBe(3)
+        ->and($countRow?->call_count)->toBe(3)
+        ->and($countRow?->created_at?->toDateTimeString())->toBe($firstCounted)
+        ->and($countRow?->updated_at?->toDateTimeString())->toBe($lastCounted);
+});
+
+test('calls with an expired or revoked token are counted in one row after the limit', function (array $state): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+    $token = createApiToken(state: $state);
+
+    foreach (range(1, 4) as $ignored) {
+        $this->withToken($token)->getJson('/api/v1/ping');
+    }
+
+    expect(ApiCall::query()->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2]);
+})->with([
+    'expired' => [fn (): array => ['expires_at' => now()->subMinute()]],
+    'revoked' => [fn (): array => ['revoked_at' => now()]],
+]);
+
+test('calls without an API token to a path without a route are counted in one row after the limit', function (): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+
+    foreach (range(1, 4) as $ignored) {
+        $this->getJson('/api/v1/missing')->assertNotFound();
+    }
+
+    expect(ApiCall::query()->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2]);
+});
+
+test('calls with a valid API token each write their own row', function (Closure $call, int $status): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+
+    $call->call($this);
+
+    expect(ApiCall::query()->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 1, 1])
+        ->and(ApiCall::query()->latest('id')->first()?->status)->toBe($status);
+})->with([
+    'successful call' => [function (): void {
+        $token = createApiToken();
+
+        foreach (range(1, 4) as $ignored) {
+            $this->withToken($token)->getJson('/api/v1/ping');
+        }
+    }, 200],
+    'path without a route' => [function (): void {
+        $token = createApiToken();
+
+        foreach (range(1, 4) as $ignored) {
+            $this->withToken($token)->getJson('/api/v1/missing');
+        }
+    }, 404],
+    'disabled API client' => [function (): void {
+        $token = createApiToken(ApiClient::factory()->anyIpAddress()->disabled()->create());
+
+        foreach (range(1, 4) as $ignored) {
+            $this->withToken($token)->getJson('/api/v1/ping');
+        }
+    }, 403],
+    'IP address not allowed' => [function (): void {
+        $token = createApiToken(ApiClient::factory()->create());
+
+        foreach (range(1, 4) as $ignored) {
+            $this->withToken($token)->getJson('/api/v1/ping');
+        }
+    }, 403],
+    'over the rate limit of the API client' => [function (): void {
+        $token = createApiToken(ApiClient::factory()->anyIpAddress()->create(['rate_limit_per_minute' => 1]));
+
+        foreach (range(1, 4) as $ignored) {
+            $this->withToken($token)->getJson('/api/v1/ping');
+        }
+    }, 429],
+]);
+
+test('a call with a valid API token from an IP address over the limit of failed authentications writes its own row', function (): void {
+    config([
+        'system.api_log.unauthenticated_rows_per_minute' => 2,
+        'system.api.failed_authentication_per_minute' => 3,
+    ]);
+    $token = createApiToken();
+
+    foreach (range(1, 4) as $ignored) {
+        $this->getJson('/api/v1/ping');
+    }
+
+    $this->withToken($token)->getJson('/api/v1/ping')->assertTooManyRequests();
+
+    expect(ApiCall::query()->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2, 1]);
+});
+
+test('calls without a valid API token from two IP addresses are counted apart', function (): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+
+    foreach (['192.0.2.10', '192.0.2.20'] as $ipAddress) {
+        foreach (range(1, 4) as $ignored) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ipAddress])->getJson('/api/v1/ping');
+        }
+    }
+
+    expect(ApiCall::query()->where('ip_address', '192.0.2.10')->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2])
+        ->and(ApiCall::query()->where('ip_address', '192.0.2.20')->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2]);
+});
+
+test('after the minute, calls without a valid API token write their own rows again and the old count row stays as it was', function (): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+    $this->freezeTime();
+
+    foreach (range(1, 4) as $ignored) {
+        $this->getJson('/api/v1/ping');
+    }
+
+    $countRow = ApiCall::query()->latest('id')->firstOrFail();
+    $this->travel(61)->seconds();
+
+    foreach (range(1, 3) as $ignored) {
+        $this->getJson('/api/v1/ping');
+    }
+
+    expect(ApiCall::query()->oldest('id')->pluck('call_count')->all())->toBe([1, 1, 2, 1, 1, 1])
+        ->and($countRow->fresh())
+        ->call_count->toBe(2)
+        ->updated_at->toEqual($countRow->updated_at);
+});
+
+test('a call with a valid API token that the API rejects before authentication records the last use of the token', function (Closure $call): void {
+    config(['system.api.failed_authentication_per_minute' => 1]);
+    $this->freezeTime();
+    $token = createApiToken();
+
+    $call->call($this, $token);
+
+    expect(ApiToken::query()->sole()->last_used_at?->toDateTimeString())->toBe(now()->toDateTimeString());
+})->with([
+    'path without a route' => [function (string $token): void {
+        $this->withToken($token)->getJson('/api/v1/missing')->assertNotFound();
+    }],
+    'over the limit of failed authentications' => [function (string $token): void {
+        $this->getJson('/api/v1/ping');
+        $this->getJson('/api/v1/ping');
+        $this->withToken($token)->getJson('/api/v1/ping')->assertTooManyRequests();
+    }],
+]);
+
+test('a call with a valid API token to a path without a route writes a row without the token and the API client', function (): void {
+    $this->withToken(createApiToken())->getJson('/api/v1/missing')->assertNotFound();
+
+    expect(ApiCall::query()->sole())
+        ->api_token_id->toBeNull()
+        ->api_client_id->toBeNull();
+});
+
+test('the row that counts the calls without a valid API token keeps the path and the outcome of the first counted call', function (): void {
+    config(['system.api_log.unauthenticated_rows_per_minute' => 2]);
+    $this->getJson('/api/v1/ping');
+    $this->getJson('/api/v1/ping');
+    $this->getJson('/api/v1/missing')->assertNotFound();
+    $this->withToken(ApiTokenFormat::generate())->getJson('/api/v1/ping')->assertUnauthorized();
+
+    $this->getJson('/api/v1/ping');
+
+    expect(ApiCall::query()->latest('id')->first())
+        ->call_count->toBe(3)
+        ->url->toBe('/api/v1/missing')
+        ->outcome->toBe(ApiCallOutcome::ClientError)
+        ->status->toBe(404);
+});

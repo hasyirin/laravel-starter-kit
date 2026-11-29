@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Domain\Shared\Api\Actions\RecordApiCall;
+use App\Domain\Shared\Api\Actions\RecordUnauthenticatedApiCall;
 use App\Domain\Shared\Api\Enums\ApiCallDirection;
 use App\Domain\Shared\Api\Enums\ApiCallOutcome;
 use App\Domain\Shared\Api\Guards\ApiTokenGuard;
+use App\Domain\Shared\Api\Models\ApiCall;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,18 +32,22 @@ class RecordInboundApiCall
 
         /** @var ApiTokenGuard $guard */
         $guard = auth()->guard('api');
+        // Read these before check(). For a call that skipped AuthenticateApiClient, check() sets the token and the failure, so the row would not keep what the request saw.
+        $outcome = $this->outcome($request, $response, $guard);
+        $durationMs = (int) round((microtime(true) - (float) $request->server('REQUEST_TIME_FLOAT')) * 1000);
         $apiToken = $guard->token();
+        $apiClient = $apiToken->apiClient ?? $apiToken?->apiClient()->withTrashed()->first();
         $responseBody = $response->getContent();
         $logsBodies = $request->attributes->getBoolean(LogApiCallBodies::class);
 
-        RecordApiCall::make()->execute(
+        $record = fn (): ApiCall => RecordApiCall::make()->execute(
             direction: ApiCallDirection::Inbound,
             method: str($request->method())->substr(0, 10)->value(),
             url: $request->getPathInfo(),
-            outcome: $this->outcome($request, $response, $guard),
-            durationMs: (int) round((microtime(true) - (float) $request->server('REQUEST_TIME_FLOAT')) * 1000),
+            outcome: $outcome,
+            durationMs: $durationMs,
             status: $response->getStatusCode(),
-            apiClient: $apiToken->apiClient ?? $apiToken?->apiClient()->withTrashed()->first(),
+            apiClient: $apiClient,
             apiToken: $apiToken,
             routeName: $request->route()?->getName(),
             ipAddress: $request->ip(),
@@ -51,6 +57,14 @@ class RecordInboundApiCall
             requestBody: $logsBodies ? $request->getContent() : null,
             responseBody: $logsBodies && is_string($responseBody) ? $responseBody : null,
         );
+
+        if ($guard->check()) {
+            $record();
+
+            return;
+        }
+
+        RecordUnauthenticatedApiCall::make()->execute($request->ip(), $record);
     }
 
     private function outcome(Request $request, Response $response, ApiTokenGuard $guard): ApiCallOutcome

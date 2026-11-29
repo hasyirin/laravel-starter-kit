@@ -72,6 +72,11 @@ class ApiLogDataTable extends DataTable
                 ->label((string) __('api/api-calls.status'))
                 ->placeholder((string) __('api/api-calls.status_classes.none')),
             TextColumn::make('outcome')->label((string) __('api/api-calls.outcome'))->badge(),
+            TextColumn::make('call_count')
+                ->label((string) __('api/api-calls.calls'))
+                ->state(fn (ApiCall $apiCall): ?int => $apiCall->call_count > 1 ? $apiCall->call_count : null)
+                ->badge()
+                ->color('gray'),
             TextColumn::make('duration_ms')
                 ->label((string) __('api/api-calls.duration'))
                 ->formatStateUsing(fn (int $state): string => (string) __('api/api-calls.duration_ms', ['duration' => $state]))

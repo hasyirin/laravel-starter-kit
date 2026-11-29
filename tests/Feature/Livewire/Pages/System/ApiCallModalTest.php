@@ -65,6 +65,23 @@ test('the modal escapes the stored bodies and the error', function (): void {
         ->assertDontSeeHtml('<u>Error</u>');
 });
 
+test('the modal of a row that counts more than one call shows the count, the last call time and the note', function (): void {
+    $apiCall = ApiCall::factory()->create(['call_count' => 580, 'updated_at' => '2026-02-10 12:34:00']);
+
+    Livewire::test(ApiCallModal::class)
+        ->call('show', id: $apiCall->id)
+        ->assertSeeInOrder([__('api/api-calls.calls'), '580', __('api/api-calls.last_call'), '10 Feb 2026'])
+        ->assertSee(__('api/api-calls.counted_calls_note', ['count' => 580]));
+});
+
+test('the modal of a row that counts one call shows no count, last call time or note', function (): void {
+    $apiCall = ApiCall::factory()->create();
+
+    Livewire::test(ApiCallModal::class)
+        ->call('show', id: $apiCall->id)
+        ->assertDontSee([__('api/api-calls.calls'), __('api/api-calls.last_call'), __('api/api-calls.counted_calls_note', ['count' => 1])]);
+});
+
 test('the modal does not find a call that does not exist', function (): void {
     Livewire::test(ApiCallModal::class)
         ->call('show', id: 999)

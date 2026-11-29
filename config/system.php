@@ -99,6 +99,7 @@ return [
         'body_limit' => 16_384,
         'masked_body_limit' => 1024 * 1024,
         'masked_keys' => ['password', 'token', 'secret', 'authorization', 'apikey', 'privatekey'],
+        'unauthenticated_rows_per_minute' => 20,
     ],
 
     'sessions' => [

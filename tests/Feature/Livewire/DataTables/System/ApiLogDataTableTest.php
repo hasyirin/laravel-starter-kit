@@ -79,6 +79,15 @@ test('the list shows the outcome as a label in the color of the outcome, and the
         ->assertTableColumnFormattedStateSet('duration_ms', '42 ms', $apiCall);
 });
 
+test('the list shows the number of calls only for a row that counts more than one call', function (): void {
+    $counted = ApiCall::factory()->create(['call_count' => 580]);
+    $single = ApiCall::factory()->create();
+
+    Livewire::test(ApiLogDataTable::class)
+        ->assertTableColumnStateSet('call_count', 580, $counted)
+        ->assertTableColumnExists('call_count', fn (TextColumn $column): bool => $column->getState() === null, $single);
+});
+
 test('the list filters the calls by direction, outcome, API client and service', function (): void {
     $apiClient = ApiClient::factory()->create();
     $revoked = ApiCall::factory()->byClient($apiClient)->rejected(ApiCallOutcome::RevokedToken)->create();

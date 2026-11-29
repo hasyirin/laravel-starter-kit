@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $request_body
  * @property string|null $response_body
  * @property string|null $error
+ * @property int $call_count
  * @property-read ApiClient|null $apiClient
  * @property-read ApiToken|null $apiToken
  */
@@ -67,6 +68,10 @@ class ApiCall extends Model
         'error',
     ];
 
+    protected $attributes = [
+        'call_count' => 1,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -76,6 +81,7 @@ class ApiCall extends Model
             'duration_ms' => 'integer',
             'request_size' => 'integer',
             'response_size' => 'integer',
+            'call_count' => 'integer',
         ];
     }
 

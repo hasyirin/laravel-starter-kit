@@ -81,6 +81,7 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime deleted_at
+        integer call_count
     }
     api_clients {
         integer id PK

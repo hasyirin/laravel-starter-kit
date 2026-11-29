@@ -35,7 +35,7 @@ A system administrator issues API tokens on the API tokens tab of an API client.
 - **Rotate**: makes a new API token with the same "never expires" choice. The new API token gets the scopes of the old one that `system.api.scopes` still declares. The old API token then expires in 7 days (`system.api.rotation_overlap_days`), or at its own expiry if that is sooner. The new API token counts toward the limit. So an API client with 2 active API tokens must revoke one before a rotate.
 - **Revoke**: the API rejects the API token from that moment. The row stays, so the tab and the API log still show it.
 
-The API records the last use of an API token at most one time per minute.
+The API records the last use of an API token at most one time per minute. Each call with a valid API token counts as a use. This includes a call to a path with no route. It also includes a call that the API rejects, for example a 429 for too many failed authentications.
 
 An API client sends the API token in the Authorization header:
 
@@ -116,6 +116,7 @@ Each error on a path under `/api/` uses the application/problem+json format of R
 
 - **Rate limit**: the rate limit of each API client counts its calls per minute. Calls that the API rejects for the enabled switch or the IP address do not count.
 - **Failed authentications**: each IP address can make 10 calls with a missing or bad API token in a minute (`system.api.failed_authentication_per_minute`). After that, the API answers 429 to each call from that IP address until the minute ends. This includes calls with a valid API token.
+- **API log rows without a valid API token**: each IP address gets at most 20 rows in a minute for calls without a valid API token (`system.api_log.unauthenticated_rows_per_minute`). A call without a valid API token has a missing, unknown, expired, or revoked token, or a token of a deleted API client. After the 20 rows, one more row counts the rest of the calls of that minute. For example, 600 such calls from one IP address in one minute give 20 rows and 1 row with a count of 580. Each call with a valid API token always gets its own row. This includes a call from a disabled API client or an IP address that is not allowed, and a call that gets a 429.
 
 ## Trusted Proxies
 
@@ -259,11 +260,11 @@ A system administrator can link an API client to one service on its page. The Se
 
 ## API Log
 
-System administrators read the API log at `/system/logs/api`. The page needs `system.access` and `system.logs.api.view`. It lists the calls of both directions, the newest first. Filter the list by direction, outcome, API client, service, status class, and date. Search it by URL. Each row opens a dialog that shows each stored field.
+System administrators read the API log at `/system/logs/api`. The page needs `system.access` and `system.logs.api.view`. It lists the calls of both directions, the newest first. Filter the list by direction, outcome, API client, service, status class, and date. Search it by URL. Each row opens a dialog that shows each stored field of the call. If a row counts more than one call, the list and the dialog show the number of calls. The dialog also shows the time of the last call.
 
 ### What a Row Holds
 
-The API log has one row for each call to a path under `/api/`, also for each call that the API rejects. It also has one row for each attempt of each call through a connector that extends `ServiceConnector`, also for an attempt that cannot connect.
+The API log has one row for each call to a path under `/api/` with a valid API token, also when the API rejects the call. Calls without a valid API token also get one row each, up to a limit for each IP address in a minute. Then one row counts the rest of the calls of that minute. See [Limits](#limits). The API log also has one row for each attempt of each call through a connector that extends `ServiceConnector`, also for an attempt that cannot connect.
 
 A row holds:
 
@@ -278,6 +279,7 @@ A row holds:
 - The sizes of the request body and the response body, in bytes. An inbound call takes the request size from its Content-Length header. Without that header, the row has no request size.
 - The bodies, if the route or the service turns them on.
 - The error of an outbound call that cannot connect.
+- The call count. It is 1 for most rows. A row with a count above 1 holds the fields of the first counted call. Its update time is the time of the last counted call.
 
 The row stores no header, except the user agent of an inbound call. So it never stores the Authorization header or the API token.
 

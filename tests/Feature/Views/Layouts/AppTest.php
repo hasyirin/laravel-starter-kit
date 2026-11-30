@@ -7,7 +7,8 @@ use App\Http\Enums\Area;
 use App\Livewire\Components\Navigation\Style;
 use Dom\HTMLDocument;
 
-test('the app layout puts the navigation in a top bar by default', function (): void {
+test('the app layout puts the navigation in a top bar when the config asks for it', function (): void {
+    config(['system.navigation.app' => Style::Topbar]);
     $this->actingAs(User::factory()->create());
 
     $response = $this->get(signedInPage());

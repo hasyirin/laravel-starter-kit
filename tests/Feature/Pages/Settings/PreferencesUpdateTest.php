@@ -9,6 +9,14 @@ use Carbon\CarbonImmutable;
 use Dom\HTMLDocument;
 use Livewire\Livewire;
 
+beforeEach(function (): void {
+    config([
+        'system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu'],
+        'system.language' => 'en',
+        'system.locales' => ['en-MY', 'ms-MY', 'en-GB', 'en-US'],
+    ]);
+});
+
 test('the preferences page is displayed', function (): void {
     $this->actingAs(User::factory()->create());
 

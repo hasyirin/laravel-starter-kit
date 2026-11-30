@@ -6,6 +6,7 @@ use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
 
 test('a language change in the system area loads the preferences page of the system area again', function (): void {
+    config(['system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create(['language' => 'en']);
     grantPermissions($user, 'system.access');

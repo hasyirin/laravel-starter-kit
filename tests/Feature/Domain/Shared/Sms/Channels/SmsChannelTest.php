@@ -17,6 +17,7 @@ use Tests\Fixtures\Notifications\LetterReady;
 use Tests\Fixtures\Notifications\TextMessage;
 
 beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60'], 'system.sms.block_prohibited_content' => true]);
     app()->instance(SmsGateway::class, $this->gateway = new FakeGateway);
 });
 

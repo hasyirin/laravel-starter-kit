@@ -13,7 +13,11 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
-    config(['system.api.token_prefix' => 'kit', 'system.api.scopes' => ['orders.read', 'orders.write']]);
+    config([
+        'system.api.token_prefix' => 'kit',
+        'system.api.scopes' => ['orders.read', 'orders.write'],
+        'system.api.max_active_tokens' => 2,
+    ]);
     $this->seed(PermissionSeeder::class);
     $this->actor = User::factory()->create();
     grantPermissions($this->actor, 'system.access', 'system.api-clients.view', 'system.api-clients.update');

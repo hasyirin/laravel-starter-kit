@@ -6,6 +6,14 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
 use Spatie\Activitylog\Models\Activity;
 
+beforeEach(function (): void {
+    config([
+        'system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu'],
+        'system.language' => 'en',
+        'system.locales' => ['en-MY', 'ms-MY', 'en-GB', 'en-US'],
+    ]);
+});
+
 test('a user without a time zone and locale gets the ones of their browser, without an audit entry', function (): void {
     $user = User::factory()->create();
 
@@ -26,7 +34,6 @@ test('a time zone and locale that the user has are kept', function (): void {
 });
 
 test('the browser languages pick a supported locale, then a supported language', function (string $languages, ?string $locale): void {
-    config(['system.locales' => ['en-MY', 'ms-MY', 'en-GB', 'en-US']]);
     $user = User::factory()->create();
 
     $this->actingAs($user)->withUnencryptedCookie('locale', $languages)->get(signedInPage())->assertOk();

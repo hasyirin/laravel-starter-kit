@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+beforeEach(function (): void {
+    config(['system.timezone' => 'Asia/Kuala_Lumpur', 'system.locale' => 'en-MY']);
+});
+
 test('the datetime input shows the property in the time zone of the user', function (): void {
     $page = visit('/docs/components/input.datetime');
 

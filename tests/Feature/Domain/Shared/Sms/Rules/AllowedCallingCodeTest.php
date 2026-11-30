@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Domain\Shared\Sms\Rules\AllowedCallingCode;
 use Illuminate\Support\Facades\Validator;
 
-test('the rule accepts only a number with a calling code that the app sends sms to', function (mixed $phone, bool $passes): void {
+beforeEach(function (): void {
     config(['system.sms.calling_codes' => ['+60']]);
+});
 
+test('the rule accepts only a number with a calling code that the app sends sms to', function (mixed $phone, bool $passes): void {
     expect(Validator::make(['phone' => $phone], ['phone' => [new AllowedCallingCode]])->passes())->toBe($passes);
 })->with([
     'a calling code in the list' => ['+60123456789', true],

@@ -82,12 +82,14 @@ test('the available methods are the listed methods that the person at the browse
 });
 
 test('a person with a password has the password method available', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
     $this->actingAs(User::factory()->create());
 
     expect(ConfirmationMethods::available()->all())->toBe(['password' => ConfirmationMethod::Password]);
 });
 
 test('during impersonation the password of the impersonator decides the password method', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
     Impersonation::begin(User::factory()->create(), 'https://example.test/start');
     $this->actingAs(confirmingUserWithoutPassword());
 

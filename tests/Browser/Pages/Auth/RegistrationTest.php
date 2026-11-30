@@ -6,6 +6,7 @@ use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Models\User;
 
 beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60'], 'system.country' => 'MY']);
     $this->enableFeature(Feature::Registration);
 });
 

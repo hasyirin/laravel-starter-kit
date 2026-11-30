@@ -35,6 +35,7 @@ describe('with registration on', function (): void {
     });
 
     test('a new user gets the language of the registration page', function (): void {
+        config(['system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
         $this->withCookie('language', 'ms')->post(route('register.store'), [
             'name' => 'John Doe',
             'email' => 'test@example.com',

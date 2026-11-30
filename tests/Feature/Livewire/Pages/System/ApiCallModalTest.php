@@ -66,6 +66,7 @@ test('the modal escapes the stored bodies and the error', function (): void {
 });
 
 test('the modal of a row that counts more than one call shows the count, the last call time and the note', function (): void {
+    config(['system.timezone' => 'Asia/Kuala_Lumpur', 'system.locale' => 'en-MY']);
     $apiCall = ApiCall::factory()->create(['call_count' => 580, 'updated_at' => '2026-02-10 12:34:00']);
 
     Livewire::test(ApiCallModal::class)

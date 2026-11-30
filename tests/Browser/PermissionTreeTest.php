@@ -34,7 +34,7 @@ function permissionTreeScript(string $body): string
         const chips = (key) => [...tree().querySelectorAll(`[data-node="${key}"] [data-permission]`)];
         const ticked = (element) => element.getAttribute('aria-checked') === 'true';
         const locked = (element) => element.getAttribute('aria-disabled') === 'true';
-        const shownChips = () => [...tree().querySelectorAll('[data-permission]')].filter((element) => element.checkVisibility());
+        const shownChips = (key) => chips(key).filter((element) => element.checkVisibility());
         const role = (name) => document.querySelector(`ui-checkbox[value="${name}"]`);
         const openCard = async (heading) => {
             const toggle = [...document.querySelectorAll('[data-card-toggle]')].find((button) => button.textContent.trim() === heading);
@@ -72,21 +72,23 @@ test('search shows only matching actions', function (): void {
         search.value = 'upd';
         search.dispatchEvent(new Event('input', { bubbles: true }));
 
-        await until(() => shownChips().length === 11);
+        await until(() => shownChips('internal.controls.users').length === 5);
 
-        return shownChips().map((element) => [element.dataset.permission, element.querySelector('mark')?.textContent]);
+        return {
+            matching: [...tree().querySelectorAll('[data-permission]')]
+                .filter((element) => element.checkVisibility())
+                .every((element) => element.dataset.permission.includes('upd') || element.querySelector('mark') !== null),
+            users: shownChips('internal.controls.users').map((element) => [element.dataset.permission, element.querySelector('mark')?.textContent]),
+        };
         SCRIPT)))->toBe([
-        ['internal.controls.roles.update', 'Upd'],
-        ['internal.controls.roles.update-permissions', 'Upd'],
-        ['internal.controls.users.update', 'Upd'],
-        ['internal.controls.users.update-permissions', 'Upd'],
-        ['internal.controls.users.update-roles', 'Upd'],
-        ['internal.controls.users.update-sessions', null],
-        ['internal.controls.users.update-status', null],
-        ['internal.controls.organizations.update', 'Upd'],
-        ['internal.controls.geography.update', 'Upd'],
-        ['internal.controls.letterheads.update', 'Upd'],
-        ['system.api-clients.update', 'Upd'],
+        'matching' => true,
+        'users' => [
+            ['internal.controls.users.update', 'Upd'],
+            ['internal.controls.users.update-permissions', 'Upd'],
+            ['internal.controls.users.update-roles', 'Upd'],
+            ['internal.controls.users.update-sessions', null],
+            ['internal.controls.users.update-status', null],
+        ],
     ]);
 
     $page->assertNoJavaScriptErrors();
@@ -137,7 +139,7 @@ test('the save button of the form saves the ticked permissions and keeps the sea
         const search = tree().querySelector('input');
         search.value = 'create';
         search.dispatchEvent(new Event('input', { bubbles: true }));
-        await until(() => shownChips().length === 6);
+        await until(() => shownChips('internal.controls.users').length === 1);
 
         chip('internal.controls.users.create').click();
         await until(() => ticked(chip('internal.controls.users.create')));
@@ -145,7 +147,7 @@ test('the save button of the form saves the ticked permissions and keeps the sea
         document.querySelector('form[data-card-group] button[type="submit"]').click();
 
         return await until(() => document.body.textContent.includes('User updated.'))
-            && shownChips().length === 6
+            && shownChips('internal.controls.users').length === 1
             && ticked(chip('internal.controls.users.create'));
         SCRIPT)))->toBeTrue();
 

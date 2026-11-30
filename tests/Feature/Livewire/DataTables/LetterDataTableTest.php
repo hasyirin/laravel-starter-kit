@@ -249,6 +249,7 @@ test('a user who cannot delete cannot delete', function (): void {
 });
 
 test('the kept prints action lists each print with the printer and links to it', function (): void {
+    config(['system.timezone' => 'Asia/Kuala_Lumpur', 'system.locale' => 'en-MY']);
     $letter = tableLetter();
     $letter->addMediaFromString('%PDF')
         ->usingFileName('first.pdf')

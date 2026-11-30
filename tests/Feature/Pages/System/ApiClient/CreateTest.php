@@ -315,6 +315,8 @@ test('a blank service is saved as no service', function (string $service): void 
 ]);
 
 test('the service field shows only when the app declares a service', function (): void {
+    config(['system.api.services' => []]);
+
     Livewire::test(Create::class)->assertDontSeeHtml('wire:model="form.service"');
 
     config(['system.api.services' => ['billing' => ['base_url' => 'https://billing.test']]]);

@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 use App\Domain\User\Models\User;
 use App\Livewire\Pages\App\Dashboard;
+use Illuminate\Support\Facades\Route;
+
+beforeEach(function (): void {
+    if (! Route::has('dashboard')) {
+        $this->markTestSkipped('The app has no [dashboard] route.');
+    }
+});
 
 test('guests are redirected to the login page', function (): void {
     $response = $this->get(route('dashboard'));

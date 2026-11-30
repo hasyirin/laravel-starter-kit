@@ -517,3 +517,15 @@ Do not run `GeographySeeder`, `db:seed`, or `address:seed` after a deploy. The s
 
 - An edited name goes back to the bundled name. So does the alpha-2 code of a country.
 - An edited code, or an edited city name, makes a second row with the bundled key. The seed also adds all the bundled records below that row again.
+
+## Demo Data
+
+`system.demo_seeders` in `config/system.php` lists the demo seeders. It is an empty list in the kit. An app adds its seeder classes there.
+
+`DatabaseSeeder` runs this list last, and only when the app is not in production. So the demo seeders run on a first install outside production and in `composer setup`. They never run in `deploy/update.sh`, because `UpdateSeeder` does not call them.
+
+A seeder that `DatabaseSeeder` or `UpdateSeeder` runs in production must not use Faker. This covers `fake()`, `$this->faker`, and a factory that uses Faker. Production installs no Composer dev dependencies, and Faker is one of them. Only the classes in `system.demo_seeders` can use Faker.
+
+`DatabaseSeeder` uses the `Illuminate\Database\Console\Seeds\WithoutModelEvents` trait, so the demo seeders run with model events off. Model observers and model event listeners do not run while they seed.
+
+To run a demo seeder that you added after the install, run `php artisan db:seed --class=` with the class name.

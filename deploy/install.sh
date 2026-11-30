@@ -9,6 +9,8 @@ fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+source deploy/env.sh
+
 OWNER="$(id -un)"
 STAGE=before-migrate
 
@@ -63,7 +65,9 @@ if [[ ! -e .env ]]; then
     chmod 600 .env
     echo 'Created .env from .env.example.'
     echo 'Fill in .env (database, APP_URL over https, mail, Redis, and so on).'
-    echo 'Set APP_ENV=production and APP_DEBUG=false.'
+    echo 'Set APP_ENV to production on the live server, or to another name such as staging on a test server.'
+    echo 'Any value other than production installs the dev dependencies, and the seed runs the seeders in system.demo_seeders.'
+    echo 'Set APP_DEBUG=false.'
     echo 'Then run deploy/install.sh again.'
     exit 0
 fi
@@ -79,11 +83,21 @@ if ! grep -q '^APP_KEY=' .env; then
     exit 1
 fi
 
+if ! APP_ENVIRONMENT="$(resolve_app_env)"; then
+    exit 1
+fi
+
 trap finish EXIT
 
 restore_permissions
 
-composer install --optimize-autoloader --no-dev --no-interaction
+if [[ $APP_ENVIRONMENT == production ]]; then
+    echo 'APP_ENV is production. Composer leaves out the dev dependencies, and the seed skips the seeders in system.demo_seeders.'
+else
+    echo "APP_ENV is $APP_ENVIRONMENT. Composer installs the dev dependencies, and the seed runs the seeders in system.demo_seeders."
+fi
+mapfile -t COMPOSER_DEV_FLAGS < <(composer_dev_flags "$APP_ENVIRONMENT")
+composer install --optimize-autoloader "${COMPOSER_DEV_FLAGS[@]}" --no-interaction
 
 if ! HAS_MIGRATIONS="$(php artisan tinker --execute='echo app("db")->connection()->getSchemaBuilder()->hasTable(config("database.migrations.table")) && app("db")->table(config("database.migrations.table"))->exists() ? "yes" : "no";')"; then
     echo "$HAS_MIGRATIONS" >&2
@@ -130,6 +144,7 @@ sudo -u www-data php artisan optimize
 echo
 echo 'WARNING: UserSeeder created admin@example.com and it@example.com with the password "password".'
 echo 'Change both passwords after the install.'
+warn_debug "$APP_ENVIRONMENT"
 echo
 echo 'Next steps (see README.md, "Deployment"):'
 echo '  1. Run Horizon under Supervisor: sudo deploy/supervisor/install.sh'

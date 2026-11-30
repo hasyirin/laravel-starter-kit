@@ -22,5 +22,9 @@ class DatabaseSeeder extends Seeder
             UpdateSeeder::class,
             UserSeeder::class,
         ]);
+
+        if (! app()->isProduction()) {
+            $this->call(config('system.demo_seeders'));
+        }
     }
 }

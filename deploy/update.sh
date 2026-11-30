@@ -12,6 +12,8 @@
 
     cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+    source deploy/env.sh
+
     OWNER="$(id -un)"
     STAGE=before-down
 
@@ -63,6 +65,10 @@
         exit 1
     fi
 
+    if ! APP_ENVIRONMENT="$(resolve_app_env)"; then
+        exit 1
+    fi
+
     [[ -e storage/framework/down ]] || php artisan down --render='errors::503'
     STAGE=down
 
@@ -71,7 +77,8 @@
     git reset --hard
     git pull --ff-only
 
-    composer install --optimize-autoloader --no-dev --no-interaction
+    mapfile -t COMPOSER_DEV_FLAGS < <(composer_dev_flags "$APP_ENVIRONMENT")
+    composer install --optimize-autoloader "${COMPOSER_DEV_FLAGS[@]}" --no-interaction
 
     bun install --frozen-lockfile
     bun run build
@@ -87,6 +94,8 @@
 
     php artisan up
     STAGE=up
+
+    warn_debug "$APP_ENVIRONMENT"
 
     exit 0
 }

@@ -81,6 +81,8 @@ return [
 
     'update_seeders' => [],
 
+    'demo_seeders' => [],
+
     'message_log' => [
         'retention_days' => env('MESSAGE_RETENTION_DAYS'),
         'archive_disk' => env('MESSAGE_ARCHIVE_DISK', 'local'),

@@ -48,3 +48,16 @@ test('the update seeders are seeders that the update does not already run and th
             );
     }
 });
+
+test('the demo seeders are seeders that an update or the kit seeders do not already run', function (): void {
+    expect(config('system.demo_seeders'))->toBeArray();
+
+    foreach (config('system.demo_seeders') as $seeder) {
+        expect(is_subclass_of($seeder, Seeder::class))->toBeTrue("{$seeder} in system.demo_seeders must be a class that extends ".Seeder::class.'.')
+            ->and($seeder)->not->toBeIn(
+                [GeographySeeder::class, UserSeeder::class, PermissionSeeder::class, RoleSeeder::class, UpdateSeeder::class, DatabaseSeeder::class],
+                "{$seeder} must not be in system.demo_seeders.",
+            )
+            ->and($seeder)->not->toBeIn(config('system.update_seeders'), "{$seeder} must not be in system.update_seeders.");
+    }
+});

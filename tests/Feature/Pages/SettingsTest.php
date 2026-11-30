@@ -63,6 +63,7 @@ test('each old settings url redirects to its tab', function (string $route, stri
 ]);
 
 test('the settings page has its title in the language of the user', function (): void {
+    config(['system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
     $this->actingAs(User::factory()->create(['language' => 'ms']));
 
     $response = $this->get(route('settings'));

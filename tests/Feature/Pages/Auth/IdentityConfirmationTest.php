@@ -55,6 +55,10 @@ function registerConfirmationTestRoutes(): void
     Route::getRoutes()->refreshNameLookups();
 }
 
+beforeEach(function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+});
+
 test('the identity confirmation page can be rendered', function (): void {
     $user = User::factory()->create();
 

@@ -11,7 +11,11 @@ use Tests\Fixtures\Gateways\FakeGateway;
 use Tests\Fixtures\Notifications\TextMessage;
 
 beforeEach(function (): void {
-    config(['system.sms.intercept.enabled' => true, 'system.sms.intercept.phone' => '']);
+    config([
+        'system.sms.calling_codes' => ['+60'],
+        'system.sms.intercept.enabled' => true,
+        'system.sms.intercept.phone' => '',
+    ]);
     app()->instance(SmsGateway::class, $this->gateway = new FakeGateway);
 });
 

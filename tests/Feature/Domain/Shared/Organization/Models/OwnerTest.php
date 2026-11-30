@@ -9,7 +9,14 @@ use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 beforeEach(function (): void {
-    config(['cache.stores.array.serialize' => true]);
+    config([
+        'cache.stores.array.serialize' => true,
+        'system.owner' => [
+            'organization' => ['code' => 'OWNER', 'name' => 'Owner Organization'],
+            'department' => ['code' => 'MAIN', 'name' => 'Main Department'],
+            'branch' => ['code' => 'HQ', 'name' => 'Headquarters'],
+        ],
+    ]);
     cache()->forgetDriver('array');
 });
 

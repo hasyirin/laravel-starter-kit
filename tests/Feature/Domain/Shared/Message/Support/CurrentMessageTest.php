@@ -16,7 +16,10 @@ use Tests\Fixtures\Notifications\LetterReady;
 use Tests\Fixtures\Notifications\TextMessage;
 
 beforeEach(function (): void {
-    config(['mail.intercept.enabled' => false]);
+    config([
+        'system.sms.calling_codes' => ['+60'],
+        'mail.intercept.enabled' => false,
+    ]);
 });
 
 test('the log keeps the text of an sms and hides its sensitive values', function (): void {

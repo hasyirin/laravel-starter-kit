@@ -12,6 +12,10 @@ use Tests\Fixtures\Gateways\FakeGateway;
 use Tests\Fixtures\Notifications\LetterIssued;
 use Tests\Fixtures\Notifications\LetterReady;
 
+beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
+});
+
 test('a resend makes a new row that links to the original', function (): void {
     $user = User::factory()->create(['email' => 'aisyah@example.com']);
     $user->notify(new LetterIssued(cc: ['officer@example.com']));

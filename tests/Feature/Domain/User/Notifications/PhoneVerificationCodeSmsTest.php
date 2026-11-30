@@ -9,6 +9,10 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\PhoneVerificationCodeSms;
 use Tests\Fixtures\Gateways\FakeGateway;
 
+beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
+});
+
 test('the sms names the app, the code, and when it expires', function (): void {
     config(['app.name' => 'Kit']);
     $user = User::factory()->make();
@@ -24,7 +28,10 @@ test('the sms names the app, the code, and when it expires', function (): void {
 });
 
 test('a user who reads malay gets the sms in malay, and the message log keeps that text', function (): void {
-    config(['app.name' => 'Kit']);
+    config([
+        'system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu'],
+        'app.name' => 'Kit',
+    ]);
     app()->instance(SmsGateway::class, $gateway = new FakeGateway);
     $user = User::factory()->unverifiedPhone()->create(['language' => 'ms']);
 

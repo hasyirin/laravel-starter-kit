@@ -15,6 +15,10 @@ use Tests\Fixtures\Gateways\FakeGateway;
 use Tests\Fixtures\Notifications\LetterIssued;
 use Tests\Fixtures\Notifications\LetterReady;
 
+beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
+});
+
 test('the app-wide tracking switch is the default of a notification', function (): void {
     config(['mail.tracking' => false]);
 

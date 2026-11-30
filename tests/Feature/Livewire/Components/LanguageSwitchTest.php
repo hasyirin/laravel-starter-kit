@@ -8,6 +8,13 @@ use App\Livewire\Components\LanguageSwitch;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
+beforeEach(function (): void {
+    config([
+        'system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu'],
+        'system.language_abbreviations' => ['ms' => 'BM'],
+    ]);
+});
+
 test('the switch keeps the chosen language of a guest in a cookie and loads the page again', function (): void {
     $component = Livewire::withQueryParams(['email' => 'user@example.com'])->test(LanguageSwitch::class);
 

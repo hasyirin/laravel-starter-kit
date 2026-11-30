@@ -12,6 +12,7 @@ test('the ping endpoint answers a valid token that has no scope', function (): v
 });
 
 test('the API sends no CORS headers to a preflight or a call from a browser origin', function (): void {
+    config(['cors.paths' => [], 'cors.allowed_origins' => []]);
     $token = createApiToken();
 
     $preflight = $this->call('OPTIONS', '/api/v1/ping', server: [

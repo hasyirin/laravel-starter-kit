@@ -20,6 +20,7 @@ use Tests\Fixtures\Notifications\LetterIssued;
 use Tests\Fixtures\Notifications\LetterReady;
 
 beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
     $this->seed(PermissionSeeder::class);
     $this->viewer = User::factory()->create();
     grantPermissions($this->viewer, 'system.access', 'system.logs.messages.view');

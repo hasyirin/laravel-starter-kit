@@ -95,6 +95,7 @@ test('many users can have no phone number', function (): void {
 });
 
 test('a message to a user uses the language of that user', function (): void {
+    config(['system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
     Notification::fake();
     $user = User::factory()->create(['language' => 'ms']);
 

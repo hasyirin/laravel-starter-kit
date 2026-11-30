@@ -14,6 +14,7 @@ use Filament\Tables\Columns\TextColumn;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
+    config(['system.api.max_active_tokens' => 2]);
     Livewire::withoutLazyLoading();
     $this->seed(PermissionSeeder::class);
     $this->actor = User::factory()->create();

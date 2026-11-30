@@ -8,6 +8,7 @@ use App\Domain\User\Models\User;
 use Tests\Fixtures\Gateways\FakeGateway;
 
 beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60'], 'system.country' => 'MY']);
     $this->skipUnlessFeature(Feature::SmsPasswordReset);
 });
 

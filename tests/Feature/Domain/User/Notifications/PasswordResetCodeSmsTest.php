@@ -8,6 +8,10 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\PasswordResetCodeSms;
 use Tests\Fixtures\Gateways\FakeGateway;
 
+beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
+});
+
 test('the message log keeps the text of a password reset sms and hides its code', function (): void {
     config(['app.name' => 'Kit']);
     app()->instance(SmsGateway::class, $gateway = new FakeGateway);

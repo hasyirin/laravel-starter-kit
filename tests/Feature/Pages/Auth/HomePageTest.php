@@ -17,6 +17,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
     $this->seed(PermissionSeeder::class);
 });
 

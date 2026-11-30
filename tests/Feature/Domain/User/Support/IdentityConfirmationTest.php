@@ -7,6 +7,8 @@ use App\Domain\User\Support\IdentityConfirmation;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
 test('a method of an enum that is not listed cannot record a confirmation', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+
     expect(fn (): mixed => IdentityConfirmation::record(SsoConfirmationMethod::Sso))->toThrow(
         LogicException::class,
         'A confirmation method must be a case of an enum in system.identity_confirmation.methods.',
@@ -16,6 +18,8 @@ test('a method of an enum that is not listed cannot record a confirmation', func
 });
 
 test('a confirmation cannot be checked for a method of an enum that is not listed', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+
     expect(fn (): mixed => IdentityConfirmation::confirmed(SsoConfirmationMethod::Sso))->toThrow(
         LogicException::class,
         'A confirmation method must be a case of an enum in system.identity_confirmation.methods.',

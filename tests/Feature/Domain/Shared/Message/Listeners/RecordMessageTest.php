@@ -19,7 +19,10 @@ use Tests\Fixtures\Notifications\LetterIssued;
 use Tests\Fixtures\Notifications\LetterReady;
 
 beforeEach(function (): void {
-    config(['mail.intercept.enabled' => false]);
+    config([
+        'system.sms.calling_codes' => ['+60'],
+        'mail.intercept.enabled' => false,
+    ]);
 });
 
 test('a notification that goes by email and by sms gets one row for each channel, and only the email is tracked', function (): void {

@@ -11,6 +11,10 @@ use App\Domain\User\Support\SmsCode;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Notification;
 
+beforeEach(function (): void {
+    config(['system.sms.calling_codes' => ['+60']]);
+});
+
 test('a verified number gets a reset code', function (): void {
     $this->withoutDefer();
     Notification::fake();

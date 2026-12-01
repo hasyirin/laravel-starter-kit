@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
         ]);
 
-        if (! app()->isProduction()) {
+        if (! app()->environment(['production', 'testing'])) {
             $this->call(config('system.demo_seeders'));
         }
     }

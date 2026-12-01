@@ -49,8 +49,9 @@ function bindDatabaseSeederStubs(): ArrayObject
     return $ran;
 }
 
-test('the database seeder runs the demo seeders last when the app is not in production', function (): void {
+test('the database seeder runs the demo seeders last when the app is not in production or testing', function (): void {
     $ran = bindDatabaseSeederStubs();
+    app()->detectEnvironment(fn (): string => 'local');
 
     $this->artisan('db:seed')->assertSuccessful();
 
@@ -58,6 +59,16 @@ test('the database seeder runs the demo seeders last when the app is not in prod
 
     expect(count($order))->toBeGreaterThan(1)
         ->and(last($order))->toBe('demo');
+});
+
+test('the database seeder does not run the demo seeders in testing', function (): void {
+    $ran = bindDatabaseSeederStubs();
+
+    $this->artisan('db:seed')->assertSuccessful();
+
+    expect(app()->environment())->toBe('testing')
+        ->and($ran->getArrayCopy())->not->toBeEmpty()
+        ->and($ran->getArrayCopy())->not->toContain('demo');
 });
 
 test('the database seeder does not run the demo seeders in production', function (): void {

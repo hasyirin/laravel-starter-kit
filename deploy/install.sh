@@ -66,7 +66,8 @@ if [[ ! -e .env ]]; then
     echo 'Created .env from .env.example.'
     echo 'Fill in .env (database, APP_URL over https, mail, Redis, and so on).'
     echo 'Set APP_ENV to production on the live server, or to another name such as staging on a test server.'
-    echo 'Any value other than production installs the dev dependencies, and the seed runs the seeders in system.demo_seeders.'
+    echo 'Any value other than production installs the dev dependencies.'
+    echo 'The seed runs the seeders in system.demo_seeders, unless the value is production or testing.'
     echo 'Set APP_DEBUG=false.'
     echo 'Then run deploy/install.sh again.'
     exit 0
@@ -93,6 +94,8 @@ restore_permissions
 
 if [[ $APP_ENVIRONMENT == production ]]; then
     echo 'APP_ENV is production. Composer leaves out the dev dependencies, and the seed skips the seeders in system.demo_seeders.'
+elif [[ $APP_ENVIRONMENT == testing ]]; then
+    echo 'APP_ENV is testing. Composer installs the dev dependencies, and the seed skips the seeders in system.demo_seeders.'
 else
     echo "APP_ENV is $APP_ENVIRONMENT. Composer installs the dev dependencies, and the seed runs the seeders in system.demo_seeders."
 fi

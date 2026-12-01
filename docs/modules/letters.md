@@ -1,6 +1,9 @@
 # Letters
 
-The kit makes PDF letters. A letter type maps a letter source to declared letter data. A Blade view prints that data. Headless Chrome turns the view into a PDF. See `docs/adr/kit/0011-letters-render-from-blade-with-headless-chrome.md` and `docs/adr/kit/0012-letters-are-kit-records-that-print-declared-letter-data.md` for the reasons.
+The kit makes PDF letters. A letter type maps a letter source to declared letter data. A letter type renders from a Blade view or from a Word template, never both. Everything else is shared: the fields, the numbering, the signer, the carbon copies, the access rules, and the letters table.
+
+- A Blade letter type prints the data with a Blade view. Headless Chrome turns the view into a PDF. See `docs/adr/kit/0011-letters-render-from-blade-with-headless-chrome.md` and `docs/adr/kit/0012-letters-are-kit-records-that-print-declared-letter-data.md` for the reasons.
+- A Word letter type fills a Word template with the data. LibreOffice or Gotenberg turns the Word document into a PDF. See **Write a Word Letter Type** and `docs/adr/kit/0032-word-documents-fill-repo-word-templates-and-convert-with-libreoffice.md` for the reasons.
 
 A letter is signed correspondence with a reference number. A report or a bill is not a letter. For these, see **Render a Report or a Bill**.
 
@@ -23,11 +26,11 @@ class Permit extends Model
 
 ### 2. Write the Letter Type
 
-A letter type extends `App\Domain\Shared\Letter\Support\LetterType`. Four methods are required.
+A letter type extends `App\Domain\Shared\Letter\Support\LetterType`. Four methods are required. A Word letter type needs `template()` in place of `view()`. See **Write a Word Letter Type**.
 
 | Method     | What it returns                                                          |
 | ---------- | ------------------------------------------------------------------------ |
-| `view()`   | The name of the Blade view.                                              |
+| `view()`   | The name of the Blade view. Blade letter types only.                     |
 | `fields()` | The list of `Field` objects. They declare all the letter data.           |
 | `source()` | The class of the letter source. It needs an integer key.                 |
 | `data()`   | The values of the letter data, made from the source and the letter date. |
@@ -95,22 +98,26 @@ An uploaded extra image belongs to the letter. After a save commits, `SaveLetter
 
 Override these methods only when the letter type needs them.
 
-| Method                   | Default                 | Meaning                                                                                          |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `label()`                | the headline of the key | The name of the letter type in the letter form, the letters table, and the compose page.         |
-| `locale()`               | `system.locale`         | The locale of the text and of the date.                                                          |
-| `dateFormat()`           | `d MMMM y`              | The ICU format of the letter date.                                                               |
-| `signer()`               | optional                | `SignerRequirement::Required`, `SignerRequirement::Optional`, or `SignerRequirement::Hidden`.    |
-| `signers()`              | all users               | Narrows the users who can sign.                                                                  |
-| `allowedFor()`           | everyone                | Says which printers may use the letter type. See [Access](#access).                              |
-| `keepsPrints()`          | false                   | If true, each print is stored as a kept print.                                                   |
-| `letterhead()`           | none                    | A fixed `Letterhead` or `LetterheadView`. It wins over the stored letterheads.                   |
-| `offersLetterhead()`     | true                    | Shows the letterhead switch in the letter form.                                                  |
-| `offersComputerSigned()` | false                   | Shows the computer-signed switch in the letter form.                                             |
-| `lockedFields()`         | none                    | Names of extra fields and form parts that the user cannot change.                                |
-| `extraFields()`          | none                    | Fields that the user types for one letter, for example a remark. The view gets them as `$extra`. |
+| Method                   | Default                 | Meaning                                                                                                                 |
+| ------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `label()`                | the headline of the key | The name of the letter type in the letter form, the letters table, and the compose page.                                |
+| `locale()`               | `system.locale`         | The locale of the text and of the date.                                                                                 |
+| `dateFormat()`           | `d MMMM y`              | The ICU format of the letter date.                                                                                      |
+| `signer()`               | optional                | `SignerRequirement::Required`, `SignerRequirement::Optional`, or `SignerRequirement::Hidden`.                           |
+| `signers()`              | all users               | Narrows the users who can sign.                                                                                         |
+| `allowedFor()`           | everyone                | Says which printers may use the letter type. See [Access](#access).                                                     |
+| `keepsPrints()`          | false                   | If true, each print is stored as a kept print.                                                                          |
+| `letterhead()`           | none                    | A fixed `Letterhead` or `LetterheadView`. It wins over the stored letterheads. Blade letter types only.                 |
+| `template()`             | none                    | The path of the Word template. Word letter types only, and required there. See **Write a Word Letter Type**.            |
+| `offersCarbonCopies()`   | true                    | Shows the carbon copy fields in the letter form and on the compose page. If false, the letter prints no carbon copies.  |
+| `offersLetterhead()`     | true                    | Shows the letterhead switch in the letter form.                                                                         |
+| `offersComputerSigned()` | false                   | Shows the computer-signed switch in the letter form.                                                                    |
+| `lockedFields()`         | none                    | Names of extra fields and form parts that the user cannot change.                                                       |
+| `extraFields()`          | none                    | Fields that the user types for one letter, for example a remark. The view gets them as `$extra`.                        |
 
 A new letter gets today as its date, in `system.timezone`. A letter printed without a date also uses today in `system.timezone`.
+
+`offersLetterhead()` and `letterhead()` are final in a Word letter type. A Word letter type has no kit letterhead.
 
 ### 3. Write the View
 
@@ -156,7 +163,7 @@ The letter parts are Blade components:
 | `<x-letter.signature>`     | The signer name and position, or space for a hand signature.   |
 | `<x-letter.carbon-copies>` | The list of carbon copies.                                     |
 
-The draft mark on a preview comes from a hidden context key that `RenderPdf` sets. The view needs no flag.
+The draft mark on a preview of a Blade letter type comes from a hidden context key that `RenderPdf` sets. The view needs no flag.
 
 ### 4. Register the Letter Type
 
@@ -179,6 +186,122 @@ Put one tag on the page of the source.
 ```
 
 The table renders its own letter modal. If two tables share a page, each table talks only to the modal of its own source. See [Letter Data Table](../components/letter-data-table.md). The modal uses [Letter Data Fields](../components/letter.data-fields.md).
+
+## Write a Word Letter Type
+
+A Word letter type makes the letter from a Word template, not from a Blade view. Use it when a client gives the letter as a Word file. The fields, the numbering, the signer, and the access rules work as for a Blade letter type. See [Word Documents](word-documents.md) for the Word template tools and for the LibreOffice setup.
+
+Extend `App\Domain\Shared\Letter\Support\WordLetterType`. Return the path of the Word template from `template()`. Apps keep their templates in the folder resources/templates/letters.
+
+```php
+class PermitNoticeLetter extends WordLetterType
+{
+    public function template(): string
+    {
+        return resource_path('templates/letters/permit-notice.docx');
+    }
+
+    // source(), fields(), and data() are the same as for a Blade letter type.
+}
+```
+
+Register the class in `system.letters.types`, as in **Register the Letter Type**.
+
+A Word letter type has no view. It has no letterhead choice and no kit letterhead. Put the letterhead in the header of the Word template. The template author places the whole letter: the reference number, the date, the data, the signer, and the carbon copies.
+
+### Reserved Places
+
+The kit fills these places from the letter.
+
+| Place                                       | Needed                                | Filled with                                                                                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `${referenceNumber}`                        | required                              | The reference number. It is empty when the letter has no number: a preview, or manual numbering without a number.                                                                                                            |
+| `${date}`                                   | required                              | The letter date, in `dateFormat()` and `locale()` of the type.                                                                                                                                                               |
+| `${signerName}`                             | required, unless `signer()` is Hidden | The name of the signer.                                                                                                                                                                                                      |
+| `${signerPosition}`                         | optional                              | The position of the signer.                                                                                                                                                                                                  |
+| `${carbonCopies}` to `${/carbonCopies}`     | optional                              | An outer block. The kit keeps it once when there is at least one carbon copy. Put a heading in it, such as "s.k.". If the type offers no carbon copies, the template must have no carbon copy place. The check refuses them. |
+| `${carbonCopy}` to `${/carbonCopy}`         | required if `offersCarbonCopies()`    | A block with one copy for each carbon copy. It holds `${carbonCopy.name}`.                                                                                                                                                   |
+| `${computerSigned}` to `${/computerSigned}` | see below                             | Kept when the print is computer-signed.                                                                                                                                                                                      |
+| `${handSigned}` to `${/handSigned}`         | see below                             | Kept when the print is not computer-signed. It holds the space for the hand signature.                                                                                                                                       |
+
+Both signing blocks are required when `offersComputerSigned()` is true. They are optional when it is false. Fixed text with no signing blocks also works.
+
+A field name cannot be a reserved name, and it cannot be `extra`. `LetterPlaces::check()` refuses such a letter type.
+
+### Field Places
+
+Each declared field has a place with its name. An extra field has the prefix `extra.`.
+
+| Field            | Place             |
+| ---------------- | ----------------- |
+| Data field       | `${name}`         |
+| Extra field      | `${extra.name}`   |
+| Child of a field | `${parent.child}` |
+
+The place gets the value as follows. An empty optional value fills the place with an empty string.
+
+| Field type  | Fill                                                                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| text, lines | The text. A line break becomes a Word line break.                                                                                                                       |
+| number      | The number as stored.                                                                                                                                                   |
+| date        | The date in the format and the locale of the letter type.                                                                                                               |
+| choice      | The label of the chosen option.                                                                                                                                         |
+| yes or no   | The text of `letters/letters.yes` or `letters/letters.no`, in the language of the letter type.                                                                          |
+| image       | `${name}` or `${name:W:H}`. The size in the place is optional. An empty optional image fills nothing. A WebP image becomes a PNG.                                       |
+| list        | A block: `${name}` before the content and `${/name}` after it. The content holds `${name.item}`. The kit makes one copy for each item. An empty list removes the block. |
+| group       | A block like a list. The kit keeps it once when the group is filled and removes it when the group is absent. The children are `${name.child}`, of any type.             |
+| table       | One table row with `${name.column}` for each column. The kit makes one row for each item. An empty table removes the row. The header row stays.                         |
+
+In a table cell, a list column joins its items with line breaks. A group column has flat places: `${table.group.child}`. A table cannot hold a table.
+
+### Place Check
+
+`LetterPlaces::check()` compares the places of the Word template with the fields of the letter type. It refuses the template when it finds one of these problems:
+
+- An unknown place.
+- A missing required place.
+- A missing place of a field.
+- A block with no end, or a block end with no start.
+- A block end before its start.
+- A block marker that appears twice.
+- A place of a child outside the block of its parent.
+
+`FillLetterTemplate` runs the same check before it fills the template. `tests/Feature/Domain/Shared/Letter/WordLetterTemplatesTest.php` checks the template of every registered Word letter type. An app inherits this test, so a wrong template fails the build.
+
+### Template Rules
+
+- Put blocks and table rows in the body of the document, not in a header or a footer.
+- Sibling blocks must not cross each other.
+- PhpWord numbers every place in a cloned table row: `${name#1}`, `${name#2}`. The kit fills only the columns of that table, so a place of another field in that row stays unfilled and the fill fails. The place check does not find this. Keep only the columns of that table in its row.
+- The kit escapes each value. A value cannot add Word XML.
+
+### Fonts
+
+Embedding fonts in the template is optional. A template without embedded fonts uses the fonts of the server. Lines and pages can then break in other places on another machine.
+
+PhpWord writes Arial 10 pt as the default font of a template that it generates. A server without Arial uses its own substitute. LibreOffice uses Liberation Sans, which has the same widths. See [Word Documents](word-documents.md) to embed fonts.
+
+### Draft Mark
+
+`StampDraftMark` stamps the draft mark onto the converted PDF of each preview. It uses FPDI. The mark is in the language of the locale of the letter type. A template has no draft place. The mark spans 60% of the page diagonal. On a long, narrow page, the mark gets smaller, so the rotated text stays inside the page.
+
+The free FPDI parser cannot read a PDF with compressed object streams. The PDF of `soffice` works. The PDF of Gotenberg may not work. Then a Word preview fails.
+
+### How a Letter Renders
+
+`RenderLetter` chooses the renderer. A Blade letter type goes to `RenderPdf`. A Word letter type goes to `FillLetterTemplate`, then to `ConvertWordToPdf`, and for a preview to `StampDraftMark`.
+
+- A preview and a print run in the request. A Word letter type has the same limits as a Blade letter type. The `letters.preview` route allows 30 previews a minute for each user. A print, and a preview on the compose page, have no throttle.
+- The app does not catch a conversion failure (`WordConversionFailed`), as it does not catch a Chrome failure.
+- The app assigns the number before the render. A retry after a failure reuses it.
+
+### Kit Example
+
+The kit example is `tests/Fixtures/Support/WordNoticeLetter.php`. Its template is `tests/Fixtures/Word/letters/notice.docx`. `tests/Fixtures/Word/WordNoticeTemplate.php` makes the template. To make the template again, run this command:
+
+```sh
+php artisan tinker --execute 'new Tests\Fixtures\Word\WordNoticeTemplate()->write(base_path("tests/Fixtures/Word/letters/notice.docx"));'
+```
 
 ## Numbering
 
@@ -232,7 +355,7 @@ public function reference(int $number, Letter $letter): string
 - A number that the user types is skipped by the counter.
 - The app does not release an override number.
 - Two printers at the same time get two numbers. The count is locked in a transaction. SQLite ignores the lock, so test the lock on PostgreSQL.
-- If Chrome fails after the number is given, the letter keeps its number. A retry uses it.
+- If the render fails after the number is given, the letter keeps its number. A retry uses it. This holds for Chrome and for a Word conversion.
 - The resets use `system.timezone`.
 
 ## Letterheads
@@ -486,6 +609,7 @@ Each server needs Node, Puppeteer, and Chrome 131 or later. Chrome 131 supports 
 - Set the package variables in `.env` when the defaults do not fit: `LARAVEL_PDF_NODE_BINARY`, `LARAVEL_PDF_NPM_BINARY`, `LARAVEL_PDF_CHROME_PATH`, `LARAVEL_PDF_NODE_MODULES_PATH`, `LARAVEL_PDF_BIN_PATH`, and `LARAVEL_PDF_TEMP_PATH`.
 - Set `LARAVEL_PDF_NO_SANDBOX` to true when Chrome runs as root or in a container.
 - Install a font package on each server, for example `apt install fonts-liberation`. Chrome uses it for a character that the bundled letter fonts do not have. Without it, Chrome prints empty boxes for those characters. `fonts-liberation` holds Latin, Greek, and Cyrillic. For symbols or another script, install a package that holds them.
+- A Word letter type needs LibreOffice or Gotenberg on each server. See [Word Documents](word-documents.md).
 - Run `bun run build` before the first render. The letter page reads the built `resources/css/letter.css`.
 - CI needs `poppler-utils` for the tests that read PDF text. `.github/workflows/tests.yml` installs it.
 
@@ -493,7 +617,7 @@ Each server needs Node, Puppeteer, and Chrome 131 or later. Chrome 131 supports 
 
 `RenderPdf` blocks every `http://` and `https://` request and turns off JavaScript. The page has a content security policy that allows only inline styles and data images. A letter cannot load a file or a URL.
 
-A render takes one to two seconds and runs inside the request. The `letters.preview` route allows 30 previews a minute for each user. A large batch must run in a queue that you write.
+A Chrome render takes one to two seconds and runs inside the request. The `letters.preview` route allows 30 previews a minute for each user. A large batch must run in a queue that you write.
 
 ## Limits
 
@@ -503,6 +627,10 @@ A render takes one to two seconds and runs inside the request. The `letters.prev
 - No QR code. Apps add their own.
 - No page-1-only HTML footer at the bottom of the page. Use an image.
 - A render runs inside the request.
+- A Word letter type has no kit letterhead. Put the letterhead in the Word template.
+- A Word template cannot hold a table in a table.
+- A Word conversion runs in the request.
+- A Word preview needs a PDF that FPDI can read. The PDF of Gotenberg may fail.
 
 ## Rules
 
@@ -532,6 +660,11 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - the key uses the organization of a deleted signature profile
 - a letter that already has a reference number but no date gets today
 
+### BuildLetterView
+
+- a type that offers carbon copies prints the stored carbon copies
+- a type that offers no carbon copies prints none, even when the letter has stored carbon copies
+
 ### DeleteLetter
 
 - deleting a letter soft deletes it
@@ -540,6 +673,35 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a delete after the cycle ended records nothing and keeps the number
 - a delete of a typed reference number records nothing
 - a delete of a letter of an unknown type records nothing
+
+### FillLetterTemplate
+
+- the reserved places fill with the reference number, date, signer name, and signer position
+- a letter without a reference number, a signer, or a position fills them empty
+- the file takes the reference number as its name, or the type key without one
+- the signer name place can be left out when the signer is hidden
+- the carbon copies block is kept once and the carbon copy block repeats for each carbon copy
+- the carbon copies block is removed when there are no carbon copies
+- the carbon copy block without a wrapper is removed when there are no carbon copies
+- a type without carbon copies ignores the carbon copies of the letter
+- a computer-signed print keeps the computer-signed block and removes the hand-signed block
+- text, number, date, and choice fields fill their places
+- a line break in a lines field becomes a Word line break
+- a yes/no field fills with yes or no in the language of the type locale
+- an empty optional value fills with an empty string
+- extra fields fill their extra places
+- HTML and a place in a value stay literal text
+- an image fills its place with the size in the place and leaves no temporary file
+- a WebP image is converted to PNG
+- a fill that fails after an image is written leaves no temporary file
+- an empty optional image fills nothing
+- a list repeats its block for each item and an empty list removes the block
+- a group block is kept once with its children when filled and removed when absent
+- a group that holds a list and an image fills them inside the kept block
+- a table repeats its row for each item and fills list and group columns
+- HTML and a place in a table cell stay literal text
+- an empty table removes its row and keeps the header row
+- a template that does not fit the type is refused before the fill
 
 ### FindLetterhead
 
@@ -574,6 +736,12 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a type without kept prints stores nothing
 - a preview of a type with kept prints stores nothing
 - the file downloads and shows inline as a pdf
+- a Word preview has the draft mark, no reference number, and keeps no print
+- a Word print has no draft mark and its document holds the new number
+- a Word reprint keeps its number
+- a kept Word print stores the bytes it returns
+- the signer, the carbon copies, and the signing block of the letter reach the Word document
+- a failed Word conversion throws, keeps the number, and the retry uses it
 - a real print keeps the downloaded bytes
 - a real print numbers the items
 
@@ -602,6 +770,18 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a failed audit entry leaves no copy of a letter image
 - a missing required value is named by its label in the message
 - a wrong table column value is named by the label of the column, without a row index
+- a manual Word print writes its audit entry, logs no letterhead, and has no draft mark
+- a manual Word preview writes no audit entry and has the draft mark
+
+### RenderLetter
+
+- a Blade letter renders through Chrome with the draft mark of a preview
+- a Word letter fills its template and converts it without Chrome
+- a Word preview has the draft mark in the language of the type
+- a Word print has no draft mark
+- a failed Word conversion throws
+- a Word render leaves no temporary Word file, also when the conversion fails
+- a real Word preview is a PDF with the letter text and the draft mark
 
 ### RenderPdf
 
@@ -678,6 +858,18 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a placement without a branch or department is unique too
 - another placement, or a placement freed by a delete, is allowed
 - saving a letterhead again keeps its own placement
+
+### StampDraftMark
+
+- the stamped PDF keeps the page count and the size and orientation of each page
+- the draft mark is drawn in upper case, rotated, on top of every page
+- the draft mark is half transparent through an ExtGState, which raises the PDF version to 1.4
+- on an A4 page the draft mark spans 60 percent of the page diagonal
+- on a long page the rotated draft mark shrinks to stay inside the page
+- a Malay draft mark is stamped on every page
+- bytes that are not a PDF throw a runtime exception that wraps the FPDI error
+- a draft mark without text throws
+- a draft mark with no Windows-1252 form throws
 
 ### UploadSignedScan
 
@@ -777,6 +969,39 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - it stores an empty table as an empty list
 - it passes the media owners to the fields of a group
 
+### LetterPlaces
+
+- an empty template misses exactly the main reserved places
+- a template with the required reserved places fits
+- a template with every optional reserved place fits
+- a missing reference number, date, or signer name place fails
+- the signer name place is optional when the signer is hidden
+- the carbon copy places are required when the type offers carbon copies
+- the carbon copy places are not places of a type without carbon copies
+- the computer-signed and hand-signed blocks are optional when the type does not offer computer signing
+- the computer-signed and hand-signed blocks are required when the type offers computer signing
+- a place the kit does not fill fails
+- an optional block start without its end fails
+- an optional block end without its start fails
+- a field block start without its end fails
+- a field block end without its start fails
+- a block end before its start fails
+- a block start that appears twice fails
+- a block end that appears twice fails
+- a group child place outside its group block fails
+- a carbon copy name outside the carbon copy block fails
+- a list item outside its list block fails
+- a child place inside its block may appear more than once
+- each field maps to its places and every field place is required
+- a template with every field place fits, with an image size in the image place
+- a size on a place that is not an image fails
+- a missing place of an optional field fails
+- a missing table column place fails
+- a missing extra field place fails
+- a field with a reserved name is refused
+- a table column that is a table is refused
+- the check names the type key and every problem
+
 ### LetterType
 
 - it turns the mapping into validated letter data
@@ -789,6 +1014,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - the label is the headline of the config key by default
 - a letter type can override its label
 - it names a group member by its label when a value fails its rule
+- a letter type formats a date in its format and locale
 
 ### LetterTypes
 
@@ -814,6 +1040,19 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - releasing a number of an unknown sequence does nothing
 - a sequence with other settings is registered again with recorded undos and its reset
 - a yearly reset happens once when the app time zone is not UTC on PostgreSQL
+
+### WordLetterType
+
+- a Word letter type has no view
+- a Word letter type has no kit letterhead and offers none
+- a Word letter type resolves no letterhead even when the letter asks for one
+
+### WordLetterTemplates
+
+- the kit example Word template fits its letter type
+- the Word template of each registered Word letter type fits its letter type
+- the committed kit example Word template has the places that its generator writes
+- a fill of the kit example leaves no unfilled place and keeps only the signing block of the print
 
 <!-- /generated:test-rules -->
 
@@ -893,6 +1132,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a required signer is checked
 - a system administrator without an organization can pick a signer and print a type that needs one
 - a system administrator can pick staff and departments of another organization
+- a type that offers no carbon copies hides the fields and prints none
 - a letter start keeps a saved signer from another organization
 - a source that stops being viewable after the start cannot be printed
 - a letter id of another source is not found

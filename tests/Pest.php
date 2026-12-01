@@ -33,6 +33,10 @@ pest()->tia()->watch([
 ])->watch([
     'tests/Fixtures/Word/**' => 'tests/Feature/Domain/Shared/Word',
     'tests/Fixtures/Files/pixel.png' => 'tests/Feature/Domain/Shared/Word',
+])->watch([
+    'tests/Fixtures/Files/pixel.png' => 'tests/Feature/Domain/Shared/Letter',
+    'tests/Fixtures/Word/**' => 'tests/Feature/Domain/Shared/Letter/WordLetterTemplatesTest.php',
+    'resources/templates/**' => 'tests/Feature/Domain/Shared/Letter/WordLetterTemplatesTest.php',
 ]);
 
 /**

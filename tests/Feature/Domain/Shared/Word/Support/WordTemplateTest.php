@@ -286,6 +286,12 @@ test('an image size of zero or below is refused', function (int $width, int $hei
     'negative height' => [40, -1],
 ])->throws(InvalidArgumentException::class, 'above zero');
 
+test('places lists every place in document order with its image size and block ends', function (): void {
+    $template = openWordTemplate($this->directory, '${name} ${name}', '${crest:60:60}', '${note}', '${text}', '${/note}');
+
+    expect($template->places())->toBe(['name', 'name', 'crest:60:60', 'note', 'text', '/note']);
+});
+
 test('an unfilled place throws and names it', function (): void {
     openWordTemplate($this->directory, '${name} ${number}')->values(['name' => 'Aminah'])->fill('permit');
 })->throws(LogicException::class, 'number');

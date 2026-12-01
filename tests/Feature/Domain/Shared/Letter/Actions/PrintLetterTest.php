@@ -12,6 +12,8 @@ use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
+use App\Domain\Shared\Word\Contracts\WordEngine;
+use App\Domain\Shared\Word\Exceptions\WordConversionFailed;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
@@ -29,6 +31,8 @@ use Tests\Fixtures\Support\ExtraNoticeLetter;
 use Tests\Fixtures\Support\MalayNoticeLetter;
 use Tests\Fixtures\Support\NumberedPrintedLetter;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
+use Tests\Fixtures\Support\WordNoticeLetter;
+use Tests\Fixtures\Word\FakeWordEngine;
 
 beforeEach(function (): void {
     Schema::create('crests', function (Blueprint $table): void {
@@ -45,6 +49,7 @@ beforeEach(function (): void {
         'malay' => MalayNoticeLetter::class,
         'numbered' => NumberedPrintedLetter::class,
         'plain' => ExtraNoticeLetter::class,
+        'word' => WordNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create(['name' => 'Acme Sdn Bhd']);
     $this->printer = User::factory()->create();
@@ -304,6 +309,89 @@ test('the file downloads and shows inline as a pdf', function (): void {
         ->and($inline->getContent())->toBe($file->content)
         ->and($download->headers->get('Content-Disposition'))->toContain('attachment')
         ->and($download->headers->get('Content-Disposition'))->toContain($file->name);
+});
+
+test('a Word preview has the draft mark, no reference number, and keeps no print', function (): void {
+    $engine = FakeWordEngine::bind();
+    $letter = printable('word');
+
+    $file = printLetter($letter, preview: true);
+
+    expect($file->content)->toContain('(DRAFT) Tj')
+        ->and($engine->lastText())->toContain('Our reference: Date:')
+        ->and($letter->fresh()?->reference_number)->toBeNull()
+        ->and($letter->fresh()->getMedia(MediaCollection::Prints))->toBeEmpty();
+});
+
+test('a Word print has no draft mark and its document holds the new number', function (): void {
+    $engine = FakeWordEngine::bind();
+    $letter = printable('word');
+
+    $file = printLetter($letter);
+
+    expect($file->content)->toBe($engine->output)
+        ->and($file->name)->toBe('w-1.pdf')
+        ->and($letter->fresh()?->reference_number)->toBe('W/1')
+        ->and($engine->lastText())->toContain('Our reference: W/1', 'Remark: Reminder');
+});
+
+test('a Word reprint keeps its number', function (): void {
+    $engine = FakeWordEngine::bind();
+    $letter = printable('word');
+
+    printLetter($letter);
+    printLetter($letter->fresh());
+
+    expect($letter->fresh()?->reference_number)->toBe('W/1')
+        ->and($engine->documents)->toHaveCount(2)
+        ->and($engine->lastText())->toContain('Our reference: W/1');
+});
+
+test('a kept Word print stores the bytes it returns', function (): void {
+    FakeWordEngine::bind();
+    $letter = printable('word');
+
+    $file = printLetter($letter);
+    $media = $letter->fresh()->getMedia(MediaCollection::Prints);
+
+    expect($media)->toHaveCount(1)
+        ->and(Storage::disk('media')->get($media[0]->getPathRelativeToRoot()))->toBe($file->content);
+});
+
+test('the signer, the carbon copies, and the signing block of the letter reach the Word document', function (bool $computerSigned, string $kept, string $removed): void {
+    $engine = FakeWordEngine::bind();
+    $position = Position::factory()->for($this->organization)->create(['name' => 'Director']);
+    $signer = User::factory()->create(['name' => 'Aminah Binti Ali']);
+    Profile::factory()->for($this->organization)->for($signer)->create(['position_id' => $position->id]);
+    $letter = printable('word', ['computer_signed' => $computerSigned]);
+    $letter->carbon_copies = [new CarbonCopy('Finance Unit')];
+    $letter->save();
+    $letter->act(Act::Sign, $signer);
+
+    printLetter($letter->fresh(), preview: true);
+
+    expect($engine->lastText())->toContain('Aminah Binti Ali', 'Director', '- Finance Unit', $kept)->not->toContain($removed);
+})->with([
+    'computer-signed' => [true, 'No signature is required.', 'Signature: '],
+    'hand-signed' => [false, 'Signature: ', 'No signature is required.'],
+]);
+
+test('a failed Word conversion throws, keeps the number, and the retry uses it', function (): void {
+    $failing = Mockery::mock(WordEngine::class);
+    $failing->shouldReceive('pdf')->andThrow(WordConversionFailed::make('fake', 'it failed.'));
+    app()->instance(WordEngine::class, $failing);
+    $letter = printable('word');
+
+    expect(fn (): PdfFile => printLetter($letter))->toThrow(WordConversionFailed::class)
+        ->and($letter->fresh()?->reference_number)->toBe('W/1')
+        ->and($letter->fresh()->getMedia(MediaCollection::Prints))->toBeEmpty();
+
+    $engine = FakeWordEngine::bind();
+    printLetter($letter->fresh());
+
+    expect($letter->fresh()?->reference_number)->toBe('W/1')
+        ->and($engine->lastText())->toContain('Our reference: W/1')
+        ->and($letter->fresh()->getMedia(MediaCollection::Prints))->toHaveCount(1);
 });
 
 test('a real print keeps the downloaded bytes', function (): void {

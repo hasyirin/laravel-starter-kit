@@ -176,6 +176,7 @@ class LetterForm extends Form
             'reference_number' => $type->numbering() === NumberingMode::Manual,
             'sequence_number' => $type->numbering() === NumberingMode::AutomaticWithOverride,
             'signer' => $type->signer() !== SignerRequirement::Hidden,
+            'carbon_copies' => $type->offersCarbonCopies(),
             'with_letterhead' => $type->offersLetterhead(),
             'computer_signed' => $type->offersComputerSigned(),
             'extra' => $type->extraFields() !== [],

@@ -10,10 +10,12 @@ use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
+use DateTimeZone;
 use Hasyirin\RunningNumber\Enums\ResetInterval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use IntlDateFormatter;
 use LogicException;
 
 abstract class LetterType
@@ -79,6 +81,11 @@ abstract class LetterType
         return null;
     }
 
+    public function offersCarbonCopies(): bool
+    {
+        return true;
+    }
+
     public function offersLetterhead(): bool
     {
         return true;
@@ -142,6 +149,18 @@ abstract class LetterType
             'create', 'update', 'delete' => 'update',
             default => 'view',
         };
+    }
+
+    final public function letterDate(CarbonImmutable $date): string
+    {
+        return (string) new IntlDateFormatter(
+            $this->locale(),
+            IntlDateFormatter::NONE,
+            IntlDateFormatter::NONE,
+            new DateTimeZone($date->format('P')),
+            IntlDateFormatter::GREGORIAN,
+            $this->dateFormat(),
+        )->format($date);
     }
 
     final public function letterData(Model $source, CarbonImmutable $date): LetterData

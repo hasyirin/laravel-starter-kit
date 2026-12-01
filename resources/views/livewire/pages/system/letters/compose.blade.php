@@ -55,12 +55,14 @@
                     />
                 @endif
 
-                <x-letter.copy-fields
-                    prefix="form.carbon_copies"
-                    :rows="$form->carbon_copies"
-                    :organizations="$this->organizations"
-                    :departments="$this->departments"
-                />
+                @if($this->letterType->offersCarbonCopies())
+                    <x-letter.copy-fields
+                        prefix="form.carbon_copies"
+                        :rows="$form->carbon_copies"
+                        :organizations="$this->organizations"
+                        :departments="$this->departments"
+                    />
+                @endif
 
                 @if($this->letterType->offersLetterhead())
                     <x-switch wire:model="form.with_letterhead" :label="__('letters/letterheads.letterhead')" :disabled="$form->computer_signed" />

@@ -37,6 +37,7 @@ use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitManualLetter;
 use Tests\Fixtures\Support\PermitManualSignedLetter;
+use Tests\Fixtures\Support\PermitNoCopiesLetter;
 use Tests\Fixtures\Support\PermitSignedLetter;
 
 beforeEach(function (): void {
@@ -58,7 +59,7 @@ beforeEach(function (): void {
     });
     Relation::morphMap(['permit' => Permit::class, 'parcel' => Parcel::class]);
     Gate::policy(Permit::class, PermitPolicy::class);
-    config(['system.letters.types' => ['manual' => PermitManualLetter::class, 'plain' => PermitLetter::class, 'signed' => PermitSignedLetter::class, 'manual_signed' => PermitManualSignedLetter::class]]);
+    config(['system.letters.types' => ['manual' => PermitManualLetter::class, 'plain' => PermitLetter::class, 'nocopies' => PermitNoCopiesLetter::class, 'signed' => PermitSignedLetter::class, 'manual_signed' => PermitManualSignedLetter::class]]);
 
     $this->organization = Organization::factory()->create();
     $this->actor = User::factory()->create();
@@ -302,6 +303,21 @@ test('a system administrator can pick staff and departments of another organizat
     $component->set('form.signer_id', $signer->id)
         ->set('form.carbon_copies', [['kind' => 'department', 'target' => $department->id, 'text' => '']])
         ->call('print')->assertHasNoErrors();
+});
+
+test('a type that offers no carbon copies hides the fields and prints none', function (): void {
+    compose('manual')->assertSee(__('letters/letters.copies'));
+
+    compose('nocopies')
+        ->assertDontSee(__('letters/letters.copies'))
+        ->set('form.data.title', 'T')
+        ->set('form.extra.remark', 'R')
+        ->set('form.carbon_copies', [['kind' => 'text', 'target' => null, 'text' => 'The Registrar']])
+        ->call('print')
+        ->assertHasNoErrors()
+        ->assertFileDownloaded();
+
+    expect(data_get(manualEntry()->properties, 'details.carbonCopies'))->toBe([]);
 });
 
 test('a letter start keeps a saved signer from another organization', function (): void {

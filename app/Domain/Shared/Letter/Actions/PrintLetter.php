@@ -13,7 +13,6 @@ use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
-use App\Domain\User\Support\Preferences;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -52,9 +51,7 @@ class PrintLetter
             printer: $printer,
         );
 
-        $content = RenderPdf::make()
-            ->execute($type->view(), ['data' => $data, 'extra' => $extra, 'letter' => $view], new Preferences(config()->string('system.timezone'), $type->locale()), draft: $preview)
-            ->generatePdfContent();
+        $content = RenderLetter::make()->execute($type, $data, $extra, $view, draft: $preview);
 
         $file = PdfFile::named($letter->reference_number, "letter-{$letter->id}", $content);
 

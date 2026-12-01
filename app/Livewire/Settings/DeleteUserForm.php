@@ -7,7 +7,6 @@ namespace App\Livewire\Settings;
 use App\Domain\User\Actions\Settings\DeleteUser;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Impersonation;
-use App\Http\Enums\Area;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Concerns\ConfirmsIdentity;
 use Illuminate\Contracts\View\View;
@@ -23,10 +22,6 @@ class DeleteUserForm extends Component
     {
         abort_if(Impersonation::active(), 403);
 
-        if (! $this->identityConfirmed()) {
-            return;
-        }
-
         $this->showingDeleteModal = true;
     }
 
@@ -37,7 +32,7 @@ class DeleteUserForm extends Component
     {
         abort_if(Impersonation::active(), 403);
 
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -48,11 +43,6 @@ class DeleteUserForm extends Component
         DeleteUser::make()->execute($user);
 
         $this->redirect('/', navigate: true);
-    }
-
-    protected function confirmationReturnUrl(): string
-    {
-        return route(Area::current()->route('settings'), ['tab' => 'account']);
     }
 
     public function render(): View

@@ -6,8 +6,8 @@ namespace App\Livewire\DataTables\Settings;
 
 use App\Domain\User\Models\User;
 use App\Filament\Actions\CreateAction;
-use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Concerns\RequiresVerification;
+use App\Livewire\DataTables\Concerns\ConfirmsIdentityInActions;
 use App\Livewire\DataTables\PasskeyDataTable as DataTable;
 use App\Livewire\Settings\PasskeyModal;
 use Filament\Actions\Action;
@@ -20,7 +20,7 @@ use Laravel\Passkeys\Passkey;
 
 class PasskeyDataTable extends DataTable
 {
-    use ConfirmsIdentity;
+    use ConfirmsIdentityInActions;
     use RequiresVerification;
 
     public function table(Table $table): Table
@@ -73,10 +73,8 @@ class PasskeyDataTable extends DataTable
                 ->modalHeading((string) __('user/passkeys.remove.heading'))
                 ->modalDescription(fn (Passkey $passkey): string => (string) __('user/passkeys.remove.description', ['name' => $passkey->name]))
                 ->modalSubmitActionLabel((string) __('user/passkeys.remove.submit'))
-                ->action(function (Passkey $passkey): void {
-                    if (! $this->identityConfirmed()) {
-                        return;
-                    }
+                ->action(function (Passkey $passkey, Action $action): void {
+                    $this->haltUnlessIdentityConfirmed($action);
 
                     resolve(DeletePasskey::class)($this->user(), $passkey);
                 }),

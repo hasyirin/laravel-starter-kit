@@ -106,7 +106,7 @@ class Security extends Component
      */
     public function enable(): void
     {
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -167,7 +167,7 @@ class Security extends Component
      */
     public function confirmTwoFactor(): void
     {
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -195,7 +195,7 @@ class Security extends Component
      */
     public function disable(): void
     {
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -225,6 +225,18 @@ class Security extends Component
 
             $this->twoFactorEnabled = $user->hasEnabledTwoFactorAuthentication();
         }
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    protected function confirmationState(string $action): ?array
+    {
+        if ($action === 'confirmTwoFactor') {
+            return null;
+        }
+
+        return [];
     }
 
     /**

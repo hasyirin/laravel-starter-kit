@@ -17,7 +17,6 @@ use App\Livewire\Modal;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
-use Livewire\Livewire;
 
 class ImpersonateModal extends Modal
 {
@@ -39,10 +38,6 @@ class ImpersonateModal extends Modal
 
         $this->authorizeImpersonation();
 
-        if (! $this->identityConfirmed()) {
-            return;
-        }
-
         parent::show();
     }
 
@@ -50,7 +45,7 @@ class ImpersonateModal extends Modal
     {
         $user = $this->authorizeImpersonation();
 
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -63,6 +58,26 @@ class ImpersonateModal extends Modal
         StartImpersonation::make()->execute($impersonator, $user, $startUrl);
 
         $this->redirect($landingUrl);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    protected function confirmationState(string $action): array
+    {
+        return ['user' => $this->user?->id];
+    }
+
+    /**
+     * @param  array<mixed>  $state
+     */
+    protected function restoreConfirmationState(string $action, array $state): void
+    {
+        $id = $state['user'] ?? null;
+
+        abort_unless(is_int($id), 404);
+
+        $this->show($id);
     }
 
     private function authorizeImpersonation(): User
@@ -99,11 +114,6 @@ class ImpersonateModal extends Modal
         }
 
         return $user->can('view', $user);
-    }
-
-    protected function confirmationReturnUrl(): string
-    {
-        return Livewire::originalUrl();
     }
 
     public function render(): View

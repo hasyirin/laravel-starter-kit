@@ -6,13 +6,10 @@ namespace App\Providers;
 
 use App\Domain\User\Actions\Registration\RegisterUser;
 use App\Domain\User\Actions\Security\ResetForgottenPassword;
-use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
-use App\Domain\User\Support\ConfirmationMethods;
 use App\Domain\User\Support\IdentityConfirmation;
-use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\SignInRefusal;
 use App\Domain\User\Support\SignInThrottle;
 use App\Domain\User\Support\VerifyPasskey;
@@ -32,7 +29,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Hashing\HashManager;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -119,19 +115,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetForgottenPassword::class);
         Fortify::createUsersUsing(RegisterUser::class);
-        Fortify::confirmPasswordsUsing(function (User $user, #[SensitiveParameter] ?string $password): bool {
-            if (Impersonation::active()) {
-                $user = Impersonation::impersonator();
-            }
-
-            if (! $user instanceof User || ! Hash::check((string) $password, $user->password)) {
-                return false;
-            }
-
-            IdentityConfirmation::record(ConfirmationMethod::Password);
-
-            return true;
-        });
+        Fortify::confirmPasswordsUsing(fn (User $user, #[SensitiveParameter] ?string $password): bool => IdentityConfirmation::byPassword((string) $password));
         Passkeys::authorizeLoginUsing(function (Request $request, mixed $user): bool {
             if ($user instanceof User && $user->status === UserStatus::Deactivated) {
                 SignInRefusal::notActive($user, SignInMethod::Passkey);
@@ -165,10 +149,9 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::verifyEmailView(fn (): Factory|View => view('livewire.auth.verify-email'));
         Fortify::twoFactorChallengeView(fn (): Factory|View => view('livewire.auth.two-factor-challenge'));
         Fortify::confirmPasswordView(function (): Factory|View {
-            $value = request()->query('method');
-            $only = is_string($value) ? ConfirmationMethods::tryFind($value) : null;
+            $method = request()->query('method');
 
-            return view('livewire.auth.confirm-identity', ['methods' => ConfirmationMethods::available($only)]);
+            return view('livewire.auth.confirm-identity', ['method' => is_string($method) ? $method : null]);
         });
         Fortify::registerView(fn (): Factory|View => view('livewire.auth.register'));
         Fortify::resetPasswordView(fn (): Factory|View => view('livewire.auth.reset-password'));

@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
 use App\Livewire\DataTables\Settings\SessionDataTable;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
@@ -99,23 +103,40 @@ test('the impersonated user does not see the impersonation session', function ()
     Livewire::test(SessionDataTable::class)->assertCanNotSeeTableRecords([$impersonation]);
 });
 
-test('end asks for identity confirmation first and keeps the session', function (): void {
+test('end and end all open the identity confirmation dialog first, keep their own dialog, and keep the sessions', function (string $action): void {
     $other = UserSession::factory()->forUser($this->user)->create();
+    $testAction = $action === 'end' ? TestAction::make('end')->table($other) : TestAction::make('endAll')->table();
+    $table = Livewire::test(SessionDataTable::class);
 
-    Livewire::test(SessionDataTable::class)
-        ->callAction(TestAction::make('end')->table($other))
-        ->assertRedirect(route('password.confirm'));
+    $table->callAction($testAction)
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $table->instance()->getId())
+        ->assertNoRedirect()
+        ->assertActionMounted($testAction);
 
     $this->assertModelExists($other);
-    expect(session('url.intended'))->toBe(route('settings', ['tab' => 'security']));
-});
+    expect(session()->has('url.intended'))->toBeFalse();
+})->with(['end', 'endAll']);
 
-test('end all asks for identity confirmation first and keeps the sessions', function (): void {
+test('end and end all run after the identity confirmation with no second click', function (string $action): void {
     $other = UserSession::factory()->forUser($this->user)->create();
+    $testAction = $action === 'end' ? TestAction::make('end')->table($other) : TestAction::make('endAll')->table();
+    $table = Livewire::test(SessionDataTable::class)->callAction($testAction);
 
-    Livewire::test(SessionDataTable::class)
-        ->callAction(TestAction::make('endAll')->table())
-        ->assertRedirect(route('password.confirm'));
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    $table->dispatch(IdentityConfirmationForm::event(), host: $table->instance()->getId())
+        ->assertActionNotMounted();
+
+    $this->assertModelMissing($other);
+    $this->assertModelExists($this->current);
+})->with(['end', 'endAll']);
+
+test('a confirmation event that the browser sends without an identity confirmation ends no session', function (): void {
+    $other = UserSession::factory()->forUser($this->user)->create();
+    $table = Livewire::test(SessionDataTable::class)->callAction(TestAction::make('end')->table($other));
+
+    $table->dispatch(IdentityConfirmationForm::event(), host: $table->instance()->getId())
+        ->assertActionMounted(TestAction::make('end')->table($other));
 
     $this->assertModelExists($other);
 });

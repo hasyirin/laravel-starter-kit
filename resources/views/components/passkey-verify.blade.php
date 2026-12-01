@@ -5,6 +5,7 @@
     'loadingLabel' => __('user/passkeys.verify.loading'),
     'separator' => __('user/passkeys.verify.separator'),
     'compact' => false,
+    'event' => null,
 ])
 
 @assets
@@ -25,6 +26,8 @@
             window.addEventListener('passkeys:ready', () => this.updateSupport(), { once: true });
         },
         async verify() {
+            const event = @js($event);
+
             this.loading = true;
             this.error = null;
             try {
@@ -34,6 +37,12 @@
                         submit: '{{ route($submitRoute) }}',
                     },
                 });
+                if (event) {
+                    this.$dispatch(event);
+
+                    return;
+                }
+
                 Livewire.navigate(response.redirect);
             } catch (e) {
                 if (e.name !== 'UserCancelledError') {

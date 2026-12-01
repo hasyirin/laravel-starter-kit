@@ -11,7 +11,7 @@ use App\Domain\User\Models\UserSession;
 use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\UserAgent;
 use App\Filament\Tables\Columns\TimestampColumn;
-use App\Livewire\Concerns\ConfirmsIdentity;
+use App\Livewire\DataTables\Concerns\ConfirmsIdentityInActions;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 abstract class SessionDataTable extends DataTable
 {
-    use ConfirmsIdentity;
+    use ConfirmsIdentityInActions;
 
     abstract protected function user(): User;
 
@@ -80,10 +80,8 @@ abstract class SessionDataTable extends DataTable
             ->modalHeading((string) __('user/sessions.end.heading'))
             ->modalDescription((string) __('user/sessions.end.description'))
             ->modalSubmitActionLabel((string) __('user/sessions.end.button'))
-            ->action(function (UserSession $session): void {
-                if (! $this->identityConfirmed()) {
-                    return;
-                }
+            ->action(function (UserSession $session, Action $action): void {
+                $this->haltUnlessIdentityConfirmed($action);
 
                 EndSession::make()->execute($session, Impersonation::personAtBrowser());
 
@@ -100,10 +98,8 @@ abstract class SessionDataTable extends DataTable
             ->modalHeading((string) __("{$this->endAllKey()}.heading"))
             ->modalDescription((string) __("{$this->endAllKey()}.description"))
             ->modalSubmitActionLabel((string) __("{$this->endAllKey()}.button"))
-            ->action(function (): void {
-                if (! $this->identityConfirmed()) {
-                    return;
-                }
+            ->action(function (Action $action): void {
+                $this->haltUnlessIdentityConfirmed($action);
 
                 EndAllSessions::make()->execute($this->user(), endedBy: Impersonation::personAtBrowser(), except: UserSession::current());
 

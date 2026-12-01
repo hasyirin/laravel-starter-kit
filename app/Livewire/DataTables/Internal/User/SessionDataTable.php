@@ -9,7 +9,6 @@ use App\Livewire\DataTables\SessionDataTable as DataTable;
 use Filament\Actions\Action;
 use Livewire\Attributes\Defer;
 use Livewire\Attributes\Locked;
-use Livewire\Livewire;
 
 #[Defer]
 class SessionDataTable extends DataTable
@@ -50,11 +49,6 @@ class SessionDataTable extends DataTable
         }
 
         return 'user/sessions.end_all_of_user';
-    }
-
-    protected function confirmationReturnUrl(): string
-    {
-        return url()->query(Livewire::originalUrl(), ['tab' => 'sessions']);
     }
 
     private function authorizeEnd(): void

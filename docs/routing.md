@@ -70,7 +70,7 @@ Put page tests in `tests/Feature/Pages/`. The internal and system areas have the
 
 ## After Login
 
-After each sign-in step, the app sends the user to the home page of the highest area that they can open. The steps are sign-in (password, two-factor code, and passkey), registration, email verification, phone verification, and password confirmation. The `guest` middleware and the link on the welcome page use the same rule.
+After each sign-in step, the app sends the user to the home page of the highest area that they can open. The steps are sign-in (password, two-factor code, and passkey), registration, email verification, phone verification, and identity confirmation. The `guest` middleware and the link on the welcome page use the same rule.
 
 | The user has                          | The app sends them to                                                                        |
 |---------------------------------------|----------------------------------------------------------------------------------------------|
@@ -144,11 +144,11 @@ The old settings URLs and their route names stay as redirects to the page with t
 One route cannot carry a rule for each tab. So the route of the page has no rule of its own, and the content of a tab with a rule checks the user:
 
 - `App\Livewire\Concerns\RequiresVerification` gives a component the checks of the `verified` and `phone.verified` middleware. `Security` uses it.
-- `Security::mount()` calls `ConfirmsIdentity::ensureIdentityConfirmed()` first. This is the identity confirmation. See [Identity Confirmation](identity-confirmation.md).
+- `Security::mount()` calls `ConfirmsIdentity::ensureIdentityConfirmed()` first. This is the identity confirmation of the tab. See [Identity Confirmation](identity-confirmation.md).
 
 The Fortify routes that do the same work as the Security tab also need a verified email address and phone number. See [Routes and Access Areas](#routes-and-access-areas).
 
-The Account tab has no rule, so a user with an unverified email address can also delete the account. The dialog of `DeleteUserForm` needs identity confirmation. See [Identity Confirmation](identity-confirmation.md).
+The Account tab has no rule, so a user with an unverified email address can also delete the account. The delete action of `DeleteUserForm` opens the identity confirmation dialog first, if the confirmation is not fresh. See [Identity Confirmation](identity-confirmation.md).
 
 `RequiresVerification` runs at the start of every request of the component. It runs after the `boot()` method of the component, and before `mount()`, the hydrate hooks, each action, and the render. For the snapshot of a lazy or deferred placeholder, `boot()` does not run. The check then runs before each property update, action, event listener, and the render. It sends the request through `EnsureEmailIsVerified` and `EnsurePhoneIsVerified`, and it passes only when both call the next step. Otherwise it throws the response of the middleware, such as the redirect to the email or phone verification page. Know these limits:
 
@@ -157,11 +157,11 @@ The Account tab has no rule, so a user with an unverified email address can also
 - A lazy or deferred component still renders its placeholder for an unverified user. The check runs on the first request of the component.
 - Each component that renders inside a protected tab needs the trait itself. `Security`, `App\Livewire\Settings\TwoFactor\RecoveryCodes`, `App\Livewire\DataTables\Settings\PasskeyDataTable`, `App\Livewire\DataTables\Settings\SessionDataTable`, and `App\Livewire\Settings\PasskeyModal` use it.
 
-`ConfirmsIdentity::ensureIdentityConfirmed()` throws a redirect to the identity confirmation page, the `password.confirm` route of Fortify. After the confirmation, the user returns to the Security tab of the same area. A redirect with `$this->redirect()` does not work here. Livewire does not run it for a component that mounts inside an update, such as the content after a tab click. A thrown redirect response works there, and it also stops the render. The identity confirmation runs only in `mount()`. A lazy or deferred placeholder gives the browser a snapshot before `mount()` runs. A request with that snapshot can render the tab without the identity confirmation. So never make the Security tab lazy or deferred. A test in `tests/Feature/Pages/SettingsTest.php` checks this. The confirmation can time out while the page stays open, so each sensitive action still calls `ConfirmsIdentity::identityConfirmed()` first.
+`ConfirmsIdentity::ensureIdentityConfirmed()` throws a redirect to the identity confirmation page, the `password.confirm` route of Fortify. After the confirmation, the user returns to the Security tab of the same area. A redirect with `$this->redirect()` does not work here. Livewire does not run it for a component that mounts inside an update, such as the content after a tab click. A thrown redirect response works there, and it also stops the render. The identity confirmation runs only in `mount()`. A lazy or deferred placeholder gives the browser a snapshot before `mount()` runs. A request with that snapshot can render the tab without the identity confirmation. So never make the Security tab lazy or deferred. A test in `tests/Feature/Pages/SettingsTest.php` checks this. The confirmation can time out while the page stays open, so each sensitive action still calls `ConfirmsIdentity::identityConfirmed()` first. That call opens a dialog and does not leave the page.
 
 When the passkeys feature is on, the Security tab also lists the passkeys of the user. `App\Livewire\DataTables\Settings\PasskeyDataTable` shows them. Its header has the Passkey button, and each row has the Remove passkey action. `App\Livewire\Settings\PasskeyModal` asks for the name of a new passkey, with the Alpine component `passkeyModal` in `resources/js/components/passkey-modal.js`. The internal user page has its own passkey table. Both tables extend `App\Livewire\DataTables\PasskeyDataTable`.
 
-The Security tab also lists the sessions of the user. `App\Livewire\DataTables\Settings\SessionDataTable` shows them, and each end action asks for identity confirmation. See [Sessions](sessions.md).
+The Security tab also lists the sessions of the user. `App\Livewire\DataTables\Settings\SessionDataTable` shows them, and each end action opens the identity confirmation dialog if the confirmation is not fresh. See [Sessions](sessions.md).
 
 ### Add a Tab
 

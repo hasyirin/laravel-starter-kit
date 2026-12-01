@@ -23,7 +23,7 @@ class PasskeyModal extends Modal
     #[On('show')]
     public function show(): void
     {
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 

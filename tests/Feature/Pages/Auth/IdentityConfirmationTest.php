@@ -7,8 +7,9 @@ use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
 use Dom\HTMLDocument;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -44,11 +45,7 @@ function confirmPageDividers(TestResponse $response): int
 
 function registerConfirmationTestRoutes(): void
 {
-    Route::middleware(['web', 'auth'])->get('sso-confirm-test', function (): RedirectResponse {
-        IdentityConfirmation::record(SsoConfirmationMethod::Sso);
-
-        return redirect()->intended('/');
-    })->name('sso.confirm');
+    SsoConfirmationMethod::registerRoute();
 
     Route::middleware(['web', 'auth', 'password.confirm'])->get('password-confirm-test', fn (): string => 'confirmed');
 
@@ -235,26 +232,31 @@ test('a user with no available method sees that no method is available', functio
         ->assertSee(__('auth/confirm-identity.none'));
 });
 
-test('a confirmation on the route of an app method returns to the action and passes every check', function (): void {
+test('a confirmation on the route of an app method passes the action that needs it, every other action, and the password.confirm middleware', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
     registerConfirmationTestRoutes();
     $this->actingAs(User::factory()->create());
 
     Livewire::test(ConfirmsIdentityHost::class)
         ->call('runSsoAction')
-        ->assertRedirect(route('password.confirm', ['method' => 'sso']));
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', method: 'sso')
+        ->assertNoRedirect();
 
     $this->get(route('password.confirm', ['method' => 'sso']))
         ->assertOk()
-        ->assertSee('href="'.route('sso.confirm').'"', false);
+        ->assertSee('wire:click="confirmElsewhere(\'sso\')"', false);
 
-    $this->get(route('sso.confirm'))->assertRedirect(route('settings', ['tab' => 'security']));
+    Livewire::test(IdentityConfirmationForm::class, ['method' => 'sso'])
+        ->call('confirmElsewhere', 'sso')
+        ->assertRedirect(route('sso.confirm'));
+
+    $this->get(route('sso.confirm'))->assertRedirect();
 
     Livewire::test(ConfirmsIdentityHost::class)
         ->call('runSsoAction')
-        ->assertSet('ssoActionRan', true)
+        ->assertSet('ssoActionRuns', 1)
         ->call('runPlainAction')
-        ->assertSet('plainActionRan', true);
+        ->assertSet('plainActionRuns', 1);
 
     $this->get('password-confirm-test')->assertOk();
 });
@@ -268,8 +270,74 @@ test('a confirmation by password passes the password.confirm middleware but not 
 
     Livewire::test(ConfirmsIdentityHost::class)
         ->call('runSsoAction')
-        ->assertRedirect(route('password.confirm', ['method' => 'sso']))
-        ->assertSet('ssoActionRan', false);
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', method: 'sso')
+        ->assertNoRedirect()
+        ->assertSet('ssoActionRuns', 0);
 
     $this->get('password-confirm-test')->assertOk();
+});
+
+test('the identity confirmation page shows only the method of the query', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+
+    $this->actingAs(User::factory()->create())->get(route('password.confirm', ['method' => 'sso']))
+        ->assertOk()
+        ->assertSeeLivewire(IdentityConfirmationForm::class)
+        ->assertSee(SSO_CONFIRMATION_LINK)
+        ->assertDontSee(PASSWORD_CONFIRMATION_FORM, false);
+});
+
+test('the password form of the page submits through Livewire', function (): void {
+    $this->actingAs(User::factory()->create())->get(route('password.confirm'))
+        ->assertOk()
+        ->assertSee('wire:submit="confirmPassword"', false)
+        ->assertDontSee('action="'.route('password.confirm.store').'"', false);
+});
+
+test('a sixth wrong password in one minute on the confirm route gives a throttle error', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    collect(range(1, 5))->each(fn () => $this->post(route('password.confirm.store'), ['password' => 'wrong-password'])
+        ->assertSessionHasErrors('password'));
+
+    $this->post(route('password.confirm.store'), ['password' => 'password'])
+        ->assertSessionHasErrors('password')
+        ->assertSessionMissing('auth.password_confirmed_at');
+
+    expect(session('errors')->first('password'))->toStartWith(str(__('auth/confirm-identity.throttled'))->before(':seconds')->value());
+});
+
+test('after the identity provider, the waiting action of a dialog continues on the page of its host, also after a refusal and a confirmation on the confirm page', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    registerConfirmationTestRoutes();
+    $this->actingAs(User::factory()->create());
+
+    $host = Livewire::test(ConfirmsIdentityHost::class)->call('runPlainAction');
+    $host->dispatch(IdentityConfirmationForm::redirectEvent(), host: $host->instance()->getId(), method: 'sso')
+        ->assertRedirect(route('sso.confirm'));
+
+    $pageUrl = url($host->snapshot['memo']['path']);
+    SsoConfirmationMethod::returnTo($host->snapshot['memo']['path']);
+
+    $this->get(route('password.confirm'))->assertOk();
+
+    Livewire::test(IdentityConfirmationForm::class)
+        ->set('password', 'password')
+        ->call('confirmPassword')
+        ->assertRedirect($pageUrl);
+
+    $returned = Livewire::test(ConfirmsIdentityHost::class)->assertSet('plainActionRuns', 0);
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId())->assertSet('plainActionRuns', 1);
+});
+
+test('the callback of the identity provider returns the person to the page of the host', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    registerConfirmationTestRoutes();
+    $this->actingAs(User::factory()->create());
+
+    $host = Livewire::test(ConfirmsIdentityHost::class)->call('runSsoAction');
+    $host->dispatch(IdentityConfirmationForm::redirectEvent(), host: $host->instance()->getId(), method: 'sso');
+
+    $this->get(route('sso.confirm'))->assertRedirect(url($host->snapshot['memo']['path']));
 });

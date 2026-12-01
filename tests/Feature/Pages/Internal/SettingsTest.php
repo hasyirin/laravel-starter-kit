@@ -52,14 +52,16 @@ test('the tabs still link to the internal settings page after a tab switch', fun
     expect($response->json('components.0.effects.html'))->toContain('href="'.route('internal.settings', ['tab' => 'account']).'"');
 });
 
-test('an expired identity confirmation on the internal security tab leads back to that tab', function (): void {
+test('an expired identity confirmation on the internal security tab opens the identity confirmation dialog on that tab', function (): void {
     $this->withSession(['auth.password_confirmed_at' => time()]);
     $page = $this->get(route('internal.settings', ['tab' => 'security']));
     $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);
 
     $response = callLivewireAction($page, 'settings.security', 'enable');
 
-    $response->assertSessionHas('url.intended', route('internal.settings', ['tab' => 'security']));
+    expect($response->json('components.0.effects.dispatches.0'))->toMatchArray(['name' => 'show', 'component' => 'auth.identity-confirmation-modal'])
+        ->and($response->json('components.0.effects.redirect'))->toBeNull();
+    $response->assertSessionMissing('url.intended');
 });
 
 test('a verified user who asks for a new verification email in the internal area goes to the internal dashboard', function (): void {

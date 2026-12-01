@@ -29,4 +29,11 @@ enum ConfirmationMethod: string implements IsConfirmationMethod
             self::Password => 'livewire.auth.partials.confirm-identity.password',
         };
     }
+
+    public function redirectUrl(): ?string
+    {
+        return match ($this) {
+            self::Passkey, self::Password => null,
+        };
+    }
 }

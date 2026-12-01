@@ -5,23 +5,155 @@ declare(strict_types=1);
 namespace App\Livewire\Concerns;
 
 use App\Domain\User\Contracts\Enums\IsConfirmationMethod;
+use App\Domain\User\Support\ConfirmationMethods;
 use App\Domain\User\Support\IdentityConfirmation;
 use App\Http\Enums\Area;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
+use Illuminate\Support\Js;
+use Livewire\Attributes\Locked;
+use Livewire\Livewire;
+use Livewire\Mechanisms\DataStore;
 
 trait ConfirmsIdentity
 {
-    protected function identityConfirmed(?IsConfirmationMethod $by = null): bool
+    private const string ACTION_AWAITING_REDIRECT_KEY = 'identity_confirmation.action_awaiting_redirect';
+
+    private const int ACTION_AWAITING_REDIRECT_SECONDS = 600;
+
+    #[Locked]
+    public ?string $actionAwaitingConfirmation = null;
+
+    #[Locked]
+    public ?string $methodAwaitingConfirmation = null;
+
+    /** @var array<mixed>|null */
+    #[Locked]
+    public ?array $stateAwaitingConfirmation = null;
+
+    public function bootConfirmsIdentity(): void
     {
+        // An attribute cannot call IdentityConfirmationForm::event(), so register the listeners as #[On] does.
+        resolve(DataStore::class)->push($this, 'listenersFromAttributes', 'resumeConfirmedAction', IdentityConfirmationForm::event());
+        resolve(DataStore::class)->push($this, 'listenersFromAttributes', 'redirectForConfirmation', IdentityConfirmationForm::redirectEvent());
+    }
+
+    public function mountConfirmsIdentity(): void
+    {
+        $waiting = session(self::ACTION_AWAITING_REDIRECT_KEY);
+
+        if (! is_array($waiting) || ($waiting['component'] ?? null) !== static::class) {
+            return;
+        }
+
+        session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
+
+        if (($waiting['page'] ?? null) !== Livewire::originalPath()) {
+            return;
+        }
+
+        $action = $waiting['action'] ?? null;
+        $method = $waiting['method'] ?? null;
+        $state = $waiting['state'] ?? null;
+
+        if (! is_string($action) || ! is_array($state) || ($method !== null && ! is_string($method))) {
+            return;
+        }
+
+        if (! $this->confirmedAfterRedirect($waiting['at'] ?? null, $method)) {
+            return;
+        }
+
+        $this->actionAwaitingConfirmation = $action;
+        $this->methodAwaitingConfirmation = $method;
+        $this->stateAwaitingConfirmation = $state;
+
+        // Run the action in a Livewire request after the page loads, not in the GET request of the return.
+        $this->js('$wire.resumeConfirmedAction('.Js::from($this->getId()).')');
+    }
+
+    public function resumeConfirmedAction(?string $host = null): void
+    {
+        $action = $this->actionAwaitingConfirmation;
+
+        if ($host !== $this->getId() || $action === null) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $state = $this->stateAwaitingConfirmation;
+
+        $this->actionAwaitingConfirmation = null;
+        $this->methodAwaitingConfirmation = null;
+        $this->stateAwaitingConfirmation = null;
+
+        if ($state !== null) {
+            $this->restoreConfirmationState($action, $state);
+        }
+
+        $this->{$action}();
+    }
+
+    public function redirectForConfirmation(?string $host = null, ?string $method = null): void
+    {
+        $action = $this->actionAwaitingConfirmation;
+
+        if ($host !== $this->getId() || $action === null) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $confirmationMethod = ConfirmationMethods::available()->get((string) $method);
+        $url = $confirmationMethod?->redirectUrl();
+
+        if (! $confirmationMethod instanceof IsConfirmationMethod || $url === null) {
+            return;
+        }
+
+        if ($this->methodAwaitingConfirmation !== null && $this->methodAwaitingConfirmation !== (string) $confirmationMethod->value) {
+            return;
+        }
+
+        $this->keepActionAwaitingRedirect($action);
+
+        session()->put('url.intended', $this->confirmationPageUrl());
+
+        $this->redirect($url);
+    }
+
+    protected function identityConfirmed(string $action, ?IsConfirmationMethod $by = null): bool
+    {
+        session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
+
         if (IdentityConfirmation::confirmed($by)) {
             return true;
         }
 
-        session()->put('url.intended', $this->confirmationReturnUrl());
+        $method = $by instanceof IsConfirmationMethod ? (string) $by->value : null;
 
-        $this->redirectRoute('password.confirm', $this->confirmationParameters($by));
+        $this->actionAwaitingConfirmation = $action;
+        $this->methodAwaitingConfirmation = $method;
+        $this->stateAwaitingConfirmation = null;
+
+        $this->dispatch('show', host: $this->getId(), method: $method)->to(IdentityConfirmationModal::class);
 
         return false;
     }
+
+    /**
+     * @return array<mixed>|null
+     */
+    protected function confirmationState(string $action): ?array
+    {
+        return [];
+    }
+
+    /**
+     * @param  array<mixed>  $state
+     */
+    protected function restoreConfirmationState(string $action, array $state): void {}
 
     protected function confirmationReturnUrl(): string
     {
@@ -30,12 +162,61 @@ trait ConfirmsIdentity
 
     protected function ensureIdentityConfirmed(?IsConfirmationMethod $by = null): void
     {
-        if ($this->identityConfirmed($by)) {
+        if (IdentityConfirmation::confirmed($by)) {
             return;
         }
 
+        session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
+        session()->put('url.intended', $this->confirmationReturnUrl());
+
         // Livewire runs no redirect of a component that mounts inside an update, so throw the redirect.
         abort(to_route('password.confirm', $this->confirmationParameters($by)));
+    }
+
+    private function keepActionAwaitingRedirect(string $action): void
+    {
+        $state = $this->confirmationState($action);
+
+        if ($state === null) {
+            session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
+
+            return;
+        }
+
+        session()->put(self::ACTION_AWAITING_REDIRECT_KEY, [
+            'component' => static::class,
+            'page' => Livewire::originalPath(),
+            'action' => $action,
+            'method' => $this->methodAwaitingConfirmation,
+            'state' => $state,
+            'at' => now()->unix(),
+        ]);
+    }
+
+    private function confirmedAfterRedirect(mixed $at, ?string $method): bool
+    {
+        if (! is_int($at) || now()->unix() - $at > self::ACTION_AWAITING_REDIRECT_SECONDS) {
+            return false;
+        }
+
+        if ($method === null) {
+            return IdentityConfirmation::confirmedSince($at);
+        }
+
+        $confirmationMethod = ConfirmationMethods::tryFind($method);
+
+        return $confirmationMethod instanceof IsConfirmationMethod && IdentityConfirmation::confirmedSince($at, $confirmationMethod);
+    }
+
+    private function confirmationPageUrl(): string
+    {
+        $query = (string) parse_url((string) request()->header('Referer'), PHP_URL_QUERY);
+
+        if ($query === '') {
+            return Livewire::originalUrl();
+        }
+
+        return Livewire::originalUrl().'?'.$query;
     }
 
     /**

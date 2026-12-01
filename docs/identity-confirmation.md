@@ -4,24 +4,30 @@ Identity confirmation is proof, shortly before a sensitive action, that the pers
 
 ## Where the Kit Asks for It
 
-The Security tab of the settings page asks for identity confirmation when it opens. These actions check it again, each time they run:
+The kit asks in two ways: a dialog over the page, or the identity confirmation page.
 
-- Enable, confirm, and disable two-factor authentication.
-- Regenerate the recovery codes.
-- Open the passkey modal, and remove a passkey.
-- End a session, or end all other sessions.
+### The Dialog
 
-Three dialogs ask for identity confirmation when they open, and again when the action runs:
+These actions open the dialog if the person has no fresh confirmation. The action then runs again after the confirmation. The dialog is `App\Livewire\Auth\IdentityConfirmationModal`. Each signed-in layout holds it.
 
+- Enable, confirm, and disable two-factor authentication, in `App\Livewire\Settings\Security`.
+- Regenerate the recovery codes, in `App\Livewire\Settings\TwoFactor\RecoveryCodes`.
+- Open the passkey modal, in `App\Livewire\Settings\PasskeyModal`. Remove a passkey, in `App\Livewire\DataTables\Settings\PasskeyDataTable`.
+- End a session, or end all other sessions, in `App\Livewire\DataTables\SessionDataTable`.
+- Staff end a session, or all sessions, of another user in the Sessions tab of the user page. The table is `App\Livewire\DataTables\Internal\User\SessionDataTable`. It extends the table above.
 - Deactivate or activate a user, in `App\Livewire\Pages\Internal\Controls\User\StatusModal`. It is on the user page.
 - Start an impersonation, in `App\Livewire\Pages\Internal\Controls\User\ImpersonateModal`. It is on the users index and on the user page.
 - Delete your own account, in `App\Livewire\Settings\DeleteUserForm`. It is in the Account tab of the settings page.
 
-Staff also confirm their identity before they end a session, or all sessions, of another user. They do this in the Sessions tab of the internal user page. The table is `App\Livewire\DataTables\Internal\User\SessionDataTable`. It extends `App\Livewire\DataTables\SessionDataTable`, which checks `identityConfirmed()` in each end action.
+### The Identity Confirmation Page
 
-If the person has not confirmed, the person goes to the identity confirmation page. This is the `password.confirm` route of Fortify. After the confirmation, the person returns to the page of the action. For the security actions of the settings page, this is the Security tab of the same area. For the staff session table, it is the Sessions tab of the user page. See [Routes and Access Areas](routing.md#how-a-tab-protects-its-content) and [Sessions](sessions.md).
+The page stays for three cases:
 
-For the three dialogs, a recent confirmation counts. The two staff dialogs return to the same internal page: the users index, or the user page. The user page can also be under a role, organization, department or branch. `DeleteUserForm` returns to the Account tab of the same area.
+- The Security tab of the settings page asks when it opens. `Security::mount()` calls `ensureIdentityConfirmed()`. A tab cannot show a dialog before it renders, so the person goes to the page. After the confirmation, the person returns to the Security tab of the same area. See [Routes and Access Areas](routing.md#how-a-tab-protects-its-content).
+- A route with the `password.confirm` middleware of Fortify sends the person to the page. After the confirmation, the person returns to the route.
+- A person can open the page directly. On the page, the form belongs to no component. So after the confirmation, it goes to url.intended, or to the home page of the highest area.
+
+The page and the dialog use the same form, `App\Livewire\Auth\IdentityConfirmationForm`.
 
 ## Kit Methods
 
@@ -32,28 +38,23 @@ The kit has two confirmation methods, in the enum `App\Domain\User\Enums\Confirm
 | Passkey | The passkeys feature is on, no impersonation is active, and the person at the browser has a passkey. |
 | Password | The person at the browser has a password. |
 
-The identity confirmation page shows only the methods that the person at the browser can use. If no method is available, the page says so.
+The identity confirmation form shows only the methods that the person at the browser can use. If no method is available, the form says so.
 
-During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The identity confirmation page says that no method is available.
+During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The form says that no method is available.
 
 `StartImpersonation` and `StopImpersonation` call `IdentityConfirmation::forget()`. A confirmation never carries from one person to the other. `ImpersonateModal` checks the confirmation before `StartImpersonation` forgets it. `DeleteUserForm` answers 403 during an impersonation, so an impersonator cannot delete the account of the impersonated user.
 
 ## Use It in a Livewire Component
 
-Use the trait `App\Livewire\Concerns\ConfirmsIdentity`. It gives two methods:
+Use the trait `App\Livewire\Concerns\ConfirmsIdentity`. It gives these methods:
 
-- `identityConfirmed()` returns true if the user has a fresh confirmation. If not, it sets a redirect to the identity confirmation page and returns false. Call it at the start of each sensitive action, and return if it is false.
-- `ensureIdentityConfirmed()` does the same, but it throws the redirect response. Call it in `mount()`. Livewire does not run `$this->redirect()` for a component that mounts inside an update, such as a tab. A thrown response works there.
+- `identityConfirmed(string $action, ?IsConfirmationMethod $by = null)` returns true if the user has a fresh confirmation. If not, it opens the dialog and returns false. Pass `__FUNCTION__` as the action name. In a Filament action closure, use `haltUnlessIdentityConfirmed()` (see [Filament Table Actions](#filament-table-actions)).
+- `ensureIdentityConfirmed()` does the same check for a page. If the user has no confirmation, it throws a redirect to the identity confirmation page. Call it in `mount()`. Livewire does not run `$this->redirect()` for a component that mounts inside an update, such as a tab. A thrown response works there.
 
 ```php
-public function mount(): void
-{
-    $this->ensureIdentityConfirmed();
-}
-
 public function regenerate(): void
 {
-    if (! $this->identityConfirmed()) {
+    if (! $this->identityConfirmed(__FUNCTION__)) {
         return;
     }
 
@@ -61,24 +62,54 @@ public function regenerate(): void
 }
 ```
 
-Check again in each sensitive action. The confirmation can time out while the page stays open, so the check in `mount()` is not enough.
+### How the Dialog Works
 
-Both methods take an optional method. Pass a case of a confirmation method to ask for a confirmation by that method:
+1. The action calls `identityConfirmed(__FUNCTION__)`. The check fails, so the trait remembers the action name and opens `IdentityConfirmationModal`.
+2. The person confirms in the dialog. The form tells the component, and the dialog closes.
+3. The component calls the action again, from its first line. The check now passes, so the work runs.
+
+The check inside the action is the protection. The dialog is not. A browser can call the action, or send the event of the form, without the dialog. So each sensitive action keeps its own check. See [kit ADR-0034](adr/kit/0034-identity-confirmation-for-an-action-happens-in-a-dialog-and-the-action-continues.md).
+
+The action runs from its first line, so keep the check first. Make no change before it. An authorization check can come first.
+
+Pass a case of a confirmation method as the second argument to ask for that method. The dialog then shows only that method:
 
 ```php
-$this->ensureIdentityConfirmed(SsoConfirmationMethod::Sso);
-```
-
-The trait sets the session value url.intended to the Security tab of the current area. So the user returns there after the confirmation. Override `confirmationReturnUrl()` to return to another page. The internal session table does this, so staff return to the Sessions tab of the user page:
-
-```php
-protected function confirmationReturnUrl(): string
-{
-    return url()->query(Livewire::originalUrl(), ['tab' => 'sessions']);
+if (! $this->identityConfirmed(__FUNCTION__, SsoConfirmationMethod::Sso)) {
+    return;
 }
 ```
 
-`StatusModal` and `ImpersonateModal` return `Livewire::originalUrl()`, the page that holds the dialog.
+`ensureIdentityConfirmed()` takes the same optional method. Use it in `mount()`:
+
+```php
+public function mount(): void
+{
+    $this->ensureIdentityConfirmed();
+}
+```
+
+The confirmation can time out while the page stays open, so the check in `mount()` is not enough. Check in each sensitive action too.
+
+`ensureIdentityConfirmed()` sets the session value url.intended to the Security tab of the current area. Override `confirmationReturnUrl()` to return to another page. Only the tab gate uses it. An action never does, because an action returns to the page of its component.
+
+### Filament Table Actions
+
+A Filament table action runs in `callMountedAction`. Use the trait `App\Livewire\DataTables\Concerns\ConfirmsIdentityInActions`. It includes `ConfirmsIdentity`. Call `haltUnlessIdentityConfirmed()` in the closure of the action:
+
+```php
+->action(function (Passkey $passkey, Action $action): void {
+    $this->haltUnlessIdentityConfirmed($action);
+
+    resolve(DeletePasskey::class)($this->user(), $passkey);
+})
+```
+
+If the user has no confirmation, the method opens the dialog and halts the action. The table action modal stays open. After the confirmation, the component calls `callMountedAction` again, and the action runs.
+
+### The Password Limit
+
+A person can give 5 wrong passwords in 1 minute. At the 6th try, the form says how many seconds to wait. The limit counts per person at the browser. During an impersonation, this is the impersonator. The dialog and the `password.confirm.store` route share the count. A right password clears it. `IdentityConfirmation::byPassword()` does the check.
 
 ## Session Data
 
@@ -99,7 +130,7 @@ Call `IdentityConfirmation::record()` to write both times. Call `IdentityConfirm
 
 ## The Method Query on the Identity Confirmation Page
 
-The identity confirmation page takes an optional `?method=` query with the value of a method. The query only filters what the page shows. If the value matches no listed method, the page shows every available method. The query grants nothing. The action checks the method again.
+The identity confirmation page takes an optional `?method=` query with the value of a method. The query only filters what the form shows. If the value matches no listed method, the form shows every available method. The query grants nothing. The action checks the method again.
 
 ## Add a Confirmation Method
 
@@ -110,6 +141,7 @@ A good example is a new sign-in with an identity provider outside the app, throu
 1. Write a string-backed enum that implements `App\Domain\User\Contracts\Enums\IsConfirmationMethod`.
     - `available()` takes the person at the browser. It returns true if the person can use the method.
     - `view()` returns the name of the Blade view of the method.
+    - `redirectUrl()` returns the URL of the identity provider, or null. Null means the person confirms on the page, with no redirect.
 
     ```php
     enum SsoConfirmationMethod: string implements IsConfirmationMethod
@@ -125,13 +157,20 @@ A good example is a new sign-in with an identity provider outside the app, throu
         {
             return 'sso.confirm-identity';
         }
+
+        public function redirectUrl(): string
+        {
+            return route('sso.confirm');
+        }
     }
     ```
 
-2. Write the view of the method. The identity confirmation page includes it, with the variable `$method`. The view gives the confirmation. For example, it holds a link to the identity provider:
+2. Write the view of the method. The form includes it on the page and in the dialog, with the variable `$method`. One view serves both. For a redirect method, the view has a button that calls `confirmElsewhere(value)` on the form:
 
     ```blade
-    <a href="{{ route('sso.confirm') }}">{{ __('sso/confirm-identity.button') }}</a>
+    <flux:button type="button" wire:click="confirmElsewhere(@js($method->value))">
+        {{ __('sso/confirm-identity.button') }}
+    </flux:button>
     ```
 
 3. Check that the account from the identity provider belongs to the person at the browser, `Impersonation::personAtBrowser()`. If it does not, do not record a confirmation. If it does, call `IdentityConfirmation::record()`. For a Socialite flow, do this in the callback controller. Then send the person to url.intended:
@@ -163,18 +202,42 @@ A good example is a new sign-in with an identity provider outside the app, throu
 Follow these rules:
 
 - Keep the kit enum `ConfirmationMethod::class` in the list. If you remove it, the passkey and the password stop working.
-- The order of the list sets the primary method and the fallbacks. The identity confirmation page shows the methods in this order.
+- The order of the list sets the primary method and the fallbacks. The form shows the methods in this order.
 - A value must be unique across the listed enums. A clash throws an exception.
 - A value must not hold a dot, because the value is part of a session key.
 - An enum that is not in the list fails when it records a confirmation.
 
-An action that needs this method passes it to the trait:
+An action that needs this method passes it to the trait, as shown above.
 
-```php
-if (! $this->identityConfirmed(SsoConfirmationMethod::Sso)) {
-    return;
-}
-```
+### The Redirect Flow
+
+A redirect method sends the person away, so the dialog and the page state are gone when the person returns. The trait keeps a slot in the session, so the action can still run.
+
+1. The person clicks the button. `confirmElsewhere(value)` finds the method and its `redirectUrl()`. If the method has no URL, nothing happens.
+2. The trait stores the slot. It holds the component class, the page path, the action name, the state, the needed method, and the time. It also sets url.intended to the return URL: the page path, with the query string of the Referer.
+3. The browser goes to the identity provider. The callback records the confirmation and redirects to url.intended.
+4. The page loads and the component mounts. If the slot is valid, the component runs the action in a follow-up Livewire request, not in the GET request of the return.
+
+On the identity confirmation page, the form belongs to no component. So `confirmElsewhere(value)` redirects to the URL of the method at once, and it writes no slot. url.intended keeps its earlier value: from the tab gate, the `password.confirm` middleware, or the dialog that sent the person away. If it has none, the callback goes to its default.
+
+If the identity provider refuses, the person can open the identity confirmation page. url.intended still holds the page of the action, and the slot stays in the session. A confirmation there by any method that the action accepts sends the person back to that page. If the slot is still valid (see below), the waiting action continues.
+
+The slot is valid only if all of these are true:
+
+- It is less than 10 minutes old.
+- Nobody used it yet. It is used once.
+- The page path of the return equals the page path of the slot.
+- The component class is the same.
+- The confirmation is newer than the slot, and it is by the needed method, if there is one.
+
+The trait forgets the slot in these cases: on any call of `identityConfirmed()`, when `ensureIdentityConfirmed()` redirects, and when a component of the class mounts.
+
+Two hooks set what the slot keeps:
+
+- `confirmationState(string $action)` returns an array to keep, or null. The default is an empty array. Null means the action does not continue after a redirect. `Security` returns null for `confirmTwoFactor`, because that action needs a code that the person typed.
+- `restoreConfirmationState(string $action, array $state)` puts the state back before the action runs. `ImpersonateModal` keeps the id of the user and opens its dialog for that user again. `StatusModal` keeps the typed reason and opens its dialog again for the user of the page.
+
+`ConfirmsIdentityInActions` keeps the name, arguments, and context of each mounted table action, and mounts them again. It does not keep the data of a Filament form. If an action cannot mount again, no action runs.
 
 ## Pull This Change Into an App
 
@@ -194,3 +257,16 @@ if (! $this->identityConfirmed(SsoConfirmationMethod::Sso)) {
 5. The three dialogs lost their password field, and the three components lost the password property. If an app changed these views or the four lang texts, remove the password field and the password wording from them.
     - The views are `resources/views/livewire/pages/internal/controls/user/status-modal.blade.php`, `resources/views/livewire/pages/internal/controls/user/impersonate-modal.blade.php`, and `resources/views/livewire/settings/delete-user-form.blade.php`.
     - The texts are `user/users.impersonation.description`, `user/users.deactivation.description`, `user/users.activation.description`, and `user/settings.delete_account.confirm.description`.
+
+## Upgrade an App to the Dialog
+
+The identity confirmation of an action now happens in a dialog. See [kit ADR-0034](adr/kit/0034-identity-confirmation-for-an-action-happens-in-a-dialog-and-the-action-continues.md). An app must do these steps:
+
+1. Pass the action name to `identityConfirmed()`. The call `identityConfirmed()` and the call `identityConfirmed($method)` now fail: the first argument is the action name. The first call throws `ArgumentCountError`, and the second throws `TypeError`. Write `identityConfirmed(__FUNCTION__)` or `identityConfirmed(__FUNCTION__, $method)`.
+2. If an app checks identity confirmation inside a Filament table action closure, change it. The old kit pattern was `if (! $this->identityConfirmed()) return;` in `->action(function () {...})`. Use `App\Livewire\DataTables\Concerns\ConfirmsIdentityInActions` in place of `ConfirmsIdentity`. Add `Action $action` to the closure, and replace the check with `$this->haltUnlessIdentityConfirmed($action)`. In a closure, `__FUNCTION__` is `{closure}`, not a method name, and nothing would keep the table action modal open.
+3. Remove an app override of `confirmationReturnUrl()` that you wrote for an action. It no longer affects actions. Only `ensureIdentityConfirmed()`, the tab gate, uses it.
+4. Add `redirectUrl()` to each app enum that implements `IsConfirmationMethod`. Return null if the person confirms on the page. Return the URL of the identity provider for a redirect method, and add the button that calls `confirmElsewhere(value)` to its view.
+5. If the app replaced the password partial `resources/views/livewire/auth/partials/confirm-identity/password.blade.php`, update it. It is now a form with `wire:submit="confirmPassword"` and a `wire:model` on `password`. The passkey partial now sets `event` on `<x-passkey-verify>`.
+6. Put `<livewire:auth.identity-confirmation-modal />` in each signed-in layout that the app changed. The kit layouts `app`, `internal`, `local`, and `system` have it.
+7. The identity confirmation page now renders `<livewire:auth.identity-confirmation-form>`. If the app changed `resources/views/livewire/auth/confirm-identity.blade.php`, move the changes to the form view `resources/views/livewire/auth/identity-confirmation-form.blade.php`.
+8. The passkey JSON response of `App\Http\Responses\PasskeyConfirmationResponse` no longer removes url.intended from the session. It reads the value and leaves it. An app page that uses `<x-passkey-verify submit-route="passkey.confirm">` without the form must handle url.intended itself. See [Passkey Verify](components/passkey-verify.md).

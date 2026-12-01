@@ -12,10 +12,13 @@ class PasskeyConfirmationResponse extends LoginResponse implements PasskeyConfir
 {
     public function toResponse($request): Response
     {
-        $redirect = redirect()->intended($this->highestAreaUrl());
+        if (! $request->wantsJson()) {
+            return redirect()->intended($this->highestAreaUrl());
+        }
 
-        return $request->wantsJson()
-            ? new JsonResponse(['redirect' => $redirect->getTargetUrl()], 200)
-            : $redirect;
+        // Keep url.intended, because the identity confirmation form redirects there after the passkey check.
+        $intended = session('url.intended');
+
+        return new JsonResponse(['redirect' => is_string($intended) ? $intended : $this->highestAreaUrl()], 200);
     }
 }

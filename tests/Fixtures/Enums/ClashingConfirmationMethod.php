@@ -20,4 +20,9 @@ enum ClashingConfirmationMethod: string implements IsConfirmationMethod
     {
         return 'tests::confirmation-methods.sso';
     }
+
+    public function redirectUrl(): ?string
+    {
+        return null;
+    }
 }

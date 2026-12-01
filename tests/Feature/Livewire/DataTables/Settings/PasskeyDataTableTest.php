@@ -3,12 +3,17 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\IdentityConfirmation;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
 use App\Livewire\DataTables\Settings\PasskeyDataTable;
 use App\Livewire\Settings\PasskeyModal;
 use Filament\Actions\Testing\TestAction;
 use Laravel\Passkeys\Passkey;
 use Livewire\Livewire;
+use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
 beforeEach(function (): void {
     $this->skipUnlessFeature(Feature::Passkeys);
@@ -58,13 +63,37 @@ test('remove deletes the passkey after a recent identity confirmation', function
     $this->assertModelMissing($passkey);
 });
 
-test('remove asks for identity confirmation again and keeps the passkey after the confirmation expires', function (): void {
+test('remove opens the identity confirmation dialog, keeps its own dialog, and keeps the passkey after the confirmation expires', function (): void {
     $passkey = createPasskeyFor($this->user);
     $this->withSession(['auth.password_confirmed_at' => time() - config()->integer('auth.password_timeout') - 1]);
+    $table = Livewire::test(PasskeyDataTable::class);
 
-    Livewire::test(PasskeyDataTable::class)
-        ->callAction(TestAction::make('remove')->table($passkey))
-        ->assertRedirect(route('password.confirm'));
+    $table->callAction(TestAction::make('remove')->table($passkey))
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $table->instance()->getId())
+        ->assertNoRedirect()
+        ->assertActionMounted(TestAction::make('remove')->table($passkey));
+
+    $this->assertModelExists($passkey);
+});
+
+test('remove deletes the passkey after the identity confirmation with no second click', function (): void {
+    $passkey = createPasskeyFor($this->user);
+    $table = Livewire::test(PasskeyDataTable::class)->callAction(TestAction::make('remove')->table($passkey));
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    $table->dispatch(IdentityConfirmationForm::event(), host: $table->instance()->getId())
+        ->assertActionNotMounted();
+
+    $this->assertModelMissing($passkey);
+});
+
+test('a confirmation event that the browser sends without an identity confirmation removes no passkey', function (): void {
+    $passkey = createPasskeyFor($this->user);
+    $table = Livewire::test(PasskeyDataTable::class)->callAction(TestAction::make('remove')->table($passkey));
+
+    $table->dispatch(IdentityConfirmationForm::event(), host: $table->instance()->getId())
+        ->assertActionMounted(TestAction::make('remove')->table($passkey));
 
     $this->assertModelExists($passkey);
 });
@@ -96,4 +125,28 @@ test('a user with an unverified email goes to the verification page instead of t
     Livewire::test(PasskeyDataTable::class)
         ->assertStatus(302)
         ->assertHeader('Location', route('verification.notice'));
+});
+
+test('remove deletes the same passkey after a confirmation outside the app, in a request after the return', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    SsoConfirmationMethod::registerRoute();
+    $passkey = createPasskeyFor($this->user, 'Laptop');
+    $other = createPasskeyFor($this->user, 'Phone');
+    $table = Livewire::test(PasskeyDataTable::class)->callAction(TestAction::make('remove')->table($passkey));
+
+    $table->dispatch(IdentityConfirmationForm::redirectEvent(), host: $table->instance()->getId(), method: 'sso')
+        ->assertRedirect(route('sso.confirm'));
+
+    SsoConfirmationMethod::returnTo($table->snapshot['memo']['path']);
+
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    $returned = Livewire::test(PasskeyDataTable::class);
+
+    $this->assertModelExists($passkey);
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId())->assertActionNotMounted();
+
+    $this->assertModelMissing($passkey);
+    $this->assertModelExists($other);
 });

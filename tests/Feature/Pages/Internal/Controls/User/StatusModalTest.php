@@ -3,15 +3,19 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
-use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\IdentityConfirmation;
 use App\Domain\User\Support\Impersonation;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
 use App\Livewire\Pages\Internal\Controls\User\Show;
 use App\Livewire\Pages\Internal\Controls\User\StatusModal;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -80,21 +84,83 @@ test('staff without a password deactivate and activate a user after identity con
     expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
-test('the modal asks for identity confirmation before it opens', function (): void {
+test('the modal opens without an identity confirmation', function (): void {
     Livewire::test(StatusModal::class, ['user' => User::factory()->create()])
         ->call('show')
-        ->assertRedirect(route('password.confirm'))
-        ->assertSet('showing', false);
+        ->assertNotDispatched('show')
+        ->assertNoRedirect()
+        ->assertSet('showing', true);
 });
 
 test('the identity confirmation check runs before the reason is validated', function (): void {
     $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])->call('show');
 
-    Livewire::test(StatusModal::class, ['user' => $user])
-        ->set('reason', '')
+    $modal->set('reason', '')
         ->call('deactivate')
-        ->assertRedirect(route('password.confirm'))
-        ->assertHasNoErrors();
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $modal->instance()->getId())
+        ->assertNoRedirect()
+        ->assertHasNoErrors()
+        ->assertSet('showing', true);
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('the deactivation runs after the identity confirmation with no second click', function (): void {
+    $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])
+        ->call('show')
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate');
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    $modal->dispatch(IdentityConfirmationForm::event(), host: $modal->instance()->getId())
+        ->assertHasNoErrors()
+        ->assertSet('showing', false)
+        ->assertDispatchedTo(Show::class, 'refresh');
+
+    expect($user->fresh()->status)->toBe(UserStatus::Deactivated)
+        ->and($user->fresh()->deactivation_reason)->toBe('Left the organization.');
+});
+
+test('the activation runs after the identity confirmation with no second click', function (): void {
+    $user = User::factory()->deactivated()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])->call('show')->call('activate');
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    $modal->dispatch(IdentityConfirmationForm::event(), host: $modal->instance()->getId())
+        ->assertSet('showing', false);
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('a confirmation event that the browser sends without an identity confirmation changes no status', function (): void {
+    $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])
+        ->call('show')
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate');
+
+    $modal->dispatch(IdentityConfirmationForm::event(), host: $modal->instance()->getId())
+        ->assertSet('showing', true);
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('the status change after the identity confirmation checks the permission again', function (): void {
+    $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])
+        ->call('show')
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate');
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+    revokePermissions($this->actor, 'internal.controls.users.update-status');
+
+    $modal->dispatch(IdentityConfirmationForm::event(), host: $modal->instance()->getId())
+        ->assertForbidden();
 
     expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
@@ -107,26 +173,16 @@ test('an expired identity confirmation deactivates and activates nothing', funct
     Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')
         ->call('deactivate')
-        ->assertRedirect(route('password.confirm'));
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show')
+        ->assertNoRedirect();
 
     Livewire::test(StatusModal::class, ['user' => $deactivated])
         ->call('activate')
-        ->assertRedirect(route('password.confirm'));
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show')
+        ->assertNoRedirect();
 
     expect($user->fresh()->status)->toBe(UserStatus::Active)
         ->and($deactivated->fresh()->status)->toBe(UserStatus::Deactivated);
-});
-
-test('after identity confirmation staff come back to the same user page', function (): void {
-    grantPermissions($this->actor, 'internal.controls.roles.view');
-    $role = Role::query()->create(['name' => 'editor']);
-    $user = User::factory()->create();
-    $url = route('internal.controls.roles.users.show', [$role, $user]);
-    $page = $this->get($url)->assertOk();
-
-    callLivewireAction($page, 'pages.internal.controls.user.status-modal', 'show')->assertOk();
-
-    expect(session('url.intended'))->toBe($url);
 });
 
 test('the modal asks for a reason only to deactivate', function (): void {
@@ -180,7 +236,8 @@ test('during an impersonation the modal asks the impersonator for identity confi
     Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')
         ->call('deactivate')
-        ->assertRedirect(route('password.confirm'));
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show')
+        ->assertNoRedirect();
 
     expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
@@ -256,3 +313,70 @@ test('the browser cannot change the user of the modal', function (): void {
     Livewire::test(StatusModal::class, ['user' => User::factory()->create()])
         ->set('user', $this->actor->id);
 })->throws(CannotUpdateLockedPropertyException::class);
+
+test('the deactivation runs with the same reason after a confirmation outside the app in a request after the return', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    SsoConfirmationMethod::registerRoute();
+    $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])
+        ->call('show')
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate');
+
+    $modal->dispatch(IdentityConfirmationForm::redirectEvent(), host: $modal->instance()->getId(), method: 'sso')
+        ->assertRedirect(route('sso.confirm'));
+
+    SsoConfirmationMethod::returnTo($modal->snapshot['memo']['path']);
+
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    $returned = Livewire::test(StatusModal::class, ['user' => $user])->assertSet('reason', '');
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId())
+        ->assertHasNoErrors()
+        ->assertSet('showing', false)
+        ->assertDispatchedTo(Show::class, 'refresh');
+
+    expect($user->fresh()->status)->toBe(UserStatus::Deactivated)
+        ->and($user->fresh()->deactivation_reason)->toBe('Left the organization.');
+});
+
+test('the status change after a confirmation outside the app checks the permission again', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    SsoConfirmationMethod::registerRoute();
+    $user = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])->call('show')->set('reason', 'Left the organization.')->call('deactivate');
+    $modal->dispatch(IdentityConfirmationForm::redirectEvent(), host: $modal->instance()->getId(), method: 'sso');
+    SsoConfirmationMethod::returnTo($modal->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    revokePermissions($this->actor, 'internal.controls.users.update-status');
+
+    $returned = Livewire::test(StatusModal::class, ['user' => $user]);
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId())->assertForbidden();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('a deactivation kept on the page of one user does not run on the page of another user and is dropped there', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    SsoConfirmationMethod::registerRoute();
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $modal = Livewire::test(StatusModal::class, ['user' => $user])->call('show')->set('reason', 'Left the organization.')->call('deactivate');
+    $modal->dispatch(IdentityConfirmationForm::redirectEvent(), host: $modal->instance()->getId(), method: 'sso');
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    SsoConfirmationMethod::returnTo('internal/controls/users/'.$other->id);
+    $elsewhere = Livewire::test(StatusModal::class, ['user' => $other])->assertNoJs();
+
+    $elsewhere->call('resumeConfirmedAction', $elsewhere->instance()->getId())->assertSet('showing', false);
+
+    SsoConfirmationMethod::returnTo($modal->snapshot['memo']['path']);
+    Livewire::test(StatusModal::class, ['user' => $user])->assertNoJs();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active)
+        ->and($other->fresh()->status)->toBe(UserStatus::Active);
+});

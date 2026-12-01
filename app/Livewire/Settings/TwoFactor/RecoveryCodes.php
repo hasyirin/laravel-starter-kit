@@ -34,7 +34,7 @@ class RecoveryCodes extends Component
      */
     public function regenerate(): void
     {
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 

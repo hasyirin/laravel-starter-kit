@@ -12,4 +12,6 @@ interface IsConfirmationMethod extends BackedEnum
     public function available(User $person): bool;
 
     public function view(): string;
+
+    public function redirectUrl(): ?string;
 }

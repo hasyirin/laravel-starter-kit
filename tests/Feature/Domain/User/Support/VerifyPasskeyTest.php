@@ -289,3 +289,17 @@ test('a passkey confirmation is refused during impersonation and records nothing
     expect(IdentityConfirmation::confirmed())->toBeFalse()
         ->and($passkey->fresh()?->last_used_at)->toBeNull();
 });
+
+test('a passkey confirmation by JSON answers with the intended page and keeps it in the session for the confirmation form', function (): void {
+    $user = User::factory()->create();
+    $key = passkeySigningKey();
+    storeSigningPasskey($user, $key, 'credential-1');
+    $this->actingAs($user)->withSession(['url.intended' => route('settings', ['tab' => 'security'])]);
+    $challenge = passkeyChallenge('passkey.confirm-options');
+
+    $this->postJson(route('passkey.confirm'), passkeyAssertion('credential-1', $key, $challenge))
+        ->assertSuccessful()
+        ->assertExactJson(['redirect' => route('settings', ['tab' => 'security'])]);
+
+    expect(session('url.intended'))->toBe(route('settings', ['tab' => 'security']));
+});

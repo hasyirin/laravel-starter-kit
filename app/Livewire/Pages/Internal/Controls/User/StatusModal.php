@@ -13,7 +13,6 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
-use Livewire\Livewire;
 
 class StatusModal extends Modal
 {
@@ -29,10 +28,6 @@ class StatusModal extends Modal
     {
         $this->authorizeChange();
 
-        if (! $this->identityConfirmed()) {
-            return;
-        }
-
         $this->reset('reason');
 
         parent::show();
@@ -42,7 +37,7 @@ class StatusModal extends Modal
     {
         $actor = $this->authorizeChange();
 
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
@@ -57,13 +52,31 @@ class StatusModal extends Modal
     {
         $actor = $this->authorizeChange();
 
-        if (! $this->identityConfirmed()) {
+        if (! $this->identityConfirmed(__FUNCTION__)) {
             return;
         }
 
         ActivateUser::make()->execute($actor, $this->user);
 
         $this->finish((string) __('user/users.activation.done'));
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    protected function confirmationState(string $action): array
+    {
+        return ['reason' => $this->reason];
+    }
+
+    /**
+     * @param  array<mixed>  $state
+     */
+    protected function restoreConfirmationState(string $action, array $state): void
+    {
+        $this->show();
+
+        $this->reason = is_string($state['reason'] ?? null) ? $state['reason'] : '';
     }
 
     private function authorizeChange(): User
@@ -87,11 +100,6 @@ class StatusModal extends Modal
         Flux::toast(variant: 'success', text: $message);
 
         $this->dispatch('refresh')->to(Show::class);
-    }
-
-    protected function confirmationReturnUrl(): string
-    {
-        return Livewire::originalUrl();
     }
 
     public function render(): View

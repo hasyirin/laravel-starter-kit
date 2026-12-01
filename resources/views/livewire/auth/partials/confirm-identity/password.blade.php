@@ -1,11 +1,11 @@
-<form method="POST" action="{{ route('password.confirm.store') }}" class="flex flex-col gap-6">
-    @csrf
-
+<form wire:submit="confirmPassword" class="flex flex-col gap-6">
     <x-input.password
+        wire:model="password"
         name="password"
         :label="__('common/inputs.password')"
         required
         autocomplete="current-password"
+        :autofocus="$autofocus ?? false"
         :placeholder="__('common/inputs.password')"
     />
 

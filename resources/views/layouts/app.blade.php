@@ -22,6 +22,8 @@
             </flux:toast.group>
         @endpersist
 
+        <livewire:auth.identity-confirmation-modal />
+
         @livewire('notifications')
 
         @filamentScripts

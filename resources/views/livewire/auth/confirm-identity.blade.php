@@ -4,14 +4,6 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        @forelse($methods as $method)
-            @unless($loop->first)
-                <flux:separator :text="__('auth/confirm-identity.separator')" />
-            @endunless
-
-            @include($method->view(), ['method' => $method])
-        @empty
-            <flux:text class="text-center">{{ __('auth/confirm-identity.none') }}</flux:text>
-        @endforelse
+        <livewire:auth.identity-confirmation-form :$method />
     </div>
 </x-layouts::auth>

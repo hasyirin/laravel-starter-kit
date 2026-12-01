@@ -528,4 +528,4 @@ A seeder that `DatabaseSeeder` or `UpdateSeeder` runs in production must not use
 
 `DatabaseSeeder` uses the `Illuminate\Database\Console\Seeds\WithoutModelEvents` trait, so the demo seeders run with model events off. Model observers and model event listeners do not run while they seed.
 
-To run a demo seeder that you added after the install, run `php artisan db:seed --class=` with the class name.
+To run a demo seeder that you added after the install, run `php artisan db:seed --class=` with the class name. This run does not go through `DatabaseSeeder`, so model events are on unless the seeder itself uses `Illuminate\Database\Console\Seeds\WithoutModelEvents`.

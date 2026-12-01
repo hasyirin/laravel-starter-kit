@@ -2,6 +2,43 @@
 
 Horizon runs the queue workers of the app. It must run all the time, so a process monitor keeps it running. Supervisor starts Horizon when the server starts, and starts it again when it stops.
 
+## Horizon Queues
+
+`config/horizon.php` defines four supervisors. Each works one queue on its own connection from `config/queue.php`.
+
+| Supervisor | Connection | Queue | Processes (production / other) | Timeout | Tries | Memory | Nice |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| supervisor-default | redis | default | 1 to 10 / 1 to 3 | 60 seconds | 3 | 128 MB | 0 |
+| supervisor-media | redis-media | media | 2 / 1 | 600 seconds | 1 | 512 MB | 10 |
+| supervisor-audit | redis-audit | audit | 1 / 1 | 300 seconds | 3 | 256 MB | 10 |
+| supervisor-mail | redis-mail | mail | 1 / 1 | 120 seconds | 4 | 256 MB | 0 |
+
+The default supervisor tries a job 3 times, 10 and 60 seconds apart. The audit supervisor waits 60 and 300 seconds. A higher nice value gives a lower CPU priority.
+
+Each environment variable below sends one kind of job to a connection:
+
+| Variable | Jobs |
+| --- | --- |
+| `MEDIA_QUEUE_CONNECTION` | Media library conversions |
+| `AUDIT_QUEUE_CONNECTION` | `ApplyAuditLogRetention` |
+| `API_LOG_QUEUE_CONNECTION` | `ApplyApiLogRetention` |
+| `SIGN_IN_LOG_QUEUE_CONNECTION` | `ApplySignInLogRetention` |
+| `MESSAGE_LOG_QUEUE_CONNECTION` | `ApplyMessageLogRetention` |
+| `MAIL_QUEUE_CONNECTION` | Emails, and the resend of an email |
+
+`.env.example` sends the media jobs to redis-media, the mail jobs to redis-mail, and the four retention jobs to redis-audit. Other jobs use `QUEUE_CONNECTION`.
+
+These rules apply:
+
+- A job that must not run twice sets `$tries` to 1.
+- The audit supervisor runs 1 process, so two retention runs never overlap.
+- Workers restart every hour. Default workers also restart after 1,000 jobs.
+- An environment without its own entry in `config/horizon.php`, such as staging, uses the `*` entry.
+- Keep the timeout of each supervisor below the `retry_after` of its connection, or a job can run twice. A test checks this.
+- Horizon keeps 24 hours of metrics.
+
+The dashboard is at `/system/horizon` and needs the `system.horizon.view` permission. See [Horizon](routing.md#horizon).
+
 ## How Supervisor Runs on a Server
 
 A server runs one Supervisor service. Other apps on the server can use the same service.

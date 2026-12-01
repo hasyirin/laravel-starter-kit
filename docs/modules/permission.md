@@ -1,6 +1,21 @@
 # Permissions
 
-The app checks access with permissions, and roles group permissions. A user gets the roles and permissions of their active profile, plus any given to the user directly. See **Profiles** in the README.
+The app checks access with permissions, and a role is a set of permissions. See [Profiles](#profiles) for where a user gets them.
+
+## Profiles
+
+A profile (`App\Domain\User\Models\Profile`) records the placement (organization, department, position, and branch), roles, and permissions of a user. A user can have many profiles, and the newest one is active.
+
+A user has the roles and permissions of their active profile, plus any given to the user directly. The checks and lists on a user, such as `hasRole()` and `getPermissionNames()`, count both. The `role()` and `permission()` query scopes count both too.
+
+The kit itself gives access only through profiles. So its user pages do not show a direct grant, and its audit log does not record one. See [kit ADR-0007](../adr/kit/0007-access-comes-from-the-active-profile-and-direct-grants.md).
+
+Profiles are snapshots. You cannot update or delete a profile. To change any of its values, create a new profile. See [kit ADR-0002](../adr/kit/0002-profiles-are-append-only-snapshots.md) and [kit ADR-0003](../adr/kit/0003-user-is-the-actor-with-a-profile-snapshot.md).
+
+- `withEndedAt()` adds `ended_at`, the creation time of the next profile of the user.
+- The department and the branch must belong to the organization of the profile. The position must belong to the organization and to the department.
+- Give a profile its roles and permissions before its first save, because they cannot change after that.
+- You cannot delete a role that a profile has.
 
 ## Add a Permission
 
@@ -12,7 +27,7 @@ The app checks access with permissions, and roles group permissions. A user gets
 
 Add the role to `RoleSeeder::data()`, or to the `data()` method of a seeder that extends `RoleSeeder`. Add a new role seeder to `system.update_seeders` in `config/system.php`, so that each update and the first install run it. `php artisan docs:generate` runs every seeder that extends `RoleSeeder`, so the permission matrix shows its roles. It finds them in each Seeders folder under `app/` and in `database/seeders`. Each role lists permission patterns and exceptions, and `*` matches any text. `RoleSeeder` only adds permissions to a role, so the changes that people make in production stay.
 
-The seeders create system roles. Nobody can rename or delete a system role.
+The seeders create the system roles (`roles.is_system`). Nobody can rename or delete a system role.
 
 ## Bypass
 

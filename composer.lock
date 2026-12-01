@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "78703f8242ed6c3c6da79a3ce9f35bfe",
+    "content-hash": "5147d7c36d376f014b33de0f68854b43",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2397,16 +2397,16 @@
         },
         {
             "name": "hasyirin/laravel-running-number",
-            "version": "v3.1.1",
+            "version": "v3.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hasyirin/laravel-running-number.git",
-                "reference": "ff46177286d0fc7b1ee257e8a63413c3e55bf8da"
+                "reference": "cf3fc7a006b7a57227bdf36dd3c39ba0aa1b23e4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hasyirin/laravel-running-number/zipball/ff46177286d0fc7b1ee257e8a63413c3e55bf8da",
-                "reference": "ff46177286d0fc7b1ee257e8a63413c3e55bf8da",
+                "url": "https://api.github.com/repos/hasyirin/laravel-running-number/zipball/cf3fc7a006b7a57227bdf36dd3c39ba0aa1b23e4",
+                "reference": "cf3fc7a006b7a57227bdf36dd3c39ba0aa1b23e4",
                 "shasum": ""
             },
             "require": {
@@ -2464,7 +2464,7 @@
             ],
             "support": {
                 "issues": "https://github.com/hasyirin/laravel-running-number/issues",
-                "source": "https://github.com/hasyirin/laravel-running-number/tree/v3.1.1"
+                "source": "https://github.com/hasyirin/laravel-running-number/tree/v3.1.2"
             },
             "funding": [
                 {
@@ -2472,7 +2472,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-04T20:09:23+00:00"
+            "time": "2026-12-01T07:08:43+00:00",
+            "published-time": "2026-12-01T07:11:18+00:00"
         },
         {
             "name": "kirschbaum-development/eloquent-power-joins",
@@ -18328,8 +18329,12 @@
     "platform": {
         "php": "^8.5",
         "ext-bcmath": "*",
-        "ext-intl": "*"
+        "ext-dom": "*",
+        "ext-gd": "*",
+        "ext-intl": "*",
+        "ext-xml": "*",
+        "ext-zip": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

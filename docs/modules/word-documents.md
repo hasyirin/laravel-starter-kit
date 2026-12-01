@@ -13,6 +13,18 @@ An app that makes PDFs from Word documents needs one of these:
 
 An app that makes only Word files needs neither. An app that does not use Word documents needs neither.
 
+If the app uses the soffice engine, install LibreOffice. On Debian or Ubuntu, install the package libreoffice-writer-nogui. CI installs the same package. The scripts in `deploy/` do not install it.
+
+```bash
+sudo apt install libreoffice-writer-nogui
+```
+
+On macOS, run `brew install --cask libreoffice`. Then set `WORD_SOFFICE_BINARY` to the soffice file inside the LibreOffice app:
+
+```dotenv
+WORD_SOFFICE_BINARY=/Applications/LibreOffice.app/Contents/MacOS/soffice
+```
+
 ## Make a Word Template
 
 Keep the Word templates in the folder resources/templates. Make the folder when the app needs it.

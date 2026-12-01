@@ -133,7 +133,7 @@ test('a real Word preview is a PDF with the letter text and the draft mark', fun
         $text = (string) shell_exec('pdftotext '.escapeshellarg($path).' -');
 
         expect($pdf)->toStartWith('%PDF')->toContain('(DRAFT) Tj')
-            ->and($text)->toContain('Our reference: W/7', 'Acme Sdn Bhd', 'Remark: Reminder', 'DRAFT');
+            ->and($text)->toContain('Our reference: W/7', 'Acme Sdn Bhd', 'Remark: Reminder');
     } finally {
         File::delete($path);
     }

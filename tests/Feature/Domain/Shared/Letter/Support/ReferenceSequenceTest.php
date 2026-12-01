@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Letter\Support\ReferenceSequence;
+use Carbon\CarbonImmutable;
 use Hasyirin\RunningNumber\Contracts\RunningNumber as RunningNumberContract;
 use Hasyirin\RunningNumber\Enums\ResetInterval;
 use Hasyirin\RunningNumber\Enums\UndoMode;
 use Hasyirin\RunningNumber\Models\RunningNumber;
 use Hasyirin\RunningNumber\Models\RunningNumberUndo;
+use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\Support\NumberedNoticeLetter;
 use Tests\Fixtures\Support\YearlyNoticeLetter;
 
@@ -121,4 +123,31 @@ test('a sequence with other settings is registered again with recorded undos and
 
     expect($row->reset_interval)->toBe(ResetInterval::YEARLY)
         ->and($row->undo_mode)->toBe(UndoMode::RECORD);
+});
+
+test('a yearly reset happens once when the app time zone is not UTC on PostgreSQL', function (): void {
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('This rule needs PostgreSQL: SQLite stores no time zone.');
+    }
+
+    $previous = date_default_timezone_get();
+
+    config(['app.timezone' => 'Asia/Kuala_Lumpur', 'system.timezone' => 'Asia/Kuala_Lumpur']);
+    date_default_timezone_set('Asia/Kuala_Lumpur');
+    DB::statement("SET TIME ZONE 'Asia/Kuala_Lumpur'");
+
+    try {
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 00:30:00', 'Asia/Kuala_Lumpur'));
+        $sequence = ReferenceSequence::for(new YearlyNoticeLetter, 'yearly:1');
+        $first = $sequence->next();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 01:00:00', 'Asia/Kuala_Lumpur'));
+        $second = $sequence->next();
+
+        expect($first)->toBe(['number' => 1, 'cycle' => 1])
+            ->and($second)->toBe(['number' => 2, 'cycle' => 1]);
+    } finally {
+        date_default_timezone_set($previous);
+        DB::statement("SET TIME ZONE '{$previous}'");
+    }
 });

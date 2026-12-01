@@ -62,11 +62,17 @@ Put page tests in `tests/Feature/Pages/`. The internal and system areas have the
 ## Give Access
 
 - `config/system.php` defines `internal.access` and `system.access`. `PermissionSeeder` creates them.
-- A user gets their permissions from their active profile, and from roles and permissions given to the user directly. See **Profiles** in the README.
+- A user gets their permissions from their active profile, and from roles and permissions given to the user directly. See [Profiles](modules/permission.md#profiles).
 - The two areas are separate. `system.access` does not open the internal area, so give both permissions to a user who needs both areas.
 - The `system-admin` role has the `bypass-authorization` permission. Its users pass every check, so they can open both areas.
 - `internal.controls.users.update-status` lets a user deactivate and activate other users. A user cannot change their own status. A user without `bypass-authorization` cannot change the status of a user with it.
 - Other permissions control the parts of each area. The roles, users, organizations, and geography pages use `internal.controls.roles.*`, `internal.controls.users.*`, `internal.controls.organizations.*`, and `internal.controls.geography.*`. Horizon uses `system.horizon.view`. The API client pages use `system.api-clients.*`. The API log uses `system.logs.api.view`, and the sign-in log uses `system.logs.sign-ins.view`.
+
+## Deactivation
+
+Staff with `internal.controls.users.update-status` deactivate and activate a user on the internal user page. To deactivate a user, staff give a reason and confirm their identity. To activate a user, they confirm their identity. See [Identity Confirmation](identity-confirmation.md).
+
+A deactivated user cannot sign in and gets no password reset. For the permission rule and the bypass rule, see [Give Access](#give-access). For the sessions, see [Routes and Access Areas](#routes-and-access-areas) and [Sessions](sessions.md).
 
 ## After Login
 

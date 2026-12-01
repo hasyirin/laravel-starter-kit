@@ -156,7 +156,13 @@ A model that gets messages uses `RoutesResentMessages`, as `User` does. A resend
 
 ## Intercept
 
-The intercept is off by default. `MAIL_INTERCEPT=true` turns it on outside production, for email and for SMS. It then sends each email and SMS to the signed-in user, not to the recipient. The row keeps the real recipient, and it shows the address or number that got the message as "Intercepted to". If the intercept drops a message from a notification class, the message gets a failed row. See the Intercept bullet in the [README](../README.md) and [SMS](sms.md#intercept).
+The intercept is off by default. `MAIL_INTERCEPT=true` turns it on outside production, for email and for SMS. It then sends each email and SMS to the signed-in user, not to the recipient. The row keeps the real recipient, and it shows the address or number that got the message as "Intercepted to". If the intercept drops a message from a notification class, the message gets a failed row. See [SMS](sms.md#intercept) for the SMS rules.
+
+These rules apply to an email:
+
+- If no user is signed in, the email goes to `MAIL_INTERCEPT_ADDRESS`. If that value is empty, the app drops the email.
+- A queued email goes to the user who was signed in when the app queued it.
+- During impersonation, the email goes to the impersonator.
 
 ## Retention
 

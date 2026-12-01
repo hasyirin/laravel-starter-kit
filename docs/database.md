@@ -509,6 +509,18 @@ These polymorphic column pairs can point to any table, so the diagram draws no l
 
 <!-- /generated:erd -->
 
+## Audit Log Retention
+
+The app keeps every audit entry by default. To delete old entries, set `AUDIT_RETENTION_DAYS` to the number of days to keep. If the value is empty, the app keeps all entries. If the value is not a whole number of 1 or more, the job keeps every entry and logs a warning.
+
+Each day, `ApplyAuditLogRetention` writes the older entries to a JSONL file in the folder audit-log. The file goes on the `AUDIT_ARCHIVE_DISK` disk, which is `local` by default. Then the job deletes those entries from the table. If it cannot write the file, it deletes nothing.
+
+One run moves at most 50,000 entries. If more are left, the job queues itself again with the same cutoff, so a large backlog clears in short runs.
+
+On a server that loses its files on each deploy, set `AUDIT_ARCHIVE_DISK` to a disk that keeps them, such as S3.
+
+The audit log buffer must stay off. See [Action Classes](actions.md#transactions).
+
 ## Geography Data
 
 `GeographySeeder` fills the geography tables from the bundled data. It runs `address:seed`, and `db:seed` runs `GeographySeeder`.
@@ -517,6 +529,12 @@ Do not run `GeographySeeder`, `db:seed`, or `address:seed` after a deploy. The s
 
 - An edited name goes back to the bundled name. So does the alpha-2 code of a country.
 - An edited code, or an edited city name, makes a second row with the bundled key. The seed also adds all the bundled records below that row again.
+
+## Update Data
+
+`UpdateSeeder` seeds the permissions, then the roles, then the classes in `system.update_seeders`. To seed project data on each update, add the class to `system.update_seeders` in `config/system.php`.
+
+`deploy/update.sh` runs the seeders from the pulled code, so a seeder that you add in a release runs in that update. The first install also runs them, through `DatabaseSeeder`. Do not add `GeographySeeder` to `system.update_seeders`. See [Geography Data](#geography-data).
 
 ## Demo Data
 

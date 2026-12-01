@@ -1,6 +1,6 @@
 # Identity Confirmation
 
-Identity confirmation is proof, shortly before a sensitive action, that the person at the browser is the user of the session. A confirmation method is a way to give it. The [glossary](../GLOSSARY.md#identity-confirmation) defines both terms. See [kit ADR-0029](adr/kit/0029-identity-confirmation-records-its-method.md).
+Identity confirmation is proof, shortly before a sensitive action, that the person at the browser is the user of the session. A confirmation method is a way to give it. The [glossary](../GLOSSARY.md) defines both terms. See [kit ADR-0029](adr/kit/0029-identity-confirmation-records-its-method.md).
 
 ## Where the Kit Asks for It
 

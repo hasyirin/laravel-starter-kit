@@ -233,7 +233,7 @@ public function reference(int $number, Letter $letter): string
 - The app does not release an override number.
 - Two printers at the same time get two numbers. The count is locked in a transaction. SQLite ignores the lock, so test the lock on PostgreSQL.
 - If Chrome fails after the number is given, the letter keeps its number. A retry uses it.
-- `app.timezone` must stay `UTC`. The running number package stores `last_reset_at` with it. The resets use `system.timezone`.
+- The resets use `system.timezone`.
 
 ## Letterheads
 
@@ -487,7 +487,6 @@ Each server needs Node, Puppeteer, and Chrome 131 or later. Chrome 131 supports 
 - Set `LARAVEL_PDF_NO_SANDBOX` to true when Chrome runs as root or in a container.
 - Install a font package on each server, for example `apt install fonts-liberation`. Chrome uses it for a character that the bundled letter fonts do not have. Without it, Chrome prints empty boxes for those characters. `fonts-liberation` holds Latin, Greek, and Cyrillic. For symbols or another script, install a package that holds them.
 - Run `bun run build` before the first render. The letter page reads the built `resources/css/letter.css`.
-- Keep `app.timezone` at `UTC`.
 - CI needs `poppler-utils` for the tests that read PDF text. `.github/workflows/tests.yml` installs it.
 
 `RenderPdf` starts Chrome with the option `--font-render-hinting=none`. Without it, the headless Chrome on Linux puts each character on a whole pixel. The width of a line then differs from macOS, and a PDF reader can split a word into parts. With it, the character positions on Linux and on macOS are the same. An app that changes the PDF driver must set the same option in the new driver.
@@ -814,6 +813,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a released number after the cycle ended but before the next number records nothing
 - releasing a number of an unknown sequence does nothing
 - a sequence with other settings is registered again with recorded undos and its reset
+- a yearly reset happens once when the app time zone is not UTC on PostgreSQL
 
 <!-- /generated:test-rules -->
 

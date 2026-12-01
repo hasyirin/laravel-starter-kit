@@ -4,6 +4,24 @@ The app shows its text in English or in Malay. Each user picks a language, and a
 
 The language is not the locale. The language sets the words. The locale (`users.locale`, `system.locales`) sets the format of dates and times. A user can read Malay text with English dates. See [kit ADR-0017](adr/kit/0017-language-is-separate-from-locale.md).
 
+## Time Zones and Locales
+
+The app keeps times in its own time zone, `app.timezone`. It is UTC by default. PostgreSQL stores times as `timestamptz`, and the `pgsql` connection uses the same time zone. So another `app.timezone` keeps working.
+
+Pick a time zone without daylight saving. Times travel without an offset, so the hour that repeats when the clocks go back is ambiguous. Kit models read dates in the named zone of the app, so date math across daylight saving stays right.
+
+Scheduled tasks run on the clock of `system.timezone`.
+
+Each user has a time zone, a language, and a locale (`users.timezone`, `users.language`, `users.locale`). When a user has no time zone or locale yet, the app fills it from the browser. The browser locale must be in `system.locales`. Users change them in the Preferences tab of the settings page.
+
+`config/system.php` sets the defaults and the lists:
+
+- `system.timezone` is the default time zone.
+- `system.locale` is the default locale.
+- `system.locales` lists the locales that users can pick.
+
+`<x-input.datetime>` shows times in the time zone of the user. `App\Domain\User\Support\Preferences` formats dates and times for the user with the formats of their locale.
+
 ## How the App Chooses the Language
 
 `App\Http\Middleware\ResolveUserPreferences` sets the language of each web request. It takes the first of these that the app lists:

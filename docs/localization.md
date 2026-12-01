@@ -48,7 +48,13 @@ Put each text in a PHP file under `lang/en`, with a short key, and add the same 
 
 A validation message names its field, for example "The department field is required". The names are in `attributes` of `lang/en/validation.php` and of the same file of every other language. Add each field that a form validates, with its key, such as `department_id`. The names reach every validator, also the Action classes of Fortify.
 
-A form gives its own name only for a key that means another thing in another form, such as `type`. A Livewire form does this in `validationAttributes()`. The audit log also uses these names as labels for the fields of a change.
+A form gives its own name only for a key that means another thing in another form, such as `type`. A Livewire form does this in `validationAttributes()`.
+
+The audit log uses the names in `attributes` as labels for the fields of a change. Each column that the audit log records needs a name there in every language. If a column means nothing to a reader, leave it out of the log with `auditExcludedColumns()` of the model. `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a field name is missing.
+
+## Name the Models in the Audit Log
+
+The audit log names the type of a record, for example "Letter". Each model that the audit log records needs a name in `subjects` of `lang/en/common/audit.php` and of the same file of every other language. `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a subject name is missing.
 
 ## Write Malay
 

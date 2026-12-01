@@ -32,3 +32,8 @@ Add a new key to `lang/en` and to the same file of every other language, such as
 
 ## Name each validated field in validation.attributes
 Give each field that a form validates a name in `attributes` of `lang/en/validation.php` and of every other language, such as `'department_id' => 'department'`. A message then reads "The department field is required", not "The department id field is required". These names reach every validator, also Fortify's Action classes, which are not Livewire. Add `validationAttributes()` to a form, or the `attributes` argument to `validate()`, only when that form needs another name than the rest of the app. Write such a name as it reads inside a sentence, as the names in `attributes` are. Write the first word in lower case. Keep its case if a later letter in it is a capital, as in "SMS" or "MyKad". Keep the case of the other words, for example "allowed IP addresses".
+
+Give each column that the audit log records a name in `attributes` too, in every language. If a column means nothing to a reader, leave it out of the log with `auditExcludedColumns()` of the model. `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a name is missing.
+
+## Name each audited model in common/audit subjects
+Give each model that the audit log records a name in `subjects` of `common/audit.php`, in every language. The audit log shows this name as the type of a record, for example "Letter". `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a name is missing.

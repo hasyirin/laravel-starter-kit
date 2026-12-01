@@ -42,5 +42,7 @@ test('the audit log labels a field with its validation name, with a capital', fu
     'Malay, the country of an address' => ['ms', 'country_id', 'Negara'],
     'Malay, the state of an address' => ['ms', 'state_id', 'Negeri'],
     'Malay, the type of an address' => ['ms', 'type', 'Jenis'],
-    'a field without a name' => ['ms', 'is_owner', 'Is Owner'],
+    'a field without a name' => ['ms', 'unnamed_field', 'Unnamed Field'],
+    'Malay, the owner flag' => ['ms', 'is_owner', 'Pemilik'],
+    'Malay, the profile of a record' => ['ms', 'profile_id', 'Profil'],
 ]);

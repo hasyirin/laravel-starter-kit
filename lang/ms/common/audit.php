@@ -43,6 +43,8 @@ return [
         'country' => 'Negara',
         'department' => 'Jabatan',
         'district' => 'Daerah',
+        'letter' => 'Surat',
+        'letterhead' => 'Kepala surat',
         'organization' => 'Organisasi',
         'position' => 'Jawatan',
         'post_office' => 'Bandar',

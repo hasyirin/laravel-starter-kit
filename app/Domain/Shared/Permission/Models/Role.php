@@ -79,6 +79,14 @@ class Role extends \Spatie\Permission\Models\Role
     }
 
     /**
+     * @return list<string>
+     */
+    protected function auditExcludedColumns(): array
+    {
+        return ['guard_name'];
+    }
+
+    /**
      * @return Attribute<string, never>
      */
     protected function label(): Attribute

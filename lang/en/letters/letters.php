@@ -18,6 +18,7 @@ return [
     'draft' => 'Draft',
     'kept_prints' => 'Kept prints',
     'letter' => 'Letter',
+    'no' => 'No',
     'no_letterhead' => 'No letterhead',
     'organization_required' => 'The signer or the printer needs an organization to get a reference number.',
     'preview' => 'Preview',
@@ -36,4 +37,5 @@ return [
     'type' => 'Letter type',
     'type_letterhead' => 'Letter type letterhead',
     'upload_scan' => 'Upload signed scan',
+    'yes' => 'Yes',
 ];

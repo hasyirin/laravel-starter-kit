@@ -18,6 +18,7 @@ return [
     'draft' => 'Draf',
     'kept_prints' => 'Cetakan tersimpan',
     'letter' => 'Surat',
+    'no' => 'Tidak',
     'no_letterhead' => 'Tiada kepala surat',
     'organization_required' => 'Penandatangan atau pencetak memerlukan organisasi untuk mendapatkan nombor rujukan.',
     'preview' => 'Previu',
@@ -36,4 +37,5 @@ return [
     'type' => 'Jenis surat',
     'type_letterhead' => 'Kepala surat jenis surat',
     'upload_scan' => 'Muat naik surat bertandatangan',
+    'yes' => 'Ya',
 ];

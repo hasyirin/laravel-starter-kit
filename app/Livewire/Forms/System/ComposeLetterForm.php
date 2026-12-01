@@ -60,7 +60,7 @@ class ComposeLetterForm extends Form
             'reference_number' => ['nullable', 'string', 'max:255'],
             'date' => ['nullable', 'date'],
             'signer_id' => ['nullable', 'integer', Rule::in(array_keys($this->signers()))],
-            ...$this->copyRowRules(true),
+            ...$this->copyRowRules($this->letterType()?->offersCarbonCopies() ?? true),
             'with_letterhead' => ['boolean'],
             'computer_signed' => ['boolean'],
         ];
@@ -177,7 +177,7 @@ class ComposeLetterForm extends Form
             sequenceNumber: null,
             date: $this->date,
             signer: $this->signer($type),
-            carbonCopies: $this->copiesFromRows($this->carbon_copies),
+            carbonCopies: $type->offersCarbonCopies() ? $this->copiesFromRows($this->carbon_copies) : [],
             withLetterhead: $type->offersLetterhead() && $this->with_letterhead,
             computerSigned: $type->offersComputerSigned() && $this->computer_signed,
         );

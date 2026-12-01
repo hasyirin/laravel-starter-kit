@@ -108,6 +108,14 @@ final class WordTemplate
         return $this;
     }
 
+    /**
+     * @return list<string>
+     */
+    public function places(): array
+    {
+        return $this->processor->places();
+    }
+
     public function fill(string $name): WordFile
     {
         throw_if($this->filled, LogicException::class, 'The Word template is already filled. Open it again to fill another Word document.');

@@ -8,6 +8,7 @@ use App\Domain\Shared\Organization\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
+use Tests\Fixtures\Support\MalayNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\RemarkNoticeLetter;
@@ -66,6 +67,7 @@ it('has safe defaults', function (): void {
         ->and($type->locale())->toBe(config('system.locale'))
         ->and($type->signer())->toBe(SignerRequirement::Optional)
         ->and($type->keepsPrints())->toBeFalse()
+        ->and($type->offersCarbonCopies())->toBeTrue()
         ->and($type->offersLetterhead())->toBeTrue()
         ->and($type->offersComputerSigned())->toBeFalse()
         ->and($type->lockedFields())->toBeEmpty()
@@ -106,3 +108,13 @@ it('names a group member by its label when a value fails its rule', function ():
 
     expect(labelledLetterDataErrors($organization, $this->date)['works.contractor'])->toBe(['Medan contractor name tidak boleh melebihi 255 aksara.']);
 });
+
+test('a letter type formats a date in its format and locale', function (string $type, string $expected): void {
+    config()->set('system.locale', 'en');
+    config()->set('system.letters.types', ['notice' => NoticeLetter::class, 'malay' => MalayNoticeLetter::class]);
+
+    expect(resolve($type)->letterDate(CarbonImmutable::parse('2026-03-01')))->toBe($expected);
+})->with([
+    'English' => [NoticeLetter::class, '1 March 2026'],
+    'Malay' => [MalayNoticeLetter::class, '1 Mac 2026'],
+]);

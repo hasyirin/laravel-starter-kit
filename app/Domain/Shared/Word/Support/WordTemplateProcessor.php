@@ -25,4 +25,14 @@ final class WordTemplateProcessor extends TemplateProcessor
     {
         return $this->zip()->locateName($this->getMainPartName()) !== false;
     }
+
+    /**
+     * @return list<string>
+     */
+    public function places(): array
+    {
+        return array_values(collect([$this->tempDocumentMainPart, ...$this->tempDocumentHeaders, ...$this->tempDocumentFooters])
+            ->flatMap(fn (string $part): array => $this->getVariablesForPart($part))
+            ->all());
+    }
 }

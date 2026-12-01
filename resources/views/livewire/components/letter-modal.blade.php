@@ -47,13 +47,15 @@
                         />
                     @endif
 
-                    <x-letter.copy-fields
-                        prefix="form.carbon_copies"
-                        :rows="$form->carbon_copies"
-                        :organizations="$this->organizations"
-                        :departments="$this->departments"
-                        :disabled="! $this->editable('carbon_copies')"
-                    />
+                    @if($this->letterType->offersCarbonCopies())
+                        <x-letter.copy-fields
+                            prefix="form.carbon_copies"
+                            :rows="$form->carbon_copies"
+                            :organizations="$this->organizations"
+                            :departments="$this->departments"
+                            :disabled="! $this->editable('carbon_copies')"
+                        />
+                    @endif
 
                     @if($this->letterType->offersLetterhead())
                         <x-switch

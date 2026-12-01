@@ -37,6 +37,8 @@ use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedPrintedLetter;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
+use Tests\Fixtures\Support\WordNoticeLetter;
+use Tests\Fixtures\Word\FakeWordEngine;
 
 beforeEach(function (): void {
     Schema::create('crests', function (Blueprint $table): void {
@@ -55,6 +57,7 @@ beforeEach(function (): void {
         'numbered' => NumberedPrintedLetter::class,
         'crest' => CrestLetter::class,
         'labelled' => LabelledFieldsNoticeLetter::class,
+        'word' => WordNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create(['name' => 'Acme Sdn Bhd']);
     $this->actor = User::factory()->create();
@@ -337,4 +340,28 @@ test('a wrong table column value is named by the label of the column, without a 
     app()->setLocale('ms');
 
     expect(manualErrors(noticeData(), ['remark' => 'x', 'lines' => [['amount' => 'abc']]])['extra.lines.0.amount'])->toBe(['Medan unit price mesti nombor.']);
+});
+
+test('a manual Word print writes its audit entry, logs no letterhead, and has no draft mark', function (): void {
+    $engine = FakeWordEngine::bind();
+    Letterhead::factory()->for($this->organization)->create();
+    $data = new WordNoticeLetter()->data($this->organization, CarbonImmutable::parse('2026-03-01'));
+
+    $file = printManual('word', $data, ['remark' => 'Reminder'], new PrintDetails('REF-9', null, CarbonImmutable::parse('2026-03-10'), null, [], true, false), source: $this->organization);
+
+    $entry = manualEntries()->sole();
+    expect($file->content)->toBe($engine->output)
+        ->and($engine->lastText())->toContain('Our reference: REF-9', 'Acme Sdn Bhd', 'Remark: Reminder')
+        ->and(data_get($entry->properties, 'type'))->toBe('word')
+        ->and(data_get($entry->properties, 'details.letterhead'))->toBeNull();
+});
+
+test('a manual Word preview writes no audit entry and has the draft mark', function (): void {
+    FakeWordEngine::bind();
+    $data = new WordNoticeLetter()->data($this->organization, CarbonImmutable::parse('2026-03-01'));
+
+    $file = printManual('word', $data, ['remark' => 'Reminder'], preview: true, source: $this->organization);
+
+    expect($file->content)->toContain('(DRAFT) Tj')
+        ->and(manualEntries()->count())->toBe(0);
 });

@@ -22,7 +22,6 @@ use App\Domain\Shared\Letter\Support\PrintDetails;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
-use App\Domain\User\Support\Preferences;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -79,9 +78,7 @@ class PrintManualLetter
             printer: $actor,
         );
 
-        $content = RenderPdf::make()
-            ->execute($type->view(), ['data' => $dataView, 'extra' => $extraView, 'letter' => $view], new Preferences(config()->string('system.timezone'), $type->locale()), draft: $preview)
-            ->generatePdfContent();
+        $content = RenderLetter::make()->execute($type, $dataView, $extraView, $view, draft: $preview);
 
         if (! $preview) {
             $this->log(

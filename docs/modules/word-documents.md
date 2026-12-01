@@ -4,6 +4,8 @@ The kit makes Word documents from Word templates. A Word template is a Word file
 
 A Word document is not a letter. It has no reference number, no signer, and no carbon copies. For a letter, see [Letters](letters.md). Use a Word document when a client gives the form as a Word file.
 
+A letter can also come from a Word template. A Word letter type makes a letter, not a Word document. It has a reference number, a signer, and carbon copies. See [Write a Word Letter Type](letters.md#write-a-word-letter-type).
+
 ## Requirements
 
 An app that makes PDFs from Word documents needs one of these:
@@ -57,9 +59,11 @@ An image place holds the name and the size: `${crest:60:60}`. The app fills it w
 
 The kit example is `tests/Fixtures/Word/example.docx`. It holds these places: `${title}`, `${body}`, `${item}`, `${amount}`, `${note}` with `${/note}`, `${text}`, and `${crest:60:60}`.
 
+The kit example of a Word letter type is `tests/Fixtures/Support/WordNoticeLetter.php`. Its template is `tests/Fixtures/Word/letters/notice.docx`. See [Kit Example](letters.md#kit-example).
+
 ## Fonts
 
-Embed the fonts in the Word template. Without them, the server uses other fonts. Lines and pages can then break in other places.
+Embedding the fonts in the Word template is optional. A template without embedded fonts uses the fonts of the server. Lines and pages can then break in other places on another machine.
 
 In Word:
 
@@ -98,6 +102,7 @@ $file = WordTemplate::open(resource_path('templates/purchase-order.docx'))
 | `rows($place, $rows)`                   | Repeats the table row that holds `$place`, once for each row of values. An empty list removes the row. |
 | `blocks($name, $copies)`                | Repeats the block `$name`, once for each map of values. An empty list removes the block.               |
 | `image($place, $path, $width, $height)` | Fills an image place. The path must be a local file. The size is optional.                             |
+| `places()`                              | Returns the names of the places in the main text, the headers, and the footers.                        |
 | `fill($name)`                           | Returns a `WordFile`. The name becomes the slug of the file name.                                      |
 
 ### Values
@@ -308,6 +313,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - an image fills its place
 - an image path that is not a local file is refused
 - an image size of zero or below is refused
+- places lists every place in document order with its image size and block ends
 - an unfilled place throws and names it
 - an unfilled block throws
 - an unfilled image place throws

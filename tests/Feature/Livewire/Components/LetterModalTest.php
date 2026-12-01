@@ -35,6 +35,7 @@ use Tests\Fixtures\Support\PermitGuardedLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
+use Tests\Fixtures\Support\PermitNoCopiesLetter;
 use Tests\Fixtures\Support\PermitOverrideLetter;
 use Tests\Fixtures\Support\PermitPlainLetter;
 use Tests\Fixtures\Support\PermitRestrictedLetter;
@@ -58,6 +59,7 @@ beforeEach(function (): void {
     Gate::policy(Permit::class, PermitPolicy::class);
     config(['system.letters.types' => [
         'plain' => PermitPlainLetter::class,
+        'nocopies' => PermitNoCopiesLetter::class,
         'permit' => PermitLetter::class,
         'extra' => PermitExtraLetter::class,
         'override' => PermitOverrideLetter::class,
@@ -101,7 +103,7 @@ function savedLetter(string $type, array $attributes = []): Letter
 test('the type list has only the types for this source that the user may use', function (): void {
     $types = openModal()->instance()->types();
 
-    expect(array_keys($types))->toBe(['plain', 'permit', 'extra', 'override', 'signed', 'guarded', 'table', 'viewhead']);
+    expect(array_keys($types))->toBe(['plain', 'nocopies', 'permit', 'extra', 'override', 'signed', 'guarded', 'table', 'viewhead']);
 });
 
 test('a new letter takes today in the system timezone', function (): void {
@@ -546,6 +548,18 @@ test('a locked field keeps its saved value', function (): void {
 
     expect($letter->refresh()->date?->toDateString())->toBe('2026-03-04')
         ->and($letter->extra['remark'])->toBe('Kept');
+});
+
+test('a type that offers no carbon copies hides the fields and saves none', function (): void {
+    $component = openModal()->set('form.type', 'nocopies');
+
+    $component->assertDontSee(__('letters/letters.copies'))
+        ->set('form.extra.remark', 'R')
+        ->set('form.carbon_copies', [['kind' => 'text', 'target' => null, 'text' => 'The Registrar']])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->carbon_copies)->toBeEmpty();
 });
 
 test('a type that offers neither choice saves both as off', function (): void {

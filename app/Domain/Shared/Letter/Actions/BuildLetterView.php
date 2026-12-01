@@ -8,12 +8,11 @@ use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\LetterView;
+use App\Domain\Shared\Letter\Support\WordLetterType;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Placement;
 use Carbon\CarbonImmutable;
-use DateTimeZone;
-use IntlDateFormatter;
 
 class BuildLetterView
 {
@@ -32,7 +31,7 @@ class BuildLetterView
         bool $computerSigned,
         User $printer,
     ): LetterView {
-        $letterhead = $withLetterhead
+        $letterhead = $withLetterhead && ! $type instanceof WordLetterType
             ? ResolveLetterhead::make()->execute(
                 $type,
                 $signerProfile instanceof Profile ? Placement::of($signerProfile) : null,
@@ -43,24 +42,12 @@ class BuildLetterView
         return new LetterView(
             referenceNumber: $referenceNumber,
             date: $date,
-            formattedDate: $this->formatDate($type, $date),
+            formattedDate: $type->letterDate($date),
             signerName: $signerProfile?->name,
             signerPosition: $signerProfile?->position?->name,
-            carbonCopies: $carbonCopies,
+            carbonCopies: $type->offersCarbonCopies() ? $carbonCopies : [],
             letterhead: $letterhead,
             computerSigned: $computerSigned,
         );
-    }
-
-    private function formatDate(LetterType $type, CarbonImmutable $date): string
-    {
-        return (string) new IntlDateFormatter(
-            $type->locale(),
-            IntlDateFormatter::NONE,
-            IntlDateFormatter::NONE,
-            new DateTimeZone($date->format('P')),
-            IntlDateFormatter::GREGORIAN,
-            $type->dateFormat(),
-        )->format($date);
     }
 }

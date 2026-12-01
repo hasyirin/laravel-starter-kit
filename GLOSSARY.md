@@ -322,12 +322,16 @@ _Malay_: Surat bertandatangan
 ### Word Documents
 
 **Word template**:
-A Word file with named places that the app fills in to make a Word document.
-_Avoid_: Letter type, form, printable
+A Word file with named places. It makes a Word document, or the PDF of a Word letter type.
+_Avoid_: Form, printable
 _Malay_: Templat Word
 
+**Word letter type**:
+A letter type that renders from a Word template instead of a Blade view.
+_Malay_: Jenis surat Word
+
 **Word document**:
-The file that a Word template makes, for example a purchase order or a permit, as a Word file or a PDF. A Word document is not a letter: it has no reference number, no signer, and no carbon copies.
+The file that a Word template makes, for example a purchase order or a permit, as a Word file or a PDF. A Word document is not a letter: it has no reference number, no signer, and no carbon copies. A Word letter type makes a letter, not a Word document.
 _Avoid_: Letter, printable, document
 _Malay_: Dokumen Word
 

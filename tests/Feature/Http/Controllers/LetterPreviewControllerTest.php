@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Letter\Models\Letter;
+use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
 use Tests\Fixtures\Support\RestrictedNoticeLetter;
+use Tests\Fixtures\Support\WordNoticeLetter;
+use Tests\Fixtures\Word\FakeWordEngine;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -68,4 +71,27 @@ test('a user can preview 30 times a minute', function (): void {
     }
 
     $this->get(route('letters.preview', $this->letter))->assertTooManyRequests();
+});
+
+test('a Word letter previews inline as a pdf with the draft mark and the same throttle', function (): void {
+    config(['system.letters.types' => ['word' => WordNoticeLetter::class]]);
+    FakeWordEngine::bind();
+    grantPermissions($this->user, 'internal.controls.organizations.view');
+    $organization = Organization::factory()->create();
+    $letter = Letter::factory()->ofType('word')->create(['source_type' => $organization->getMorphClass(), 'source_id' => $organization->id, 'extra' => ['remark' => 'Reminder']]);
+    $this->actingAs($this->user);
+
+    $response = $this->get(route('letters.preview', $letter));
+
+    $response->assertOk();
+    expect($response->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and($response->headers->get('Content-Disposition'))->toContain('inline')
+        ->and($response->getContent())->toContain('(DRAFT) Tj')
+        ->and($letter->fresh()?->reference_number)->toBeNull();
+
+    foreach (range(2, 30) as $attempt) {
+        $this->get(route('letters.preview', $letter))->assertOk();
+    }
+
+    $this->get(route('letters.preview', $letter))->assertTooManyRequests();
 });

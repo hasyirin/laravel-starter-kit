@@ -41,6 +41,7 @@ use Tests\Fixtures\Support\PermitNoCopiesLetter;
 use Tests\Fixtures\Support\PermitSignedLetter;
 
 beforeEach(function (): void {
+    config(['system.locale' => 'en-MY']);
     Storage::fake('media');
     Pdf::fake();
     $this->seed(PermissionSeeder::class);

@@ -13,6 +13,7 @@ use Tests\Fixtures\Support\WordNoticeLetter;
 use Tests\Fixtures\Word\FakeWordEngine;
 
 beforeEach(function (): void {
+    config(['system.locale' => 'en-MY']);
     $this->seed(PermissionSeeder::class);
     Pdf::fake();
     config(['system.letters.types' => ['printed' => PrintedNoticeLetter::class]]);

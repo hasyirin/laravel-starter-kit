@@ -19,6 +19,7 @@ it('renders a view to a pdf', function (): void {
 });
 
 it('marks a draft', function (): void {
+    config(['system.locale' => 'en-MY']);
     Pdf::fake();
 
     RenderPdf::make()->execute('tests::letters.plain', ['title' => 'Hello'], Preferences::current(), draft: true)->save('draft.pdf');

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\User\Models\Profile;
@@ -137,4 +138,13 @@ test('the factory asks for a registered letter type', function (): void {
     config(['system.letters.types' => []]);
 
     expect(fn () => Letter::factory()->make())->toThrow(LogicException::class);
+});
+
+test('the audit entry of a letter leaves out its sequence key and its sequence cycle', function (): void {
+    $this->permit->letters()->create(['type' => 'notice', 'reference_number' => 'REF/1', 'sequence_key' => 'notice', 'sequence_number' => 1, 'sequence_cycle' => 2026]);
+
+    $entry = AuditEntry::query()->where('subject_type', 'letter')->where('event', 'created')->sole();
+
+    expect($entry->attribute_changes?->get('attributes'))->toHaveKey('reference_number')
+        ->not->toHaveKeys(['sequence_key', 'sequence_cycle']);
 });

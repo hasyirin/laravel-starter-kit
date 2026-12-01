@@ -43,6 +43,8 @@ return [
         'country' => 'Country',
         'department' => 'Department',
         'district' => 'District',
+        'letter' => 'Letter',
+        'letterhead' => 'Letterhead',
         'organization' => 'Organization',
         'position' => 'Position',
         'post_office' => 'City',

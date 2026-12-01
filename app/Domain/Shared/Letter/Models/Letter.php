@@ -106,6 +106,14 @@ class Letter extends Model implements HasMedia
     }
 
     /**
+     * @return list<string>
+     */
+    protected function auditExcludedColumns(): array
+    {
+        return ['sequence_key', 'sequence_cycle'];
+    }
+
+    /**
      * @param  array<array-key, mixed>  $copies
      */
     private function encodeCopies(array $copies): string

@@ -145,6 +145,7 @@ The names of the tests in `tests/Feature/Domain/Shared/Permission`. A failing te
 - the label of a system role is translated
 - the label of a role that is not a system role is its name
 - role changes are recorded in the audit log
+- the audit entry of a role leaves out its guard name
 - a role knows when a profile holds it
 - is_system cannot be mass assigned
 - a system role cannot be renamed

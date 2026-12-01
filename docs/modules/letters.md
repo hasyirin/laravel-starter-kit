@@ -698,6 +698,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a carbon copy array is stored as a carbon copy
 - the factory makes a letter of the registered type
 - the factory asks for a registered letter type
+- the audit entry of a letter leaves out its sequence key and its sequence cycle
 
 ### LetterheadObserver
 

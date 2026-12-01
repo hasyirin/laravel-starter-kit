@@ -37,6 +37,15 @@ test('role changes are recorded in the audit log', function (): void {
         ->and($entry->attribute_changes?->get('attributes'))->toBe(['name' => 'author']);
 });
 
+test('the audit entry of a role leaves out its guard name', function (): void {
+    Role::query()->create(['name' => 'editor']);
+
+    $entry = Activity::query()->where('event', 'created')->sole();
+
+    expect($entry->attribute_changes?->get('attributes'))->toHaveKey('name')
+        ->not->toHaveKey('guard_name');
+});
+
 test('a role knows when a profile holds it', function (): void {
     $role = Role::query()->create(['name' => 'editor']);
 

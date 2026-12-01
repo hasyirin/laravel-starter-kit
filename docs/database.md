@@ -522,7 +522,7 @@ Do not run `GeographySeeder`, `db:seed`, or `address:seed` after a deploy. The s
 
 `system.demo_seeders` in `config/system.php` lists the demo seeders. It is an empty list in the kit. An app adds its seeder classes there.
 
-`DatabaseSeeder` runs this list last, and only when the app is not in production. So the demo seeders run on a first install outside production and in `composer setup`. They never run in `deploy/update.sh`, because `UpdateSeeder` does not call them.
+`DatabaseSeeder` runs this list last, and only when the app is not in production and not in testing. So the demo seeders run on a first install in other environments and in `composer setup`. They never run in `deploy/update.sh`, because `UpdateSeeder` does not call them. Tests that seed `DatabaseSeeder` get no demo data. A shared QA or demo server uses `staging`, not `testing`.
 
 A seeder that `DatabaseSeeder` or `UpdateSeeder` runs in production must not use Faker. This covers `fake()`, `$this->faker`, and a factory that uses Faker. Production installs no Composer dev dependencies, and Faker is one of them. Only the classes in `system.demo_seeders` can use Faker.
 

@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Domain\Shared\Geography\Seeders\GeographySeeder;
-use App\Domain\Shared\Organization\Seeders\OrganizationSeeder;
-use App\Domain\User\Seeders\UserSeeder;
-use Database\Seeders\UpdateSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Seeder;
 
 /**
@@ -14,22 +11,6 @@ use Illuminate\Database\Seeder;
 function bindDatabaseSeederStubs(): ArrayObject
 {
     $ran = new ArrayObject;
-
-    foreach ([GeographySeeder::class, OrganizationSeeder::class, UpdateSeeder::class, UserSeeder::class] as $class) {
-        $stub = new class($ran, $class) extends Seeder
-        {
-            /**
-             * @param  ArrayObject<int, string>  $ran
-             */
-            public function __construct(private readonly ArrayObject $ran, private readonly string $name) {}
-
-            public function run(): void
-            {
-                $this->ran->append($this->name);
-            }
-        };
-        app()->instance($class, $stub);
-    }
 
     $demo = new class($ran) extends Seeder
     {
@@ -44,6 +25,32 @@ function bindDatabaseSeederStubs(): ArrayObject
         }
     };
     app()->instance($demo::class, $demo);
+
+    $excluded = [DatabaseSeeder::class, $demo::class];
+
+    app()->beforeResolving(function (string $abstract) use ($ran, $excluded): void {
+        if (! is_subclass_of($abstract, Seeder::class)) {
+            return;
+        }
+
+        if (in_array($abstract, $excluded, true)) {
+            return;
+        }
+
+        app()->instance($abstract, new class($ran, $abstract) extends Seeder
+        {
+            /**
+             * @param  ArrayObject<int, string>  $ran
+             */
+            public function __construct(private readonly ArrayObject $ran, private readonly string $name) {}
+
+            public function run(): void
+            {
+                $this->ran->append($this->name);
+            }
+        });
+    });
+
     config(['system.demo_seeders' => [$demo::class]]);
 
     return $ran;

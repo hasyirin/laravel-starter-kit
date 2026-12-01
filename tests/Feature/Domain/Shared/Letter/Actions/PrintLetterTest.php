@@ -35,6 +35,7 @@ use Tests\Fixtures\Support\WordNoticeLetter;
 use Tests\Fixtures\Word\FakeWordEngine;
 
 beforeEach(function (): void {
+    config(['system.locale' => 'en-MY']);
     Schema::create('crests', function (Blueprint $table): void {
         $table->id();
         $table->string('name');

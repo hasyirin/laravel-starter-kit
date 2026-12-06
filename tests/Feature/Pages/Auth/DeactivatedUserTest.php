@@ -14,12 +14,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 
-function signInWithPassword(User $user): void
-{
-    auth()->forgetGuards();
-    test()->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-}
-
 function deactivateByStaff(User $user): void
 {
     DeactivateUser::make()->execute(User::factory()->create(), $user, 'Left the organization.');
@@ -98,7 +92,7 @@ test('a user deactivated between the password and the code is refused at the cod
 test('a signed-in session goes to the login page at its next request after the user is deactivated, with one session ended entry', function (): void {
     $user = User::factory()->create();
     $staff = User::factory()->create();
-    signInWithPassword($user);
+    signInThroughForm($user);
     $this->actingAs($staff);
     DeactivateUser::make()->execute($staff, $user, 'Left the organization.');
     auth()->forgetGuards();
@@ -113,7 +107,7 @@ test('a signed-in session goes to the login page at its next request after the u
 
 test('a session from before a deactivation stays ended after the user is activated', function (): void {
     $user = User::factory()->create();
-    signInWithPassword($user);
+    signInThroughForm($user);
     deactivateByStaff($user);
     activateByStaff($user);
     auth()->forgetGuards();
@@ -126,11 +120,11 @@ test('a session from before a deactivation stays ended after the user is activat
 
 test('a user who signs in again after activation stays signed in', function (): void {
     $user = User::factory()->create();
-    signInWithPassword($user);
+    signInThroughForm($user);
     deactivateByStaff($user);
     activateByStaff($user);
     $this->flushSession();
-    signInWithPassword($user);
+    signInThroughForm($user);
     auth()->forgetGuards();
 
     $response = $this->get(signedInPage());

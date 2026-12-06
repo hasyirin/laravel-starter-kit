@@ -33,9 +33,9 @@ test('a password sign-in without remember me deletes an old remember cookie', fu
     $user = User::factory()->create();
     $recaller = auth()->guard('web')->getRecallerName();
     $passwordHash = auth()->guard('web')->hashPasswordForCookie($user->password);
+    $this->withCookie($recaller, "{$user->id}|remember-token|{$passwordHash}");
 
-    $response = $this->withCookie($recaller, "{$user->id}|remember-token|{$passwordHash}")
-        ->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $response = signInThroughForm($user);
 
     $this->assertAuthenticatedAs($user);
     expect(rememberCookiesOf($response))->toHaveCount(1)

@@ -53,6 +53,29 @@ function signedInPage(bool $absolute = true): string
 }
 
 /**
+ * Signs the user in through the login form, as a kit test does when it needs a session from the form.
+ * The form gets the field that `fortify.username` names, so an app can sign in with a field other than the email address.
+ * If the form redirects to the two-factor challenge, the function also passes the challenge with a recovery code.
+ * It reads the code from a fresh copy of the user, so the model of the caller stays as it is.
+ * The function first forgets the users that the guards keep in memory between test requests.
+ * So a user that the test signed in before, such as with `actingAs()`, does not stop the form, and only the session counts.
+ * The function returns the last response.
+ */
+function signInThroughForm(User $user, string $password = 'password'): TestResponse
+{
+    auth()->forgetGuards();
+
+    $username = config()->string('fortify.username');
+    $response = test()->post(route('login.store'), [$username => $user->getAttribute($username), 'password' => $password]);
+
+    if (! $response->isRedirect(route('two-factor.login'))) {
+        return $response;
+    }
+
+    return test()->post(route('two-factor.login.store'), ['recovery_code' => $user->fresh()?->recoveryCodes()[0]]);
+}
+
+/**
  * @param  string|array<int, string>  ...$permissions
  */
 function grantPermissions(User $user, string|array ...$permissions): void

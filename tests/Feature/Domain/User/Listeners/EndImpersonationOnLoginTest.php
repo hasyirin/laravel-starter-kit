@@ -20,8 +20,7 @@ test('a new login ends an impersonation left in the session', function (): void 
     auth()->forgetGuards();
 
     $this->get(signedInPage())->assertRedirect(route('login'));
-    auth()->forgetGuards();
-    $this->post(route('login.store'), ['email' => $next->email, 'password' => 'password']);
+    signInThroughForm($next);
 
     $this->assertAuthenticatedAs($next);
     expect(Impersonation::active())->toBeFalse();

@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
 test('a sign-in by password makes one session row for the signed-in user', function (): void {
     $this->freezeSecond();
     $user = User::factory()->create();
+    $this->withHeader('User-Agent', 'Firefox/140.0');
 
-    $this->withHeader('User-Agent', 'Firefox/140.0')->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    signInThroughForm($user);
 
     $this->assertAuthenticatedAs($user);
     $session = UserSession::query()->sole();

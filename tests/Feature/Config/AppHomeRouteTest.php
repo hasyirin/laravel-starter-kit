@@ -41,7 +41,3 @@ test('the logo links to the home page of the app area', function (Style $style):
     expect($logoLinks)->not->toBeEmpty()
         ->and($logoLinks->unique()->all())->toBe([route('settings')]);
 })->with(Style::cases());
-
-test('the signed-in page is the home page of the app area', function (): void {
-    expect(signedInPage())->toBe(route('settings'));
-});

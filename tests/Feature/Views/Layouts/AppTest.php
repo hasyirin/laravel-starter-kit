@@ -11,7 +11,7 @@ test('the app layout puts the navigation in a top bar when the config asks for i
     config(['system.navigation.app' => Style::Topbar]);
     $this->actingAs(User::factory()->create());
 
-    $response = $this->get(signedInPage());
+    $response = $this->get(route(Area::App->homeRoute()));
 
     $document = HTMLDocument::createFromString((string) $response->getContent(), LIBXML_NOERROR);
     expect($document->querySelector('[data-flux-header] [data-flux-navbar-items][data-current][href="'.route(Area::App->homeRoute()).'"]'))->not->toBeNull();

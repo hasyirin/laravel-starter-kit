@@ -37,13 +37,15 @@ test('a new role is logged once with its permissions', function (): void {
 });
 
 test('bypass-authorization cannot be given without bypass', function (): void {
-    expect(fn (): Role => CreateRole::make()->execute($this->actor, 'owner', ['bypass-authorization']))->toThrow(AuthorizationException::class);
+    expect(fn (): Role => CreateRole::make()->execute($this->actor, 'owner', [config()->string('system.permissions.bypass-authorization')]))->toThrow(AuthorizationException::class);
 });
 
 test('bypass-authorization can be given with bypass', function (): void {
-    grantPermissions($this->actor, 'bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
 
-    $role = CreateRole::make()->execute($this->actor, 'owner', ['bypass-authorization']);
+    grantPermissions($this->actor, $bypass);
 
-    expect($role->hasPermissionTo('bypass-authorization'))->toBeTrue();
+    $role = CreateRole::make()->execute($this->actor, 'owner', [$bypass]);
+
+    expect($role->hasPermissionTo($bypass))->toBeTrue();
 });

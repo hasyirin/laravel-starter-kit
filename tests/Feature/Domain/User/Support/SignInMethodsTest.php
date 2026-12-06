@@ -74,6 +74,8 @@ test('a listed method named before a sign-in becomes the current method', functi
 });
 
 test('a method of an enum that is not listed cannot be named before a sign-in', function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class]);
+
     expect(fn (): mixed => SignInMethods::signingInWith(SsoSignInMethod::Sso))->toThrow(
         LogicException::class,
         'A sign-in method must be a case of an enum in system.sign_in_log.methods.',

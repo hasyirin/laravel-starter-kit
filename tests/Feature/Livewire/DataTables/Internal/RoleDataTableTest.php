@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Livewire\DataTables\Internal\RoleDataTable;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
@@ -21,7 +21,8 @@ beforeEach(function (): void {
 });
 
 test('the list shows the label of each role', function (): void {
-    $this->seed(RoleSeeder::class);
+    config(['system.roles.system-admin' => 'system-admin']);
+    $this->seed(SystemAdminRoleSeeder::class);
 
     Livewire::test(RoleDataTable::class)
         ->assertCanSeeTableRecords([$this->role, Role::findByName('system-admin')])
@@ -61,11 +62,11 @@ test('the delete action is hidden without the delete permission', function (): v
 });
 
 test('the delete action is hidden on a system role and a role that a profile holds, also with bypass', function (): void {
-    $this->seed(RoleSeeder::class);
-    grantPermissions($this->actor, 'bypass-authorization');
+    $this->seed(SystemAdminRoleSeeder::class);
+    grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
     Profile::factory()->for(User::factory())->withRoles('editor')->create();
 
     Livewire::test(RoleDataTable::class)
         ->assertActionHidden(TestAction::make('delete')->table($this->role))
-        ->assertActionHidden(TestAction::make('delete')->table(Role::findByName('system-admin')));
+        ->assertActionHidden(TestAction::make('delete')->table(Role::findByName(config()->string('system.roles.system-admin'))));
 });

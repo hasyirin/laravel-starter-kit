@@ -7,6 +7,10 @@ use App\Domain\User\Models\SignInEntry;
 use Tests\Fixtures\Enums\ClashingSignInMethod;
 use Tests\Fixtures\Enums\SsoSignInMethod;
 
+beforeEach(function (): void {
+    config()->set('system.sign_in_log.methods', [SignInMethod::class]);
+});
+
 test('a method of a listed app enum reads back as the same case', function (): void {
     config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
     $entry = SignInEntry::factory()->create(['method' => SsoSignInMethod::Sso]);

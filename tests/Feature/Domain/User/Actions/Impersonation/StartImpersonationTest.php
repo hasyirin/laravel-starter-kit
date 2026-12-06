@@ -110,15 +110,17 @@ test('starting is refused while impersonating', function (): void {
 });
 
 test('a user with bypass-authorization cannot impersonate themselves', function (): void {
-    grantPermissions($this->impersonator, 'bypass-authorization');
+    grantPermissions($this->impersonator, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => StartImpersonation::make()->execute($this->impersonator, $this->impersonator, 'https://example.test/start'))
         ->toThrow(AuthorizationException::class);
 });
 
 test('a user with bypass-authorization cannot start a nested impersonation', function (): void {
-    grantPermissions($this->impersonator, 'bypass-authorization');
-    grantPermissions($this->user, 'bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
+    grantPermissions($this->impersonator, $bypass);
+    grantPermissions($this->user, $bypass);
     StartImpersonation::make()->execute($this->impersonator, $this->user, 'https://example.test/start');
 
     expect(fn () => StartImpersonation::make()->execute($this->user, User::factory()->create(), 'https://example.test/other'))
@@ -127,7 +129,7 @@ test('a user with bypass-authorization cannot start a nested impersonation', fun
 });
 
 test('a user with bypass-authorization cannot impersonate a deleted user', function (): void {
-    grantPermissions($this->impersonator, 'bypass-authorization');
+    grantPermissions($this->impersonator, config()->string('system.permissions.bypass-authorization'));
     $this->user->delete();
 
     expect(fn () => StartImpersonation::make()->execute($this->impersonator, $this->user, 'https://example.test/start'))

@@ -57,7 +57,7 @@ test('a user cannot activate themselves', function (): void {
 test('a user without bypass-authorization cannot activate a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->deactivated()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => ActivateUser::make()->execute(User::factory()->create(), $user))->toThrow(AuthorizationException::class);
     expect($user->fresh()->status)->toBe(UserStatus::Deactivated);

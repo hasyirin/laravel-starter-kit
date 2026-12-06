@@ -17,7 +17,7 @@ beforeEach(function (): void {
 
 test('an actor cannot delete themselves', function (): void {
     $actor = User::factory()->create();
-    grantPermissions($actor, 'bypass-authorization');
+    grantPermissions($actor, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => DeleteOtherUser::make()->execute($actor, $actor))->toThrow(AuthorizationException::class);
     expect($actor->fresh()->trashed())->toBeFalse();
@@ -26,7 +26,7 @@ test('an actor cannot delete themselves', function (): void {
 test('an actor without bypass cannot delete a bypass holder', function (): void {
     $actor = User::factory()->create();
     $holder = User::factory()->create();
-    grantPermissions($holder, 'bypass-authorization');
+    grantPermissions($holder, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => DeleteOtherUser::make()->execute($holder, $actor))->toThrow(AuthorizationException::class);
     expect($holder->fresh()->trashed())->toBeFalse();

@@ -23,6 +23,15 @@ test('seeding creates the system-admin role as a system role, with only the bypa
         ->and(Role::findByName('system-admin')->permissions->pluck('name')->all())->toBe(['bypass-authorization']);
 });
 
+test('seeding gives the system-admin role the bypass permission that the config names', function (): void {
+    config(['system.permissions.bypass-authorization' => 'skip-authorization']);
+    $this->seed(PermissionSeeder::class);
+
+    $this->seed(RoleSeeder::class);
+
+    expect(Role::findByName('system-admin')->permissions->pluck('name')->all())->toBe(['skip-authorization']);
+});
+
 test('seeding leaves out permissions that match an except pattern', function (): void {
     config(['system.permissions' => [
         'internal' => [

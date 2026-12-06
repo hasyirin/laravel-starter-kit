@@ -8,15 +8,19 @@ use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Actions\Management\ChangeUserProfile;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Placement;
 use Illuminate\Auth\Access\AuthorizationException;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
-    $this->seed([PermissionSeeder::class, RoleSeeder::class]);
+    config([
+        'system.roles.system-admin' => 'system-admin',
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+    ]);
+    $this->seed([PermissionSeeder::class, SystemAdminRoleSeeder::class]);
     Role::query()->create(['name' => 'editor']);
     Role::query()->create(['name' => 'viewer']);
 

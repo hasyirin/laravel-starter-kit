@@ -6,6 +6,10 @@ use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use Tests\Fixtures\Enums\SsoSignInResult;
 
+beforeEach(function (): void {
+    config()->set('system.sign_in_log.results', [SignInResult::class]);
+});
+
 test('a result of a listed app enum reads back as the same case', function (): void {
     config()->set('system.sign_in_log.results', [SignInResult::class, SsoSignInResult::class]);
     $entry = SignInEntry::factory()->failed(SsoSignInResult::TwoFactorRequired)->create();

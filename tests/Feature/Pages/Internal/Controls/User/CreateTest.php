@@ -7,11 +7,11 @@ use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Models\User;
 use App\Livewire\Components\Option;
 use App\Livewire\Pages\Internal\Controls\User\Create;
 use Livewire\Livewire;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -191,21 +191,21 @@ test('a new user needs a phone number', function (): void {
         ->assertHasErrors(['form.phone' => 'required']);
 });
 
-test('a new user who gets bypass may have no phone number', function (string $property, array $value): void {
-    $this->seed(RoleSeeder::class);
-    grantPermissions($this->actor, 'bypass-authorization');
+test('a new user who gets bypass may have no phone number', function (string $property, string $key): void {
+    $this->seed(SystemAdminRoleSeeder::class);
+    grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
 
     Livewire::test(Create::class)
         ->set('form.name', 'New Admin')
         ->set('form.email', 'new.admin@example.com')
         ->set('form.password', 'Str0ng-Passw0rd!')
         ->set('form.password_confirmation', 'Str0ng-Passw0rd!')
-        ->set($property, $value)
+        ->set($property, [config()->string($key)])
         ->call('save')
         ->assertHasNoErrors();
 
     expect(User::query()->where('email', 'new.admin@example.com')->value('phone'))->toBeNull();
 })->with([
-    'through the system-admin role' => ['form.roles', ['system-admin']],
-    'through the bypass permission' => ['form.permissions', ['bypass-authorization']],
+    'through the system-admin role' => ['form.roles', 'system.roles.system-admin'],
+    'through the bypass permission' => ['form.permissions', 'system.permissions.bypass-authorization'],
 ]);

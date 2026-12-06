@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
+use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
@@ -58,13 +59,16 @@ test('the list shows the label and color of a result an app registered', functio
 });
 
 test('the list shows the label of a method an app registered', function (): void {
-    config()->set('system.sign_in_log.methods', [...config('system.sign_in_log.methods'), SsoSignInMethod::class]);
+    config()->set('system.sign_in_log.methods', [SignInMethod::class, SsoSignInMethod::class]);
     $entry = SignInEntry::factory()->create(['method' => SsoSignInMethod::Sso]);
 
     Livewire::test(SignInLogDataTable::class)->assertTableColumnFormattedStateSet('method', 'Identity provider', $entry);
 });
 
 test('the list shows the stored value of a result or method no registered enum knows', function (): void {
+    config()->set('system.sign_in_log.results', [SignInResult::class]);
+    config()->set('system.sign_in_log.methods', [SignInMethod::class]);
+
     $entry = SignInEntry::factory()->create();
     SignInEntry::query()->whereKey($entry->id)->toBase()->update(['result' => 'legacy_result', 'method' => 'legacy_method']);
 

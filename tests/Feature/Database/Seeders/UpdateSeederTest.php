@@ -10,8 +10,8 @@ use Tests\Fixtures\Seeders\SystemAdminPermissionSeeder;
 test('the update seeder seeds the permissions and the roles', function (): void {
     $this->seed(UpdateSeeder::class);
 
-    expect(Permission::query()->where('name', 'bypass-authorization')->exists())->toBeTrue()
-        ->and(Role::query()->where('name', 'system-admin')->exists())->toBeTrue();
+    expect(Permission::query()->where('name', config()->string('system.permissions.bypass-authorization'))->exists())->toBeTrue()
+        ->and(Role::query()->where('name', config()->string('system.roles.system-admin'))->exists())->toBeTrue();
 });
 
 test('the update seeder runs the configured seeders after the permissions and the roles', function (): void {
@@ -19,5 +19,5 @@ test('the update seeder runs the configured seeders after the permissions and th
 
     $this->seed(UpdateSeeder::class);
 
-    expect(Role::findByName('system-admin')->permissions->pluck('name')->all())->toContain('system.access');
+    expect(Role::findByName(config()->string('system.roles.system-admin'))->permissions->pluck('name')->all())->toContain('system.access');
 });

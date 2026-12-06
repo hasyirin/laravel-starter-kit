@@ -73,7 +73,7 @@ function afterSignIn(Area $area): TestResponse
 {
     $user = userWithHighestArea($area);
 
-    return test()->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    return signInThroughForm($user);
 }
 
 function afterEmailVerificationLink(Area $area): TestResponse

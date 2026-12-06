@@ -8,7 +8,6 @@ use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Actions\Management\CreateUser;
 use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\VerifyEmail;
@@ -19,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 test('creating a user gives them a first profile with the placement', function (): void {
     $department = Department::factory()->create();
@@ -68,7 +68,7 @@ test('the first profile gets the given roles and permissions', function (): void
 });
 
 test('a refused bypass role leaves no user behind', function (): void {
-    $this->seed([PermissionSeeder::class, RoleSeeder::class]);
+    $this->seed([PermissionSeeder::class, SystemAdminRoleSeeder::class]);
 
     expect(fn (): User => CreateUser::make()->execute(
         actor: User::factory()->create(),
@@ -77,7 +77,7 @@ test('a refused bypass role leaves no user behind', function (): void {
         phone: '+60123456783',
         password: 'secret-password',
         placement: new Placement,
-        roles: ['system-admin'],
+        roles: [config()->string('system.roles.system-admin')],
     ))
         ->toThrow(AuthorizationException::class);
 
@@ -158,7 +158,7 @@ test('a new user gets no verification email when email verification is off', fun
 
 test('a refused new user gets no verification email', function (): void {
     Notification::fake();
-    $this->seed([PermissionSeeder::class, RoleSeeder::class]);
+    $this->seed([PermissionSeeder::class, SystemAdminRoleSeeder::class]);
 
     expect(fn (): User => CreateUser::make()->execute(
         actor: User::factory()->create(),
@@ -167,7 +167,7 @@ test('a refused new user gets no verification email', function (): void {
         phone: '+60123456789',
         password: 'password',
         placement: new Placement,
-        roles: ['system-admin'],
+        roles: [config()->string('system.roles.system-admin')],
     ))->toThrow(AuthorizationException::class);
 
     Notification::assertNothingSent();

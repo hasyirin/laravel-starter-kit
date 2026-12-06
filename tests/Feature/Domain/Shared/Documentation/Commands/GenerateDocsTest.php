@@ -35,6 +35,7 @@ afterEach(function (): void {
 });
 
 test('it fills the generated sections from the code, and the check passes after that', function (): void {
+    config(['system.roles.system-admin' => 'system-admin']);
     File::put("{$this->docs}/permissions.md", "# Permissions\n\n<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
 
     $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
@@ -117,6 +118,7 @@ test('it leaves markers in code blocks alone', function (string $contents): void
 ]);
 
 test('it seeds only the permissions and the roles, not the app seeders', function (): void {
+    config(['system.roles.system-admin' => 'system-admin']);
     $seeder = new class extends Seeder
     {
         public bool $ran = false;
@@ -136,6 +138,7 @@ test('it seeds only the permissions and the roles, not the app seeders', functio
 });
 
 test('it seeds every concrete seeder that extends the role seeder, so the matrix shows its roles', function (): void {
+    config(['system.roles.system-admin' => 'system-admin']);
     $this->app->useAppPath(base_path('tests/Fixtures'));
     $this->app->instance(RecordingSeeder::class, $recording = new RecordingSeeder);
     File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");

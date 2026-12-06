@@ -51,7 +51,7 @@ test('a passkey of another user cannot be revoked', function (): void {
 test('a user without bypass-authorization cannot revoke a passkey of a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     $passkey = userPasskey($user);
 

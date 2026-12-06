@@ -42,7 +42,7 @@ test('a user with a verified phone number passes', function (): void {
 
 test('a holder of bypass-authorization passes without a phone number', function (): void {
     $user = User::factory()->withoutPhone()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
     $this->actingAs($user);
 
     $this->get(route('system.dashboard'))->assertOk();
@@ -50,7 +50,7 @@ test('a holder of bypass-authorization passes without a phone number', function 
 
 test('a holder of bypass-authorization passes without a phone number on an app page', function (): void {
     $user = User::factory()->withoutPhone()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
     $this->actingAs($user);
 
     $this->get(signedInPage())->assertOk();

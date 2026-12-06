@@ -66,7 +66,7 @@ test('bypass-authorization is refused without bypass', function (): void {
 
     Livewire::test(Create::class)
         ->set('form.name', 'owner')
-        ->set('form.permissions', ['bypass-authorization'])
+        ->set('form.permissions', [config()->string('system.permissions.bypass-authorization')])
         ->call('save')
         ->assertHasErrors(['form.permissions.0']);
 

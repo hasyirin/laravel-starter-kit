@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
@@ -12,10 +11,15 @@ use App\Livewire\Pages\Internal\Controls\User\ImpersonateModal;
 use Filament\Actions\Testing\TestAction;
 use Filament\Tables\Columns\TextColumn;
 use Livewire\Livewire;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
+    config([
+        'system.roles.system-admin' => 'system-admin',
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+    ]);
     Livewire::withoutLazyLoading();
-    $this->seed([PermissionSeeder::class, RoleSeeder::class]);
+    $this->seed([PermissionSeeder::class, SystemAdminRoleSeeder::class]);
 
     $this->actor = User::factory()->create();
     grantPermissions($this->actor,

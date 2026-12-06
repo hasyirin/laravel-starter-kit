@@ -50,30 +50,34 @@ test('the permissions stay when they are not given', function (): void {
 });
 
 test('a role with bypass-authorization cannot be changed without bypass', function (): void {
-    $this->role->givePermissionTo('bypass-authorization');
+    $this->role->givePermissionTo(config()->string('system.permissions.bypass-authorization'));
 
     expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, 'author'))->toThrow(AuthorizationException::class)
         ->and($this->role->fresh()?->name)->toBe('editor');
 });
 
 test('bypass-authorization cannot be added without bypass', function (): void {
-    expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access', 'bypass-authorization']))->toThrow(AuthorizationException::class);
+    expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access', config()->string('system.permissions.bypass-authorization')]))->toThrow(AuthorizationException::class);
 });
 
 test('bypass-authorization cannot be removed from a role that you hold', function (): void {
-    grantPermissions($this->actor, 'bypass-authorization');
-    $this->role->givePermissionTo('bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
     grantRoles($this->actor, $this->role);
 
     expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']))->toThrow(AuthorizationException::class)
-        ->and($this->role->fresh()?->hasPermissionTo('bypass-authorization'))->toBeTrue();
+        ->and($this->role->fresh()?->hasPermissionTo($bypass))->toBeTrue();
 });
 
 test('bypass-authorization can be removed from another role with bypass', function (): void {
-    grantPermissions($this->actor, 'bypass-authorization');
-    $this->role->givePermissionTo('bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
 
     UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']);
 
-    expect($this->role->fresh()?->hasPermissionTo('bypass-authorization'))->toBeFalse();
+    expect($this->role->fresh()?->hasPermissionTo($bypass))->toBeFalse();
 });

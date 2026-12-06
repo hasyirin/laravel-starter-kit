@@ -279,7 +279,7 @@ test('the modal is forbidden without update-status', function (): void {
 
 test('staff cannot deactivate themselves, also with bypass', function (bool $bypass): void {
     if ($bypass) {
-        grantPermissions($this->actor, 'bypass-authorization');
+        grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
     }
 
     Livewire::test(StatusModal::class, ['user' => $this->actor])
@@ -291,10 +291,12 @@ test('staff cannot deactivate themselves, also with bypass', function (bool $byp
 })->with(['without bypass' => false, 'with bypass' => true]);
 
 test('staff without bypass cannot deactivate or activate a user with bypass', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
     $user = User::factory()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, $bypass);
     $deactivated = User::factory()->deactivated()->create();
-    grantPermissions($deactivated, 'bypass-authorization');
+    grantPermissions($deactivated, $bypass);
 
     Livewire::test(StatusModal::class, ['user' => $user])
         ->set('reason', 'Left the organization.')

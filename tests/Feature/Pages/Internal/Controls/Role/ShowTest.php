@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Models\User;
 use App\Livewire\Pages\Internal\Controls\Role\Show;
 use App\Livewire\Pages\Internal\Controls\Role\Tabs;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -86,9 +86,11 @@ test('the permissions are read-only without update-permissions', function (): vo
 });
 
 test('the name of a system role is read-only, also with bypass', function (): void {
-    $this->seed(RoleSeeder::class);
-    grantPermissions($this->actor, 'bypass-authorization');
-    $role = Role::findByName('system-admin');
+    $systemAdmin = config()->string('system.roles.system-admin');
+
+    $this->seed(SystemAdminRoleSeeder::class);
+    grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
+    $role = Role::findByName($systemAdmin);
 
     $component = Livewire::test(Show::class, ['role' => $role]);
 
@@ -96,7 +98,7 @@ test('the name of a system role is read-only, also with bypass', function (): vo
 
     $component->set('form.name', 'owner')->call('save')->assertHasNoErrors();
 
-    expect($role->fresh()->name)->toBe('system-admin');
+    expect($role->fresh()->name)->toBe($systemAdmin);
 });
 
 test('the name must stay unique', function (): void {
@@ -112,11 +114,13 @@ test('the name must stay unique', function (): void {
 });
 
 test('the form is read-only on a role with bypass-authorization without bypass', function (): void {
-    $this->role->givePermissionTo('bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
+    $this->role->givePermissionTo($bypass);
 
     Livewire::test(Show::class, ['role' => $this->role])
         ->assertDontSeeHtml('type="submit"')
-        ->assertDontSee('bypass-authorization')
+        ->assertDontSee($bypass)
         ->set('form.name', 'author')
         ->call('save')
         ->assertForbidden();
@@ -125,14 +129,16 @@ test('the form is read-only on a role with bypass-authorization without bypass',
 });
 
 test('bypass-authorization is locked on a role that you hold', function (): void {
-    grantPermissions($this->actor, 'bypass-authorization');
-    $this->role->givePermissionTo('bypass-authorization');
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
 
     expect(Livewire::test(Show::class, ['role' => $this->role])->instance()->lockedPermissions->all())->toBe([]);
 
     grantRoles($this->actor, $this->role);
 
-    expect(Livewire::test(Show::class, ['role' => $this->role])->instance()->lockedPermissions->all())->toBe(['bypass-authorization']);
+    expect(Livewire::test(Show::class, ['role' => $this->role])->instance()->lockedPermissions->all())->toBe([$bypass]);
 });
 
 test('the breadcrumbs lead back to the roles', function (): void {

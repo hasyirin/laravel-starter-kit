@@ -202,7 +202,7 @@ test('a user without system.logs.messages.resend cannot resend an email', functi
 });
 
 test('a user with bypass-authorization gets no resend for a message that cannot be resent', function (Closure $message): void {
-    grantPermissions($this->viewer, 'bypass-authorization');
+    grantPermissions($this->viewer, config()->string('system.permissions.bypass-authorization'));
     $message = $message();
 
     Livewire::test(MessageModal::class)

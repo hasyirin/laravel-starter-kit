@@ -104,7 +104,7 @@ test('the sessions tab is hidden without update-sessions', function (): void {
 
 test('the sessions tab is hidden on the page of a user with bypass-authorization', function (): void {
     grantPermissions($this->actor, 'internal.controls.users.update', 'internal.controls.users.update-sessions');
-    grantPermissions($this->subject, 'bypass-authorization');
+    grantPermissions($this->subject, config()->string('system.permissions.bypass-authorization'));
 
     Livewire::withQueryParams(['tab' => 'sessions'])
         ->test(Tabs::class, ['user' => $this->subject])

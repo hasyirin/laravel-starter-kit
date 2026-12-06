@@ -25,7 +25,7 @@ test('marking a verified email keeps the time', function (): void {
 test('a user without bypass-authorization cannot verify the email of a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->unverified()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn (): bool => VerifyUserEmail::make()->execute(User::factory()->create(), $user, $user->email))->toThrow(AuthorizationException::class);
     expect($user->fresh()->email_verified_at)->toBeNull();

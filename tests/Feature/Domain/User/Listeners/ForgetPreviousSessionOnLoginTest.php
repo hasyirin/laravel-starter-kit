@@ -10,7 +10,7 @@ test('a sign-in after a session whose row is gone starts its own row and stays s
     $user = User::factory()->create();
     session()->put(UserSession::SESSION_KEY, 999);
 
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    signInThroughForm($user);
     $this->get(signedInPage())->assertOk();
 
     $this->assertAuthenticatedAs($user);
@@ -24,7 +24,7 @@ test('a sign-in after the session of another user deletes that row and starts it
     session()->put(UserSession::SESSION_KEY, $previous->id);
     $user = User::factory()->create();
 
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    signInThroughForm($user);
 
     $session = UserSession::withTrashed()->sole();
     expect($session->id)->not->toBe($previous->id)

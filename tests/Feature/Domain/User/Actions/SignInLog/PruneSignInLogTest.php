@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Domain\User\Actions\SignInLog\PruneSignInLog;
+use App\Domain\User\Enums\SignInMethod;
+use App\Domain\User\Enums\SignInResult;
 use App\Domain\User\Models\SignInEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -33,8 +35,12 @@ test('pruning archives the old entries with what their rows hold, then deletes t
 });
 
 test('pruning archives the stored text of a result and a method that no listed enum knows', function (): void {
+    config([
+        'system.sign_in_log.results' => [SignInResult::class],
+        'system.sign_in_log.methods' => [SignInMethod::class],
+        'system.sign_in_log.archive_disk' => 'local',
+    ]);
     Storage::fake('local');
-    config(['system.sign_in_log.archive_disk' => 'local']);
     $entry = SignInEntry::factory()->create(['created_at' => '2026-01-01 00:00:00']);
     SignInEntry::query()->whereKey($entry->id)->toBase()->update(['result' => 'two_factor_required', 'method' => 'sso']);
 

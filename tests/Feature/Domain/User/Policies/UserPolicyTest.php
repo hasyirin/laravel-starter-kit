@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -91,7 +91,7 @@ test('a user cannot change their own roles, permissions or status', function (st
 })->with(['roles', 'permissions', 'status']);
 
 test('a user with the bypass-authorization permission can change their own roles and permissions', function (string $type): void {
-    grantPermissions($this->user, 'bypass-authorization');
+    grantPermissions($this->user, config()->string('system.permissions.bypass-authorization'));
 
     expect($this->user->can('update', [$this->user, $type]))->toBeTrue();
 })->with(['roles', 'permissions']);
@@ -104,31 +104,35 @@ test('a user cannot delete themselves from the user list', function (): void {
 });
 
 test('only a user with bypass-authorization can delete a user who has it', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
     grantPermissions($this->user, 'internal.controls.users.delete');
-    grantPermissions($this->other, 'bypass-authorization');
+    grantPermissions($this->other, $bypass);
 
     expect($this->user->can('delete', $this->other))->toBeFalse();
 
-    grantPermissions($this->user, 'bypass-authorization');
+    grantPermissions($this->user, $bypass);
 
     expect($this->user->can('delete', $this->other))->toBeTrue();
 });
 
 test('only a user with bypass-authorization can update a user who has it', function (?string $type): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
     grantPermissions($this->user, 'internal.controls.users.update', 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions', 'internal.controls.users.update-sessions', 'internal.controls.users.update-status');
-    grantPermissions($this->other, 'bypass-authorization');
+    grantPermissions($this->other, $bypass);
 
     expect($this->user->can('update', [$this->other, $type]))->toBeFalse();
 
-    grantPermissions($this->user, 'bypass-authorization');
+    grantPermissions($this->user, $bypass);
 
     expect($this->user->can('update', [$this->other, $type]))->toBeTrue();
 })->with(['details' => [null], 'roles' => ['roles'], 'permissions' => ['permissions'], 'sessions' => ['sessions'], 'status' => ['status']]);
 
 test('a role that carries bypass-authorization puts its holder out of reach of an update', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->user, 'internal.controls.users.update');
-    Profile::factory()->for($this->other)->withRoles('system-admin')->create();
+    Profile::factory()->for($this->other)->withRoles(config()->string('system.roles.system-admin'))->create();
 
     expect($this->user->can('update', $this->other->fresh()))->toBeFalse();
 });
@@ -226,7 +230,7 @@ test('a user cannot impersonate a deleted user', function (): void {
 
 test('a user without bypass-authorization cannot impersonate a user who has it', function (): void {
     grantPermissions($this->user, 'internal.controls.users.impersonate', 'internal.controls.users.update');
-    grantPermissions($this->other, 'bypass-authorization');
+    grantPermissions($this->other, config()->string('system.permissions.bypass-authorization'));
 
     expect($this->user->can('impersonate', $this->other))->toBeFalse();
 });

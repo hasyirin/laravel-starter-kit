@@ -60,7 +60,7 @@ test('impersonation is allowed only by the policy and never to yourself, a delet
 
     expect(Impersonation::allows($impersonator, $user))->toBeFalse();
 
-    grantPermissions($impersonator, 'bypass-authorization');
+    grantPermissions($impersonator, config()->string('system.permissions.bypass-authorization'));
 
     expect(Impersonation::allows($impersonator, $user))->toBeTrue()
         ->and(Impersonation::allows($impersonator, $impersonator))->toBeFalse();
@@ -78,7 +78,7 @@ test('impersonation is allowed only by the policy and never to yourself, a delet
 test('impersonation of a deactivated user is not allowed, also with bypass', function (): void {
     $this->seed(PermissionSeeder::class);
     $impersonator = User::factory()->create();
-    grantPermissions($impersonator, 'bypass-authorization');
+    grantPermissions($impersonator, config()->string('system.permissions.bypass-authorization'));
 
     $allowed = Impersonation::allows($impersonator, User::factory()->deactivated()->create());
 

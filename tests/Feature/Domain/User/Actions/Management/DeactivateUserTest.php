@@ -109,18 +109,20 @@ test('a user cannot deactivate themselves', function (): void {
 test('a user without bypass-authorization cannot deactivate a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => DeactivateUser::make()->execute(User::factory()->create(), $user, 'Reason.'))->toThrow(AuthorizationException::class);
     expect($user->fresh()->deactivated_at)->toBeNull();
 });
 
 test('a user with bypass-authorization can deactivate a user who has it', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+
     $this->seed(PermissionSeeder::class);
     $actor = User::factory()->create();
     $user = User::factory()->create();
-    grantPermissions($actor, 'bypass-authorization');
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($actor, $bypass);
+    grantPermissions($user, $bypass);
 
     DeactivateUser::make()->execute($actor, $user, 'Reason.');
 

@@ -173,7 +173,7 @@ test('a holder of bypass-authorization can still verify a phone number', functio
     Notification::fake();
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->unverifiedPhone()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
     $this->actingAs($user);
 
     Livewire::test(VerifyPhone::class)->assertSee(__('auth/verify-phone.submit'));

@@ -44,7 +44,7 @@ class RoleSeeder extends Seeder
         return [
             config('system.roles.system-admin') => [
                 'permissions' => [
-                    'bypass-authorization',
+                    config()->string('system.permissions.bypass-authorization'),
                 ],
                 'except' => [],
             ],

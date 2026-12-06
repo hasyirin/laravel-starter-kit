@@ -13,7 +13,7 @@ test('a user with the bypass-authorization permission and no role passes every a
     $this->seed(PermissionSeeder::class);
 
     $user = User::factory()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     expect($user->roles)->toBeEmpty()
         ->and($user->can('anything'))->toBeTrue();

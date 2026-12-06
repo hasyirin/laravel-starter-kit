@@ -21,7 +21,7 @@ test('a role is deleted', function (): void {
 });
 
 test('a role with bypass-authorization cannot be deleted without bypass', function (): void {
-    $this->role->givePermissionTo('bypass-authorization');
+    $this->role->givePermissionTo(config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => DeleteRole::make()->execute($this->role, $this->actor))->toThrow(AuthorizationException::class)
         ->and(Role::query()->whereKey($this->role->id)->exists())->toBeTrue();

@@ -7,6 +7,7 @@ use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Organization\Seeders\OrganizationSeeder;
+use Tests\Fixtures\Seeders\OwnerOrganizationSeeder;
 
 beforeEach(function (): void {
     config([
@@ -21,7 +22,7 @@ beforeEach(function (): void {
 });
 
 test('seeding creates the organization with its branches, departments, and positions', function (): void {
-    $this->seed(OrganizationSeeder::class);
+    $this->seed(OwnerOrganizationSeeder::class);
 
     $organization = Organization::query()->sole();
     $department = Department::query()->sole();
@@ -34,8 +35,8 @@ test('seeding creates the organization with its branches, departments, and posit
 });
 
 test('seeding twice does not duplicate anything', function (): void {
-    $this->seed(OrganizationSeeder::class);
-    $this->seed(OrganizationSeeder::class);
+    $this->seed(OwnerOrganizationSeeder::class);
+    $this->seed(OwnerOrganizationSeeder::class);
 
     expect(Organization::query()->count())->toBe(1)
         ->and(Branch::query()->count())->toBe(1)
@@ -44,13 +45,13 @@ test('seeding twice does not duplicate anything', function (): void {
 });
 
 test('seeding again after the owners are renamed creates nothing new', function (): void {
-    $this->seed(OrganizationSeeder::class);
+    $this->seed(OwnerOrganizationSeeder::class);
 
     Organization::owner()->update(['code' => 'RENAMED', 'name' => 'Renamed Organization']);
     Department::owner()->update(['code' => 'RENAMED']);
     Branch::owner()->update(['code' => 'RENAMED']);
 
-    $this->seed(OrganizationSeeder::class);
+    $this->seed(OwnerOrganizationSeeder::class);
 
     expect(Organization::query()->sole()->only('code', 'name'))->toBe(['code' => 'RENAMED', 'name' => 'Renamed Organization'])
         ->and(Department::query()->sole()->code)->toBe('RENAMED')
@@ -58,7 +59,7 @@ test('seeding again after the owners are renamed creates nothing new', function 
         ->and(Position::query()->count())->toBe(2);
 });
 
-test('seeding marks the owner organization, department, and branch', function (): void {
+test('seeding creates the owner organization, department, and branch from the config', function (): void {
     $this->seed(OrganizationSeeder::class);
 
     expect(Organization::owner()->code)->toBe('OWNER')
@@ -71,7 +72,7 @@ test('seeding ignores owners cached before it ran, even without model events', f
     cache()->forever('system.owner.department', ['id' => 999, 'organization_id' => 999, 'code' => 'STALE', 'name' => 'Stale', 'is_owner' => true]);
     cache()->forever('system.owner.branch', ['id' => 999, 'organization_id' => 999, 'code' => 'STALE', 'name' => 'Stale', 'is_owner' => true]);
 
-    Organization::withoutEvents(fn () => $this->seed(OrganizationSeeder::class));
+    Organization::withoutEvents(fn () => $this->seed(OwnerOrganizationSeeder::class));
 
     expect(Organization::owner()->code)->toBe('OWNER')
         ->and(Department::owner()->organization_id)->toBe(Organization::owner()->id)

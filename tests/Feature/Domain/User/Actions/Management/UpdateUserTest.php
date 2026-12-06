@@ -181,7 +181,7 @@ test('the placement, the roles, and the permissions change in one new profile', 
 
 test('a user without bypass-authorization cannot change a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
-    grantPermissions($this->user, 'bypass-authorization');
+    grantPermissions($this->user, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn () => UpdateUser::make()->execute(
         actor: $this->actor,

@@ -52,7 +52,7 @@ test('the sessions tab needs update-sessions', function (): void {
 });
 
 test('the sessions tab cannot reach a user with bypass-authorization', function (): void {
-    grantPermissions($this->subject, 'bypass-authorization');
+    grantPermissions($this->subject, config()->string('system.permissions.bypass-authorization'));
 
     sessionTable($this->subject)->assertForbidden();
 });

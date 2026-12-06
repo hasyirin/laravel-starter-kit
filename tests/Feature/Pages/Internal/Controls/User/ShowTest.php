@@ -8,7 +8,6 @@ use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Permission;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
-use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use App\Domain\User\Actions\Management\ActivateUser;
 use App\Domain\User\Actions\Management\DeactivateUser;
 use App\Domain\User\Models\Profile;
@@ -25,8 +24,13 @@ use Illuminate\Support\Js;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
+    config([
+        'system.roles.system-admin' => 'system-admin',
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+    ]);
     $this->seed(PermissionSeeder::class);
     $this->actor = User::factory()->create();
     grantPermissions($this->actor, ['internal.access', 'internal.controls.users.view', 'internal.controls.users.update']);
@@ -286,7 +290,7 @@ test('your own roles and permissions are read-only without bypass', function ():
 });
 
 test('your own bypass role is locked', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'bypass-authorization');
     Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
     grantRoles($this->actor, 'system-admin', 'editor');
@@ -295,7 +299,7 @@ test('your own bypass role is locked', function (): void {
 });
 
 test('the bypass role and permission of another user stay editable with bypass', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'bypass-authorization');
     Profile::factory()->for($this->subject)->withRoles('system-admin')->withPermissions('bypass-authorization')->create();
 
@@ -379,7 +383,7 @@ test('a permission outside the config is refused', function (): void {
 });
 
 test('roles that carry bypass are not offered without bypass', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'internal.controls.users.update-roles');
     Role::query()->create(['name' => 'root', 'guard_name' => 'web'])->givePermissionTo('bypass-authorization');
     Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
@@ -395,14 +399,14 @@ test('the system-admin role without bypass is offered like any other role', func
 });
 
 test('a bypass role that the user holds still shows without bypass', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     Profile::factory()->for($this->subject)->withRoles('system-admin')->create();
 
     expect(roleOptionStates(Livewire::test(Show::class, ['user' => $this->subject])))->toBe(['system-admin' => true]);
 });
 
 test('ticking a role that carries bypass is refused without bypass', function (string $role): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'internal.controls.users.update-roles');
     Role::query()->create(['name' => 'root', 'guard_name' => 'web'])->givePermissionTo('bypass-authorization');
 
@@ -415,7 +419,7 @@ test('ticking a role that carries bypass is refused without bypass', function (s
 })->with(['system-admin', 'root']);
 
 test('the system-admin role is offered with bypass', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'bypass-authorization');
 
     expect(roleOptionStates(Livewire::test(Show::class, ['user' => $this->subject])))->toBe(['system-admin' => false]);
@@ -435,7 +439,7 @@ test('bypass-authorization is hidden without bypass', function (): void {
 });
 
 test('bypass-authorization is not sent to the browser without bypass', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     Profile::factory()->for($this->subject)->withRoles('system-admin')->withPermissions('bypass-authorization', 'internal.access')->create();
 
     Livewire::test(Show::class, ['user' => $this->subject])
@@ -565,7 +569,7 @@ test('changing the phone number on the form unverifies it', function (): void {
 });
 
 test('removing bypass from a user without a phone number asks for one', function (): void {
-    $this->seed(RoleSeeder::class);
+    $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'bypass-authorization');
     $subject = User::factory()->withoutPhone()->create();
     grantRoles($subject, 'system-admin');

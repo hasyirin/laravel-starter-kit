@@ -32,7 +32,7 @@ test('a user without a phone number stays unverified', function (): void {
 test('a user without bypass-authorization cannot verify the phone number of a user who has it', function (): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->unverifiedPhone()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     expect(fn (): bool => VerifyUserPhone::make()->execute(User::factory()->create(), $user, $user->phone))->toThrow(AuthorizationException::class);
     expect($user->fresh()->phone_verified_at)->toBeNull();

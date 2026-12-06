@@ -198,6 +198,7 @@ The names of the tests in `tests/Feature/Domain/Shared/Permission`. A failing te
 ### RoleSeeder
 
 - seeding creates the system-admin role as a system role, with only the bypass-authorization permission
+- seeding gives the system-admin role the bypass permission that the config names
 - seeding leaves out permissions that match an except pattern
 - seeding keeps permissions that were given to a role later
 - seeding reuses an existing role with the same name

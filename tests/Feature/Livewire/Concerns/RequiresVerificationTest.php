@@ -61,7 +61,7 @@ test('a holder of bypass-authorization sees the content without verification', f
 
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->unverified()->unverifiedPhone()->create();
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
     $this->actingAs($user);
 
     Livewire::test(VerifiedPanel::class)

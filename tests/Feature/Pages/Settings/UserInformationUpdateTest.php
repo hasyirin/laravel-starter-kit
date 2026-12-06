@@ -115,7 +115,7 @@ test('the phone number is required', function (): void {
 test('a holder of bypass-authorization may remove the phone number', function (): void {
     $this->seed(PermissionSeeder::class);
     $this->actingAs($user = User::factory()->create());
-    grantPermissions($user, 'bypass-authorization');
+    grantPermissions($user, config()->string('system.permissions.bypass-authorization'));
 
     Livewire::test(UserInformation::class)->set('phone', '')->call('save')->assertHasNoErrors();
 

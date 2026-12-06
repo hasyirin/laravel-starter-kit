@@ -2,15 +2,39 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInMethod;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\ConfirmationMethods;
 use App\Domain\User\Support\Impersonation;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Fixtures\Enums\ClashingConfirmationMethod;
+use Tests\Fixtures\Enums\CommaConfirmationMethod;
 use Tests\Fixtures\Enums\DottedConfirmationMethod;
 use Tests\Fixtures\Enums\Priority;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
+
+beforeEach(function (): void {
+    config()->set('system.identity_confirmation.password_unless', []);
+});
+
+function confirmingUserWithEveryKitMethod(): User
+{
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt(resolve(Google2FA::class)->generateSecretKey()),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $user->passkeys()->create([
+        'name' => 'Laptop',
+        'credential_id' => str()->random(32),
+        'credential' => ['id' => 'credential'],
+    ]);
+
+    return $user;
+}
 
 function confirmingUserWithoutPassword(): User
 {
@@ -22,8 +46,9 @@ function confirmingUserWithoutPassword(): User
 
 test('the config of the app lists the confirmation methods of the kit without a clash', function (): void {
     expect(ConfirmationMethods::all()->all())->toMatchArray([
-        'passkey' => ConfirmationMethod::Passkey,
         'password' => ConfirmationMethod::Password,
+        'two_factor' => ConfirmationMethod::TwoFactor,
+        'passkey' => ConfirmationMethod::Passkey,
     ]);
 });
 
@@ -32,8 +57,9 @@ test('the methods of an app enum keep their place in the config order', function
 
     expect(ConfirmationMethods::all()->all())->toBe([
         'sso' => SsoConfirmationMethod::Sso,
-        'passkey' => ConfirmationMethod::Passkey,
         'password' => ConfirmationMethod::Password,
+        'two_factor' => ConfirmationMethod::TwoFactor,
+        'passkey' => ConfirmationMethod::Passkey,
     ]);
 });
 
@@ -60,6 +86,15 @@ test('a confirmation method with a dot in its value is refused with the case and
     expect(fn (): mixed => ConfirmationMethods::all())->toThrow(
         InvalidArgumentException::class,
         'The confirmation method '.DottedConfirmationMethod::class.'::Sso has the value [sso.google]. A confirmation method value cannot hold a dot, because it is part of a session key.',
+    );
+});
+
+test('a confirmation method with a comma in its value is refused with the case and the value', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, CommaConfirmationMethod::class]);
+
+    expect(fn (): mixed => ConfirmationMethods::all())->toThrow(
+        InvalidArgumentException::class,
+        'The confirmation method '.CommaConfirmationMethod::class.'::Sso has the value [sso,google]. A confirmation method value cannot hold a comma, because the method query of the identity confirmation page splits its values at commas.',
     );
 });
 
@@ -108,4 +143,62 @@ test('a method asked for keeps only that method when the person can use it', fun
 
     expect(ConfirmationMethods::available(SsoConfirmationMethod::Sso)->all())->toBe(['sso' => SsoConfirmationMethod::Sso])
         ->and(ConfirmationMethods::available(ConfirmationMethod::Passkey))->toBeEmpty();
+});
+
+test('a list of methods asked for keeps the listed methods that the person can use', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    $this->actingAs(User::factory()->create());
+
+    expect(ConfirmationMethods::available([SsoConfirmationMethod::Sso, ConfirmationMethod::Passkey])->all())->toBe(['sso' => SsoConfirmationMethod::Sso])
+        ->and(ConfirmationMethods::available([ConfirmationMethod::Passkey, ConfirmationMethod::TwoFactor]))->toBeEmpty()
+        ->and(ConfirmationMethods::available([SsoConfirmationMethod::Sso, ConfirmationMethod::Password])->all())->toBe(['password' => ConfirmationMethod::Password, 'sso' => SsoConfirmationMethod::Sso]);
+});
+
+test('an empty list of methods asked for is refused', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    expect(fn (): mixed => ConfirmationMethods::available([]))->toThrow(LogicException::class, 'A list of confirmation methods cannot be empty.');
+});
+
+test('method values find their confirmation methods and leave out unknown values and values that are not strings', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+
+    expect(ConfirmationMethods::tryFindMany(['sso', 'retired', 1, 'two_factor']))->toBe([SsoConfirmationMethod::Sso, ConfirmationMethod::TwoFactor]);
+});
+
+test('the available methods list the password, the two-factor code, and the passkey before the methods of the app', function (array $methods): void {
+    $this->configureFeature(Feature::TwoFactorAuthentication, ['confirm' => true]);
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->skipUnlessFeature(Feature::Passkeys);
+    config()->set('system.identity_confirmation.methods', $methods);
+    $this->actingAs(confirmingUserWithEveryKitMethod());
+
+    expect(ConfirmationMethods::available()->all())->toBe([
+        'password' => ConfirmationMethod::Password,
+        'two_factor' => ConfirmationMethod::TwoFactor,
+        'passkey' => ConfirmationMethod::Passkey,
+        'sso' => SsoConfirmationMethod::Sso,
+    ]);
+})->with([
+    'the kit enum first' => [[ConfirmationMethod::class, SsoConfirmationMethod::class]],
+    'the app enum first' => [[SsoConfirmationMethod::class, ConfirmationMethod::class]],
+]);
+
+test('a method in password_unless that the person can use hides the password from the available methods', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', [SsoConfirmationMethod::Sso]);
+    $this->actingAs(User::factory()->create());
+
+    expect(ConfirmationMethods::available()->all())->toBe(['sso' => SsoConfirmationMethod::Sso]);
+});
+
+test('during impersonation the methods of the impersonator decide password_unless', function (): void {
+    $this->configureFeature(Feature::TwoFactorAuthentication, ['confirm' => true]);
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', [ConfirmationMethod::TwoFactor]);
+    Impersonation::begin(User::factory()->create(), 'https://example.test/start');
+    $this->actingAs(confirmingUserWithEveryKitMethod());
+
+    expect(ConfirmationMethods::available()->all())->toBe(['password' => ConfirmationMethod::Password]);
 });

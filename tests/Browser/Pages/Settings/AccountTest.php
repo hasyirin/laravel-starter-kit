@@ -11,6 +11,10 @@ use Symfony\Component\Uid\Uuid;
 use Webauthn\CredentialRecord;
 use Webauthn\TrustPath\EmptyTrustPath;
 
+beforeEach(function (): void {
+    config()->set('system.identity_confirmation.password_unless', []);
+});
+
 /**
  * Stores a passkey for the user and returns a script that makes the browser sign with its private key, in place of a real device.
  */

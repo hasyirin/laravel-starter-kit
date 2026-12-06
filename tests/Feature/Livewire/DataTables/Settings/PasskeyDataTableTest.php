@@ -129,6 +129,7 @@ test('a user with an unverified email goes to the verification page instead of t
 
 test('remove deletes the same passkey after a confirmation outside the app, in a request after the return', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $passkey = createPasskeyFor($this->user, 'Laptop');
     $other = createPasskeyFor($this->user, 'Phone');

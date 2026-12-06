@@ -188,6 +188,7 @@ test('a user with an unverified email can delete their account', function (): vo
 
 test('the account is deleted after a confirmation outside the app in a request after the return, with no second click', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $user = User::factory()->create();
     $this->actingAs($user);

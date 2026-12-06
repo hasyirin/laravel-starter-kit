@@ -6,20 +6,45 @@ use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\IdentityConfirmation;
+use App\Domain\User\Support\Impersonation;
 use App\Http\Responses\LoginResponse;
 use App\Livewire\Auth\IdentityConfirmationForm;
 use Dom\HTMLDocument;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
 const FORM_PASSWORD_BUTTON = 'data-test="confirm-password-button"';
+
+const FORM_CODE_BUTTON = 'data-test="confirm-code-button"';
+
+const FORM_PASSKEY_BUTTON = 'x-on:passkey-confirmed';
 
 const FORM_SSO_LINK = 'Confirm with identity provider';
 
 beforeEach(function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
+    $this->configureFeature(Feature::TwoFactorAuthentication, ['confirm' => true]);
 });
+
+function formTwoFactorUser(): User
+{
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt(resolve(Google2FA::class)->generateSecretKey()),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    return $user;
+}
+
+function formCurrentCode(User $user): string
+{
+    return resolve(Google2FA::class)->getCurrentOtp(decrypt($user->two_factor_secret));
+}
 
 test('the form shows each available method in config order with one divider between two methods', function (): void {
     $this->actingAs(User::factory()->create());
@@ -164,14 +189,14 @@ test('the passkey method of the form tells the form after the passkey check', fu
         ->assertSeeHtml('x-on:passkey-confirmed="$wire.confirmPasskey()"');
 });
 
-test('the browser cannot change the host or the method value of the form', function (string $property): void {
+test('the browser cannot change the host or the method values of the form', function (string $property): void {
     $this->actingAs(User::factory()->create());
 
-    expect(fn () => Livewire::test(IdentityConfirmationForm::class)->set($property, 'other'))
+    expect(fn () => Livewire::test(IdentityConfirmationForm::class)->set($property, ['other']))
         ->toThrow(CannotUpdateLockedPropertyException::class);
-})->with(['host', 'method']);
+})->with(['host', 'methods']);
 
-test('the password field gets the focus only when the password is the first method', function (array $methods, bool $focused): void {
+test('the password field gets the focus as the first method, also when the app lists its enum first', function (array $methods, bool $focused): void {
     config()->set('system.identity_confirmation.methods', $methods);
     $this->actingAs(User::factory()->create());
 
@@ -179,8 +204,8 @@ test('the password field gets the focus only when the password is the first meth
 
     expect($document->querySelector('input[name="password"]')?->hasAttribute('autofocus'))->toBe($focused);
 })->with([
-    'password first' => [[ConfirmationMethod::class, SsoConfirmationMethod::class], true],
-    'an app method first' => [[SsoConfirmationMethod::class, ConfirmationMethod::class], false],
+    'the kit enum first' => [[ConfirmationMethod::class, SsoConfirmationMethod::class], true],
+    'the app enum first' => [[SsoConfirmationMethod::class, ConfirmationMethod::class], true],
 ]);
 
 test('a method that confirms outside the app sends the person to its URL from the page and keeps the intended page', function (): void {
@@ -223,3 +248,211 @@ test('a method value that cannot confirm outside the app does nothing', function
     'an unknown method' => [null, 'retired'],
     'another method than the one the action needs' => ['password', 'sso'],
 ]);
+
+test('the form shows the password, the two-factor code, the passkey, and then the methods of the app', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->skipUnlessFeature(Feature::Passkeys);
+    config()->set('system.identity_confirmation.methods', [SsoConfirmationMethod::class, ConfirmationMethod::class]);
+    $user = formTwoFactorUser();
+    $user->passkeys()->create([
+        'name' => 'Laptop',
+        'credential_id' => str()->random(32),
+        'credential' => ['id' => 'credential'],
+    ]);
+    $this->actingAs($user);
+
+    Livewire::test(IdentityConfirmationForm::class)
+        ->assertSeeInOrder([FORM_PASSWORD_BUTTON, FORM_CODE_BUTTON, FORM_PASSKEY_BUTTON, FORM_SSO_LINK], false);
+});
+
+test('the form shows the two-factor code to a person with two-factor authentication and not to a person without it', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    Livewire::test(IdentityConfirmationForm::class, ['method' => 'two_factor'])
+        ->assertSeeHtml('wire:submit="confirmCode"')
+        ->assertSeeHtml(FORM_CODE_BUTTON)
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON);
+
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class)->assertDontSeeHtml(FORM_CODE_BUTTON);
+});
+
+test('the code field gets the focus only when the two-factor code is the first method', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    Livewire::test(IdentityConfirmationForm::class, ['method' => 'two_factor'])->assertSeeHtml('x-init="$nextTick(() => $el.querySelector(\'input\')?.focus())"');
+    Livewire::test(IdentityConfirmationForm::class)->assertDontSeeHtml('x-init="$nextTick(() => $el.querySelector(\'input\')?.focus())"');
+});
+
+test('the form hides the password when the person can use a method in password_unless', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    config()->set('system.identity_confirmation.password_unless', [ConfirmationMethod::TwoFactor]);
+    $this->actingAs(formTwoFactorUser());
+
+    Livewire::test(IdentityConfirmationForm::class)
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON)
+        ->assertSeeInOrder([FORM_CODE_BUTTON, FORM_SSO_LINK], false)
+        ->set('password', 'password')
+        ->call('confirmPassword')
+        ->assertHasErrors(['password' => __('auth.password')]);
+
+    expect(IdentityConfirmation::confirmed())->toBeFalse();
+});
+
+test('a right two-factor code without a host records a confirmation by two-factor code and goes to the intended page', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = formTwoFactorUser();
+    $this->actingAs($user);
+    session()->put('url.intended', route('settings', ['tab' => 'security']));
+
+    Livewire::test(IdentityConfirmationForm::class)
+        ->set('code', formCurrentCode($user))
+        ->call('confirmCode')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('settings', ['tab' => 'security']))
+        ->assertNotDispatched(IdentityConfirmationForm::event());
+
+    expect(IdentityConfirmation::confirmed(ConfirmationMethod::TwoFactor))->toBeTrue();
+});
+
+test('a right two-factor code with a host tells the host and does not redirect', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = formTwoFactorUser();
+    $this->actingAs($user);
+
+    Livewire::test(IdentityConfirmationForm::class, ['host' => 'host-component-id'])
+        ->set('code', formCurrentCode($user))
+        ->call('confirmCode')
+        ->assertDispatched(IdentityConfirmationForm::event(), host: 'host-component-id')
+        ->assertNoRedirect();
+
+    expect(IdentityConfirmation::confirmed(ConfirmationMethod::TwoFactor))->toBeTrue();
+});
+
+test('a wrong two-factor code shows an error, clears the field, and records nothing', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    Livewire::test(IdentityConfirmationForm::class, ['host' => 'host-component-id'])
+        ->set('code', '000000')
+        ->call('confirmCode')
+        ->assertHasErrors(['code' => __('auth/confirm-identity.two_factor.wrong')])
+        ->assertSet('code', '')
+        ->assertNotDispatched(IdentityConfirmationForm::event())
+        ->assertNoRedirect();
+
+    expect(IdentityConfirmation::confirmed())->toBeFalse();
+});
+
+test('a sixth wrong two-factor code in one minute shows a throttle error and clears the field', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = formTwoFactorUser();
+    $this->actingAs($user);
+    $component = Livewire::test(IdentityConfirmationForm::class, ['host' => 'host-component-id']);
+
+    collect(range(1, 5))->each(fn () => $component->set('code', '000000')->call('confirmCode'));
+
+    $component->set('code', formCurrentCode($user))
+        ->call('confirmCode')
+        ->assertHasErrors('code')
+        ->assertSet('code', '')
+        ->assertNotDispatched(IdentityConfirmationForm::event());
+
+    expect($component->errors()->first('code'))->toStartWith(str(__('auth/confirm-identity.two_factor.throttled'))->before(':seconds')->value())
+        ->and(IdentityConfirmation::confirmed())->toBeFalse();
+});
+
+test('the form shows only the methods of its list that the person can use', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'passkey', 'sso']])
+        ->assertSee(FORM_SSO_LINK)
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON)
+        ->assertDontSeeHtml(FORM_CODE_BUTTON)
+        ->assertDontSee(__('auth/confirm-identity.separator'));
+});
+
+test('the form takes several method values split by commas', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['method' => 'two_factor,sso'])
+        ->assertSet('methods', ['two_factor', 'sso'])
+        ->assertSee(FORM_SSO_LINK)
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON);
+});
+
+test('the form tells a person who can use no listed method to enable two-factor authentication on the Security tab', function (): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'passkey']])
+        ->assertSee(__('auth/confirm-identity.none'))
+        ->assertSee(__('auth/confirm-identity.two_factor.hint'))
+        ->assertSeeHtml('href="'.route('settings', ['tab' => 'security']).'"')
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON);
+});
+
+test('the form shows no two-factor hint when the two-factor feature is off', function (): void {
+    $this->disableFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'passkey']])
+        ->assertSee(__('auth/confirm-identity.none'))
+        ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+});
+
+test('the form shows no two-factor hint when the list does not hold the two-factor code', function (?array $methods): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => $methods])
+        ->assertSee(__('auth/confirm-identity.none'))
+        ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+})->with([
+    'only the passkey' => [['passkey']],
+    'an unusable method that is not listed in the config' => [['passkey', 'retired']],
+]);
+
+test('the form shows no two-factor hint when the person can use a method of the list', function (): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'sso']])
+        ->assertSee(FORM_SSO_LINK)
+        ->assertDontSee(__('auth/confirm-identity.none'))
+        ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+});
+
+test('the form shows no two-factor hint without a list when the person can use no method', function (): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+    $user = User::factory()->create();
+    $user->setRawAttributes([...$user->getAttributes(), 'password' => null]);
+    $this->actingAs($user);
+
+    Livewire::test(IdentityConfirmationForm::class)
+        ->assertSee(__('auth/confirm-identity.none'))
+        ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+});
+
+test('the form leaves out method values that are not strings', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => [1, 'sso']])
+        ->assertOk()
+        ->assertSee(FORM_SSO_LINK)
+        ->assertDontSeeHtml(FORM_PASSWORD_BUTTON);
+});
+
+test('the form shows no two-factor hint during an impersonation', function (): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    Impersonation::begin(User::factory()->create(), 'https://example.test/start');
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'passkey']])
+        ->assertSee(__('auth/confirm-identity.none'))
+        ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+});

@@ -23,11 +23,17 @@ class ConfirmsIdentityHost extends Component
 
     public int $passwordActionRuns = 0;
 
+    public int $listActionRuns = 0;
+
     public string $note = '';
 
-    public function mount(bool $needsSsoOnMount = false, bool $continuesAfterRedirect = true): void
+    public function mount(bool $needsSsoOnMount = false, bool $continuesAfterRedirect = true, bool $needsListOnMount = false): void
     {
         $this->continuesAfterRedirect = $continuesAfterRedirect;
+
+        if ($needsListOnMount) {
+            $this->ensureIdentityConfirmed([ConfirmationMethod::TwoFactor, SsoConfirmationMethod::Sso]);
+        }
 
         if (! $needsSsoOnMount) {
             return;
@@ -61,6 +67,24 @@ class ConfirmsIdentityHost extends Component
         }
 
         $this->passwordActionRuns++;
+    }
+
+    public function runListAction(): void
+    {
+        if (! $this->identityConfirmed(__FUNCTION__, [ConfirmationMethod::TwoFactor, SsoConfirmationMethod::Sso])) {
+            return;
+        }
+
+        $this->listActionRuns++;
+    }
+
+    public function runCodeOrPasskeyAction(): void
+    {
+        if (! $this->identityConfirmed(__FUNCTION__, [ConfirmationMethod::TwoFactor, ConfirmationMethod::Passkey])) {
+            return;
+        }
+
+        $this->listActionRuns++;
     }
 
     /**

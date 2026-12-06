@@ -7,6 +7,10 @@ use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
+beforeEach(function (): void {
+    config()->set('system.identity_confirmation.password_unless', []);
+});
+
 test('Impersonate opens its dialog, and a confirmation by password in the identity dialog starts the impersonation with no second click', function (): void {
     $this->seed(PermissionSeeder::class);
     $actor = User::factory()->create();

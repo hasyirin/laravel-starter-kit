@@ -5,7 +5,7 @@
             <div class="space-y-6">
                 <flux:heading size="lg">{{ __('auth/confirm-identity.heading') }}</flux:heading>
 
-                <livewire:auth.identity-confirmation-form :$host :$method :key="'identity-confirmation-form-'.$host.'-'.$method" />
+                <livewire:auth.identity-confirmation-form :$host :$methods :key="'identity-confirmation-form-'.$host.'-'.collect($methods)->join(',')" />
             </div>
         @endif
     </flux:modal>

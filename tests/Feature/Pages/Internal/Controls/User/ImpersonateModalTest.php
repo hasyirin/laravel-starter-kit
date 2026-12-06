@@ -235,6 +235,7 @@ test('otherwise the impersonated user goes to their highest area', function (boo
 
 test('the impersonation starts after a confirmation outside the app in a request after the return, with no second click', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     session()->forget('auth.password_confirmed_at');
     $modal = Livewire::test(ImpersonateModal::class, ['startsOnIndexPage' => true])->call('show', $this->user->id)->call('impersonate');
@@ -260,6 +261,7 @@ test('the impersonation starts after a confirmation outside the app in a request
 
 test('the impersonation after a confirmation outside the app checks the impersonate permission again', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     session()->forget('auth.password_confirmed_at');
     $modal = Livewire::test(ImpersonateModal::class)->call('show', $this->user->id)->call('impersonate');

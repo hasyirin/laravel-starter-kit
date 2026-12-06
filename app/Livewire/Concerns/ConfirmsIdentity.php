@@ -10,6 +10,7 @@ use App\Domain\User\Support\IdentityConfirmation;
 use App\Http\Enums\Area;
 use App\Livewire\Auth\IdentityConfirmationForm;
 use App\Livewire\Auth\IdentityConfirmationModal;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Js;
 use Livewire\Attributes\Locked;
 use Livewire\Livewire;
@@ -24,8 +25,9 @@ trait ConfirmsIdentity
     #[Locked]
     public ?string $actionAwaitingConfirmation = null;
 
+    /** @var list<string>|null */
     #[Locked]
-    public ?string $methodAwaitingConfirmation = null;
+    public ?array $methodsAwaitingConfirmation = null;
 
     /** @var array<mixed>|null */
     #[Locked]
@@ -53,19 +55,19 @@ trait ConfirmsIdentity
         }
 
         $action = $waiting['action'] ?? null;
-        $method = $waiting['method'] ?? null;
+        $methods = $waiting['methods'] ?? null;
         $state = $waiting['state'] ?? null;
 
-        if (! is_string($action) || ! is_array($state) || ($method !== null && ! is_string($method))) {
+        if (! is_string($action) || ! is_array($state) || ($methods !== null && ! ConfirmationMethods::isValueList($methods))) {
             return;
         }
 
-        if (! $this->confirmedAfterRedirect($waiting['at'] ?? null, $method)) {
+        if (! $this->confirmedAfterRedirect($waiting['at'] ?? null, $methods)) {
             return;
         }
 
         $this->actionAwaitingConfirmation = $action;
-        $this->methodAwaitingConfirmation = $method;
+        $this->methodsAwaitingConfirmation = $methods;
         $this->stateAwaitingConfirmation = $state;
 
         // Run the action in a Livewire request after the page loads, not in the GET request of the return.
@@ -85,7 +87,7 @@ trait ConfirmsIdentity
         $state = $this->stateAwaitingConfirmation;
 
         $this->actionAwaitingConfirmation = null;
-        $this->methodAwaitingConfirmation = null;
+        $this->methodsAwaitingConfirmation = null;
         $this->stateAwaitingConfirmation = null;
 
         if ($state !== null) {
@@ -112,7 +114,7 @@ trait ConfirmsIdentity
             return;
         }
 
-        if ($this->methodAwaitingConfirmation !== null && $this->methodAwaitingConfirmation !== (string) $confirmationMethod->value) {
+        if ($this->methodsAwaitingConfirmation !== null && ! in_array((string) $confirmationMethod->value, $this->methodsAwaitingConfirmation, true)) {
             return;
         }
 
@@ -123,7 +125,10 @@ trait ConfirmsIdentity
         $this->redirect($url);
     }
 
-    protected function identityConfirmed(string $action, ?IsConfirmationMethod $by = null): bool
+    /**
+     * @param  IsConfirmationMethod|list<IsConfirmationMethod>|null  $by
+     */
+    protected function identityConfirmed(string $action, IsConfirmationMethod|array|null $by = null): bool
     {
         session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
 
@@ -131,13 +136,13 @@ trait ConfirmsIdentity
             return true;
         }
 
-        $method = $by instanceof IsConfirmationMethod ? (string) $by->value : null;
+        $methods = $this->confirmationMethodValues($by);
 
         $this->actionAwaitingConfirmation = $action;
-        $this->methodAwaitingConfirmation = $method;
+        $this->methodsAwaitingConfirmation = $methods;
         $this->stateAwaitingConfirmation = null;
 
-        $this->dispatch('show', host: $this->getId(), method: $method)->to(IdentityConfirmationModal::class);
+        $this->dispatch('show', host: $this->getId(), methods: $methods)->to(IdentityConfirmationModal::class);
 
         return false;
     }
@@ -160,7 +165,10 @@ trait ConfirmsIdentity
         return route(Area::current()->route('settings'), ['tab' => 'security']);
     }
 
-    protected function ensureIdentityConfirmed(?IsConfirmationMethod $by = null): void
+    /**
+     * @param  IsConfirmationMethod|list<IsConfirmationMethod>|null  $by
+     */
+    protected function ensureIdentityConfirmed(IsConfirmationMethod|array|null $by = null): void
     {
         if (IdentityConfirmation::confirmed($by)) {
             return;
@@ -187,25 +195,32 @@ trait ConfirmsIdentity
             'component' => static::class,
             'page' => Livewire::originalPath(),
             'action' => $action,
-            'method' => $this->methodAwaitingConfirmation,
+            'methods' => $this->methodsAwaitingConfirmation,
             'state' => $state,
             'at' => now()->unix(),
         ]);
     }
 
-    private function confirmedAfterRedirect(mixed $at, ?string $method): bool
+    /**
+     * @param  list<string>|null  $methods
+     */
+    private function confirmedAfterRedirect(mixed $at, ?array $methods): bool
     {
         if (! is_int($at) || now()->unix() - $at > self::ACTION_AWAITING_REDIRECT_SECONDS) {
             return false;
         }
 
-        if ($method === null) {
+        if ($methods === null) {
             return IdentityConfirmation::confirmedSince($at);
         }
 
-        $confirmationMethod = ConfirmationMethods::tryFind($method);
+        $confirmationMethods = ConfirmationMethods::tryFindMany($methods);
 
-        return $confirmationMethod instanceof IsConfirmationMethod && IdentityConfirmation::confirmedSince($at, $confirmationMethod);
+        if ($confirmationMethods === []) {
+            return false;
+        }
+
+        return IdentityConfirmation::confirmedSince($at, $confirmationMethods);
     }
 
     private function confirmationPageUrl(): string
@@ -220,14 +235,32 @@ trait ConfirmsIdentity
     }
 
     /**
-     * @return array{method?: string|int}
+     * @param  IsConfirmationMethod|list<IsConfirmationMethod>|null  $by
+     * @return array{method?: string}
      */
-    private function confirmationParameters(?IsConfirmationMethod $by): array
+    private function confirmationParameters(IsConfirmationMethod|array|null $by): array
     {
-        if (! $by instanceof IsConfirmationMethod) {
+        $methods = $this->confirmationMethodValues($by);
+
+        if ($methods === null) {
             return [];
         }
 
-        return ['method' => $by->value];
+        return ['method' => collect($methods)->join(',')];
+    }
+
+    /**
+     * @param  IsConfirmationMethod|list<IsConfirmationMethod>|null  $by
+     * @return list<string>|null
+     */
+    private function confirmationMethodValues(IsConfirmationMethod|array|null $by): ?array
+    {
+        if ($by === null) {
+            return null;
+        }
+
+        $values = collect(Arr::wrap($by))->map(fn (IsConfirmationMethod $method): string => (string) $method->value);
+
+        return array_values($values->all());
     }
 }

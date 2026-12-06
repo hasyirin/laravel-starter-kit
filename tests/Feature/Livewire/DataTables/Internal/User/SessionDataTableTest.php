@@ -172,6 +172,7 @@ test('end all says that all sessions of another user end, and on your own page t
 function leaveSessionTableForConfirmation(User $user, TestAction $testAction): string
 {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $table = sessionTable($user)->callAction($testAction);
 

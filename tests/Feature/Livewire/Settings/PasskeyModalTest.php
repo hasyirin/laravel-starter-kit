@@ -87,6 +87,7 @@ test('close hides the dialog and removes the form', function (): void {
 
 test('the dialog opens in a request after the return from a confirmation outside the app', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $modal = Livewire::test(PasskeyModal::class)->call('show');
 

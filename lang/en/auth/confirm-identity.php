@@ -9,4 +9,10 @@ return [
     'separator' => 'Or',
     'none' => 'No confirmation method is available to you.',
     'throttled' => 'Too many wrong passwords. Try again in :seconds seconds.',
+    'two_factor' => [
+        'label' => 'Two-factor code',
+        'wrong' => 'The provided two-factor code is incorrect.',
+        'throttled' => 'Too many wrong codes. Try again in :seconds seconds.',
+        'hint' => 'Enable two-factor authentication on the Security tab, then try again.',
+    ],
 ];

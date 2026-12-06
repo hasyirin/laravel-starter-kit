@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Contracts\Enums\IsConfirmationMethod;
 use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
@@ -13,11 +14,13 @@ use Illuminate\Http\Request;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
 use Tests\Fixtures\Livewire\ConfirmsIdentityHost;
 
 beforeEach(function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
 
     $this->actingAs(User::factory()->create());
@@ -64,6 +67,7 @@ test('an action that needs a confirmation runs after a confirmation by any metho
         ->assertSet('plainActionRuns', 1);
 })->with([
     'password' => [ConfirmationMethod::Password],
+    'two-factor code' => [ConfirmationMethod::TwoFactor],
     'passkey' => [ConfirmationMethod::Passkey],
     'sso' => [SsoConfirmationMethod::Sso],
 ]);
@@ -90,7 +94,7 @@ test('an action without a fresh confirmation opens the identity confirmation dia
     $component = Livewire::test(ConfirmsIdentityHost::class);
 
     $component->call('runPlainAction')
-        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), method: null)
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), methods: null)
         ->assertNoRedirect()
         ->assertSet('plainActionRuns', 0)
         ->assertSet('actionAwaitingConfirmation', 'runPlainAction');
@@ -103,10 +107,10 @@ test('an action that needs a confirmation by one method opens the dialog with th
     $component = Livewire::test(ConfirmsIdentityHost::class);
 
     $component->call('runSsoAction')
-        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), method: 'sso')
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), methods: ['sso'])
         ->assertNoRedirect()
         ->assertSet('ssoActionRuns', 0)
-        ->assertSet('methodAwaitingConfirmation', 'sso');
+        ->assertSet('methodsAwaitingConfirmation', ['sso']);
 });
 
 test('an action with an expired confirmation opens the dialog again', function (): void {
@@ -129,8 +133,29 @@ test('the waiting action runs once after the confirmation of its host with no se
     confirmIdentityOn($component)
         ->assertSet('plainActionRuns', 1)
         ->assertSet('actionAwaitingConfirmation', null)
-        ->assertSet('methodAwaitingConfirmation', null)
+        ->assertSet('methodsAwaitingConfirmation', null)
         ->assertNotDispatched('show');
+
+    confirmIdentityOn($component)->assertSet('plainActionRuns', 1);
+});
+
+test('the waiting action runs after a confirmation by two-factor code in the dialog', function (): void {
+    $this->configureFeature(Feature::TwoFactorAuthentication, ['confirm' => true]);
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt(resolve(Google2FA::class)->generateSecretKey()),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $this->actingAs($user);
+    $component = Livewire::test(ConfirmsIdentityHost::class)->call('runPlainAction');
+    $host = $component->instance()->getId();
+
+    Livewire::test(IdentityConfirmationForm::class, ['host' => $host])
+        ->set('code', resolve(Google2FA::class)->getCurrentOtp(decrypt($user->two_factor_secret)))
+        ->call('confirmCode')
+        ->assertDispatched(IdentityConfirmationForm::event(), host: $host);
 
     confirmIdentityOn($component)->assertSet('plainActionRuns', 1);
 });
@@ -185,13 +210,13 @@ test('a confirmation by another method runs nothing for an action that needs one
 
     confirmIdentityOn($component)
         ->assertSet('ssoActionRuns', 0)
-        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', method: 'sso');
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', methods: ['sso']);
 });
 
 test('the browser cannot change the waiting action or its method', function (string $property): void {
     expect(fn () => Livewire::test(ConfirmsIdentityHost::class)->set($property, 'runSsoAction'))
         ->toThrow(CannotUpdateLockedPropertyException::class);
-})->with(['actionAwaitingConfirmation', 'methodAwaitingConfirmation']);
+})->with(['actionAwaitingConfirmation', 'methodsAwaitingConfirmation']);
 
 test('a component that needs a confirmation by one method on mount sends a user confirmed by another method to confirm by that method', function (): void {
     IdentityConfirmation::record(ConfirmationMethod::Password);
@@ -231,6 +256,8 @@ test('the redirect event does nothing for another host, without a waiting action
     'an unknown method' => fn (): Testable => redirectForConfirmationOn(Livewire::test(ConfirmsIdentityHost::class)->call('runPlainAction'), 'retired'),
     'a method that the person cannot use' => fn (): Testable => redirectForConfirmationOn(Livewire::test(ConfirmsIdentityHost::class)->call('runPlainAction'), 'passkey'),
     'a method that the waiting action does not accept' => fn (): Testable => redirectForConfirmationOn(Livewire::test(ConfirmsIdentityHost::class)->call('runPasswordAction')),
+    'a method outside the list of the waiting action' => fn (): Testable => redirectForConfirmationOn(Livewire::test(ConfirmsIdentityHost::class)->call('runCodeOrPasskeyAction')),
+    'an unknown method for a waiting action with a list' => fn (): Testable => redirectForConfirmationOn(Livewire::test(ConfirmsIdentityHost::class)->call('runListAction'), 'retired'),
 ]);
 
 test('after a confirmation outside the app the waiting action runs with its state in a Livewire request after the mount, not in the mount', function (): void {
@@ -333,7 +360,7 @@ test('the waiting action checks the confirmation again when it continues', funct
 
     resumeAfterReturn($component)
         ->assertSet('ssoActionRuns', 0)
-        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), method: 'sso');
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), methods: ['sso']);
 });
 
 test('the browser cannot change the state of the waiting action', function (): void {
@@ -384,3 +411,125 @@ test('the intended page is the page of the host with the query of the page from 
     'a Referer with a tab' => ['/settings?tab=security', 'settings?tab=security'],
     'no Referer' => [null, 'settings'],
 ]);
+
+test('an action that accepts a list of methods opens the dialog with the list for a user confirmed by another method', function (): void {
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+    $component = Livewire::test(ConfirmsIdentityHost::class);
+
+    $component->call('runListAction')
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $component->instance()->getId(), methods: ['two_factor', 'sso'])
+        ->assertSet('listActionRuns', 0)
+        ->assertSet('methodsAwaitingConfirmation', ['two_factor', 'sso']);
+});
+
+test('an action that accepts a list of methods runs after a confirmation by any method in the list', function (IsConfirmationMethod $method): void {
+    IdentityConfirmation::record($method);
+
+    Livewire::test(ConfirmsIdentityHost::class)
+        ->call('runListAction')
+        ->assertNotDispatched('show')
+        ->assertSet('listActionRuns', 1);
+})->with([
+    'two-factor code' => [ConfirmationMethod::TwoFactor],
+    'sso' => [SsoConfirmationMethod::Sso],
+]);
+
+test('an action whose list does not hold the password refuses a password confirmation, also when password_unless shows the password', function (): void {
+    config()->set('system.identity_confirmation.password_unless', [ConfirmationMethod::TwoFactor]);
+    $component = Livewire::test(ConfirmsIdentityHost::class)->call('runListAction');
+
+    expect(IdentityConfirmation::byPassword('password'))->toBeTrue();
+
+    confirmIdentityOn($component)
+        ->assertSet('listActionRuns', 0)
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', methods: ['two_factor', 'sso']);
+});
+
+test('the waiting action that accepts a list of methods runs after a confirmation by two-factor code in the dialog', function (): void {
+    $this->enableFeature(Feature::TwoFactorAuthentication);
+    $this->configureFeature(Feature::TwoFactorAuthentication, ['confirm' => true]);
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt(resolve(Google2FA::class)->generateSecretKey()),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $this->actingAs($user);
+    $component = Livewire::test(ConfirmsIdentityHost::class)->call('runListAction');
+    $host = $component->instance()->getId();
+
+    Livewire::test(IdentityConfirmationForm::class, ['host' => $host, 'methods' => ['two_factor', 'sso']])
+        ->assertDontSeeHtml('data-test="confirm-password-button"')
+        ->set('code', resolve(Google2FA::class)->getCurrentOtp(decrypt($user->two_factor_secret)))
+        ->call('confirmCode')
+        ->assertDispatched(IdentityConfirmationForm::event(), host: $host);
+
+    confirmIdentityOn($component)->assertSet('listActionRuns', 1);
+});
+
+test('a component that accepts a list of methods on mount sends a user confirmed by another method to the confirm page with the list in the query', function (): void {
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    Livewire::test(ConfirmsIdentityHost::class, ['needsListOnMount' => true])
+        ->assertStatus(302)
+        ->assertHeader('Location', route('password.confirm', ['method' => 'two_factor,sso']));
+});
+
+test('a component that accepts a list of methods on mount opens after a confirmation by a method in the list', function (): void {
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    Livewire::test(ConfirmsIdentityHost::class, ['needsListOnMount' => true])->assertOk();
+});
+
+test('after a confirmation outside the app the waiting action that accepts a list of methods continues', function (IsConfirmationMethod $method): void {
+    leaveForConfirmation('runListAction');
+
+    IdentityConfirmation::record($method);
+
+    $component = Livewire::test(ConfirmsIdentityHost::class);
+
+    resumeAfterReturn($component->assertJs(resumeExpression($component)))
+        ->assertSet('listActionRuns', 1)
+        ->assertSet('note', 'kept');
+})->with([
+    'by the method outside the app' => [SsoConfirmationMethod::Sso],
+    'by another method in the list after the identity provider refuses' => [ConfirmationMethod::TwoFactor],
+]);
+
+test('the waiting action that accepts a list of methods does not continue after a confirmation by a method outside the list', function (): void {
+    leaveForConfirmation('runListAction');
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    Livewire::test(ConfirmsIdentityHost::class)
+        ->assertNoJs()
+        ->assertSet('listActionRuns', 0);
+});
+
+test('a kept action with method values that are not a list of strings does not continue', function (mixed $methods): void {
+    $component = leaveForConfirmation('runListAction');
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    session()->put('identity_confirmation.action_awaiting_redirect.methods', $methods);
+
+    Livewire::test(ConfirmsIdentityHost::class)->assertNoJs()->assertSet('actionAwaitingConfirmation', null);
+
+    expect($component->get('listActionRuns'))->toBe(0);
+})->with([
+    'a string' => ['sso'],
+    'a number in the list' => [[1]],
+    'a list with keys' => [['first' => 'sso']],
+]);
+
+test('the waiting action that accepts a list of methods does not continue after a confirmation by a listed method from before the slot', function (): void {
+    leaveForConfirmation('runListAction');
+
+    $this->travel(-10)->seconds();
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    $this->travelBack();
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    Livewire::test(ConfirmsIdentityHost::class)
+        ->assertNoJs()
+        ->assertSet('listActionRuns', 0);
+});

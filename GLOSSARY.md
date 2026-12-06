@@ -178,7 +178,7 @@ _Avoid_: Password confirmation, re-authentication, sudo mode
 _Malay_: Pengesahan identiti
 
 **Confirmation method**:
-A way to give identity confirmation, for example a password, a passkey, or a new sign-in with an identity provider outside the app. The kit has its own methods, and an app can add more.
+A way to give identity confirmation, for example a password, a two-factor code, a passkey, or a new sign-in with an identity provider outside the app. The kit has its own methods, and an app can add more.
 _Avoid_: Confirmation type
 _Malay_: Kaedah pengesahan identiti
 

@@ -1,6 +1,6 @@
 # Identity Confirmation
 
-Identity confirmation is proof, shortly before a sensitive action, that the person at the browser is the user of the session. A confirmation method is a way to give it. The [glossary](../GLOSSARY.md) defines both terms. See [kit ADR-0029](adr/kit/0029-identity-confirmation-records-its-method.md).
+Identity confirmation is proof, shortly before a sensitive action, that the person at the browser is the user of the session. A confirmation method is a way to give it. The [glossary](../GLOSSARY.md) defines both terms. See [kit ADR-0029](adr/kit/0029-identity-confirmation-records-its-method.md) and [kit ADR-0035](adr/kit/0035-a-two-factor-code-confirms-identity-and-an-app-can-hide-the-password.md).
 
 ## Where the Kit Asks for It
 
@@ -31,24 +31,54 @@ The page and the dialog use the same form, `App\Livewire\Auth\IdentityConfirmati
 
 ## Kit Methods
 
-The kit has two confirmation methods, in the enum `App\Domain\User\Enums\ConfirmationMethod`:
+The kit has three confirmation methods, in the enum `App\Domain\User\Enums\ConfirmationMethod`:
 
 | Method | Available when |
 | --- | --- |
+| Password | The person at the browser has a password, and the app does not hide it (see [Hide the Password](#hide-the-password)). |
+| Two-factor code | The two-factor feature is on, and the person at the browser has confirmed two-factor authentication. |
 | Passkey | The passkeys feature is on, no impersonation is active, and the person at the browser has a passkey. |
-| Password | The person at the browser has a password. |
 
 The identity confirmation form shows only the methods that the person at the browser can use. If no method is available, the form says so.
+
+The form shows the password first, when it shows it. The two-factor code comes next, then the passkey, then the methods of the app in the order of `system.identity_confirmation.methods`.
+
+A recovery code does not confirm identity. A person who lost their authenticator and has no other method needs help from staff.
 
 During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The form says that no method is available.
 
 `StartImpersonation` and `StopImpersonation` call `IdentityConfirmation::forget()`. A confirmation never carries from one person to the other. `ImpersonateModal` checks the confirmation before `StartImpersonation` forgets it. `DeleteUserForm` answers 403 during an impersonation, so an impersonator cannot delete the account of the impersonated user.
 
+### The Two-Factor Code
+
+The person types the code from their authenticator app. `IdentityConfirmation::byTwoFactorCode()` checks it with the two-factor provider of Fortify, which refuses a code that was already used. A confirmation by a two-factor code also sets auth.password_confirmed_at, so the `password.confirm` middleware of Fortify accepts it.
+
+During an impersonation, the impersonator types their own code. The person at the browser is the impersonator.
+
+### Hide the Password
+
+An app can hide the password from people who have a stronger method. List the methods in `system.identity_confirmation.password_unless` in `config/system.php`:
+
+```php
+'identity_confirmation' => [
+    'methods' => [ConfirmationMethod::class],
+    'password_unless' => [ConfirmationMethod::TwoFactor],
+],
+```
+
+- If the person at the browser can use any listed method, the form does not show the password. The password does not confirm, also through the `password.confirm.store` route.
+- If the person can use none of them, the password stays, so nobody loses their only method.
+- The default is an empty list, so the password stays for everyone.
+- The list can hold methods of the app, such as a new sign-in with MyDigital ID.
+- An entry that is the password, or that is not a case of an enum in `system.identity_confirmation.methods`, throws an exception when the kit checks the password.
+
+A person whose password is hidden, who has no passkey, and who lost their authenticator cannot confirm. They cannot open the Security tab either. A staff action that resets two-factor authentication will fix this ([issue 106](https://github.com/hasyirin/laravel-starter-kit/issues/106)). Until it exists, the app must do the reset by hand.
+
 ## Use It in a Livewire Component
 
 Use the trait `App\Livewire\Concerns\ConfirmsIdentity`. It gives these methods:
 
-- `identityConfirmed(string $action, ?IsConfirmationMethod $by = null)` returns true if the user has a fresh confirmation. If not, it opens the dialog and returns false. Pass `__FUNCTION__` as the action name. In a Filament action closure, use `haltUnlessIdentityConfirmed()` (see [Filament Table Actions](#filament-table-actions)).
+- `identityConfirmed(string $action, IsConfirmationMethod|array|null $by = null)` returns true if the user has a fresh confirmation. If not, it opens the dialog and returns false. Pass `__FUNCTION__` as the action name. In a Filament action closure, use `haltUnlessIdentityConfirmed()` (see [Filament Table Actions](#filament-table-actions)).
 - `ensureIdentityConfirmed()` does the same check for a page. If the user has no confirmation, it throws a redirect to the identity confirmation page. Call it in `mount()`. Livewire does not run `$this->redirect()` for a component that mounts inside an update, such as a tab. A thrown response works there.
 
 ```php
@@ -72,15 +102,23 @@ The check inside the action is the protection. The dialog is not. A browser can 
 
 The action runs from its first line, so keep the check first. Make no change before it. An authorization check can come first.
 
-Pass a case of a confirmation method as the second argument to ask for that method. The dialog then shows only that method:
+Pass a method, or a list of methods, as the second argument. The dialog then shows only the listed methods that the person can use:
 
 ```php
-if (! $this->identityConfirmed(__FUNCTION__, SsoConfirmationMethod::Sso)) {
+if (! $this->identityConfirmed(__FUNCTION__, [ConfirmationMethod::TwoFactor, ConfirmationMethod::Passkey])) {
     return;
 }
 ```
 
-`ensureIdentityConfirmed()` takes the same optional method. Use it in `mount()`:
+- A fresh confirmation by any listed method passes.
+- A plain confirmation, with no method, does not pass.
+- A list without the password never accepts the password, also when the person can use the password.
+- An empty list throws an exception.
+- One method is a list with one entry.
+- The form can also tell the person to turn on two-factor authentication. It does this if the list holds the two-factor code, the two-factor feature is on, and the person can use no listed method. The hint links to the Security tab of the current area.
+- During an impersonation, the form does not show this hint. The Security tab belongs to the impersonated user.
+
+`ensureIdentityConfirmed()` and `haltUnlessIdentityConfirmed()` take the same optional method or list. Use `ensureIdentityConfirmed()` in `mount()`:
 
 ```php
 public function mount(): void
@@ -111,6 +149,8 @@ If the user has no confirmation, the method opens the dialog and halts the actio
 
 A person can give 5 wrong passwords in 1 minute. At the 6th try, the form says how many seconds to wait. The limit counts per person at the browser. During an impersonation, this is the impersonator. The dialog and the `password.confirm.store` route share the count. A right password clears it. `IdentityConfirmation::byPassword()` does the check.
 
+Wrong two-factor codes have their own limit of 5 a minute. It works the same way, and it does not share the count with the password. `IdentityConfirmation::byTwoFactorCode()` does the check.
+
 ## Session Data
 
 `IdentityConfirmation` writes these session values:
@@ -123,14 +163,14 @@ A person can give 5 wrong passwords in 1 minute. At the 6th try, the form says h
 Call `IdentityConfirmation::record()` to write both times. Call `IdentityConfirmation::confirmed()` to read them:
 
 - Without a method, `confirmed()` needs a fresh auth.password_confirmed_at.
-- With a method, `confirmed()` needs both times to be fresh. A confirmation that Laravel or a package wrote without a method counts as a plain confirmation only. It does not pass a check for one method.
+- With a method or a list of methods, `confirmed()` needs auth.password_confirmed_at and the time of at least one listed method to be fresh. A confirmation that Laravel or a package wrote without a method counts as a plain confirmation only. It does not pass a check for a method.
 - All methods use the one timeout of Laravel, `auth.password_timeout`. It is `AUTH_PASSWORD_TIMEOUT`, and the default is 10,800 seconds.
 
 `IdentityConfirmation::forget()` removes both keys.
 
 ## The Method Query on the Identity Confirmation Page
 
-The identity confirmation page takes an optional `?method=` query with the value of a method. The query only filters what the form shows. If the value matches no listed method, the form shows every available method. The query grants nothing. The action checks the method again.
+The identity confirmation page takes an optional `?method=` query. It can hold several values, split by commas, such as `?method=two_factor,passkey`. The query only filters what the form shows. If no value matches a listed method, the form shows every available method. The query grants nothing. The action checks the methods again. A method value cannot hold a dot or a comma.
 
 ## Add a Confirmation Method
 
@@ -165,7 +205,7 @@ A good example is a new sign-in with an identity provider outside the app, throu
     }
     ```
 
-2. Write the view of the method. The form includes it on the page and in the dialog, with the variable `$method`. One view serves both. For a redirect method, the view has a button that calls `confirmElsewhere(value)` on the form:
+2. Write the view of the method. The form includes it on the page and in the dialog, with the variable `$method` (one case). One view serves both. For a redirect method, the view has a button that calls `confirmElsewhere(value)` on the form:
 
     ```blade
     <flux:button type="button" wire:click="confirmElsewhere(@js($method->value))">
@@ -201,10 +241,11 @@ A good example is a new sign-in with an identity provider outside the app, throu
 
 Follow these rules:
 
-- Keep the kit enum `ConfirmationMethod::class` in the list. If you remove it, the passkey and the password stop working.
-- The order of the list sets the primary method and the fallbacks. The form shows the methods in this order.
+- Keep the kit enum `ConfirmationMethod::class` in the list. If you remove it, the password, the two-factor code, and the passkey stop working.
+- The form shows the methods of the app after the kit methods, in the order of the list.
 - A value must be unique across the listed enums. A clash throws an exception.
-- A value must not hold a dot, because the value is part of a session key.
+- A value must not hold a dot, because the value is part of a session key. It must not hold a comma, because the method query splits its values at commas.
+- `available()` must not ask about other methods. Do not call `ConfirmationMethods::available()` or `ConfirmationMethod::Password->available()` in it. The password check reads `password_unless`, which calls `available()` of the listed methods, so the call loops.
 - An enum that is not in the list fails when it records a confirmation.
 
 An action that needs this method passes it to the trait, as shown above.
@@ -214,7 +255,7 @@ An action that needs this method passes it to the trait, as shown above.
 A redirect method sends the person away, so the dialog and the page state are gone when the person returns. The trait keeps a slot in the session, so the action can still run.
 
 1. The person clicks the button. `confirmElsewhere(value)` finds the method and its `redirectUrl()`. If the method has no URL, nothing happens.
-2. The trait stores the slot. It holds the component class, the page path, the action name, the state, the needed method, and the time. It also sets url.intended to the return URL: the page path, with the query string of the Referer.
+2. The trait stores the slot. It holds the component class, the page path, the action name, the state, the needed methods (a list), and the time. It also sets url.intended to the return URL: the page path, with the query string of the Referer.
 3. The browser goes to the identity provider. The callback records the confirmation and redirects to url.intended.
 4. The page loads and the component mounts. If the slot is valid, the component runs the action in a follow-up Livewire request, not in the GET request of the return.
 
@@ -228,7 +269,7 @@ The slot is valid only if all of these are true:
 - Nobody used it yet. It is used once.
 - The page path of the return equals the page path of the slot.
 - The component class is the same.
-- The confirmation is newer than the slot, and it is by the needed method, if there is one.
+- A confirmation is newer than the slot, and it is by any needed method, if the slot lists any.
 
 The trait forgets the slot in these cases: on any call of `identityConfirmed()`, when `ensureIdentityConfirmed()` redirects, and when a component of the class mounts.
 
@@ -246,6 +287,7 @@ Two hooks set what the slot keeps:
     ```php
     'identity_confirmation' => [
         'methods' => [ConfirmationMethod::class],
+        'password_unless' => [],
     ],
     ```
 
@@ -270,3 +312,16 @@ The identity confirmation of an action now happens in a dialog. See [kit ADR-003
 6. Put `<livewire:auth.identity-confirmation-modal />` in each signed-in layout that the app changed. The kit layouts `app`, `internal`, `local`, and `system` have it.
 7. The identity confirmation page now renders `<livewire:auth.identity-confirmation-form>`. If the app changed `resources/views/livewire/auth/confirm-identity.blade.php`, move the changes to the form view `resources/views/livewire/auth/identity-confirmation-form.blade.php`.
 8. The passkey JSON response of `App\Http\Responses\PasskeyConfirmationResponse` no longer removes url.intended from the session. It reads the value and leaves it. An app page that uses `<x-passkey-verify submit-route="passkey.confirm">` without the form must handle url.intended itself. See [Passkey Verify](components/passkey-verify.md).
+
+## Upgrade an App to the Two-Factor Code
+
+The two-factor code is now a confirmation method, and an action can accept a list of methods. See [kit ADR-0035](adr/kit/0035-a-two-factor-code-confirms-identity-and-an-app-can-hide-the-password.md). An app must do these steps:
+
+1. Add `'password_unless' => []` to `system.identity_confirmation` in `config/system.php`. See [Hide the Password](#hide-the-password).
+2. Rename the property `methodAwaitingConfirmation` to `methodsAwaitingConfirmation`. It is now a list of values, or null.
+3. In the dialog and the form, the property `method` is now `methods`, a list of values. The `show` event of `IdentityConfirmationModal` takes `methods:` in place of `method:`. If an app view renders `<livewire:auth.identity-confirmation-form>` in a dialog, pass `:$methods`. The identity confirmation page still passes `:$method`, the query string.
+4. In the form view `resources/views/livewire/auth/identity-confirmation-form.blade.php`, the variable for the methods that the person can use is now `$available`. The name `$methods` now means the public property, a list of strings. An old view that loops over `$methods` fails when it calls `view()` on a string. A replaced view also needs the new variable `$showingTwoFactorHint` to show the hint.
+5. A method value cannot hold a comma. If an app enum has one, `ConfirmationMethods::all()` throws.
+6. A waiting action that the old code stored in the session has the key `method`, and the new code reads `methods`. The new code finds no needed methods in it. After the deploy, the slot continues the action if any confirmation is newer than the slot. The action then checks its own method again. If that check fails, the dialog opens again. A slot lives 10 minutes, so this affects only a person who left for an identity provider during the deploy.
+7. If the app changed `lang/en/auth/confirm-identity.php` or `lang/ms/auth/confirm-identity.php`, add the new keys `auth/confirm-identity.two_factor.label`, `auth/confirm-identity.two_factor.wrong`, `auth/confirm-identity.two_factor.throttled`, and `auth/confirm-identity.two_factor.hint`.
+8. If the app replaced the kit partials of the form, add the partial for the two-factor code, `resources/views/livewire/auth/partials/confirm-identity/two-factor.blade.php`.

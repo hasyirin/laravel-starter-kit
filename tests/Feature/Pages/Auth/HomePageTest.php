@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\PhoneVerificationCodeSms;
 use App\Http\Enums\Area;
@@ -102,6 +103,9 @@ function afterEmailVerificationResend(Area $area): TestResponse
 
 function afterPasswordConfirmation(Area $area): TestResponse
 {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
+
     return test()->actingAs(userWithHighestArea($area))->post(route('password.confirm.store'), ['password' => 'password']);
 }
 

@@ -13,7 +13,10 @@ trait ConfirmsIdentityInActions
 {
     use ConfirmsIdentity;
 
-    protected function haltUnlessIdentityConfirmed(Action $action, ?IsConfirmationMethod $by = null): void
+    /**
+     * @param  IsConfirmationMethod|list<IsConfirmationMethod>|null  $by
+     */
+    protected function haltUnlessIdentityConfirmed(Action $action, IsConfirmationMethod|array|null $by = null): void
     {
         if ($this->identityConfirmed('callMountedAction', $by)) {
             return;

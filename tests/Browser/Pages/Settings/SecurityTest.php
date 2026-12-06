@@ -6,6 +6,10 @@ use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Models\User;
 use Pest\Browser\Api\PendingAwaitablePage;
 
+beforeEach(function (): void {
+    config()->set('system.identity_confirmation.password_unless', []);
+});
+
 function visitSecurityTabWithFreshPassword(): PendingAwaitablePage
 {
     $page = visit(route('settings', ['tab' => 'security'], absolute: false))

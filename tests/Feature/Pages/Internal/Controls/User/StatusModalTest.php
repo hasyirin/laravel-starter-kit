@@ -318,6 +318,7 @@ test('the browser cannot change the user of the modal', function (): void {
 
 test('the deactivation runs with the same reason after a confirmation outside the app in a request after the return', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $user = User::factory()->create();
     $modal = Livewire::test(StatusModal::class, ['user' => $user])
@@ -347,6 +348,7 @@ test('the deactivation runs with the same reason after a confirmation outside th
 
 test('the status change after a confirmation outside the app checks the permission again', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $user = User::factory()->create();
     $modal = Livewire::test(StatusModal::class, ['user' => $user])->call('show')->set('reason', 'Left the organization.')->call('deactivate');
@@ -364,6 +366,7 @@ test('the status change after a confirmation outside the app checks the permissi
 
 test('a deactivation kept on the page of one user does not run on the page of another user and is dropped there', function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
     $user = User::factory()->create();
     $other = User::factory()->create();

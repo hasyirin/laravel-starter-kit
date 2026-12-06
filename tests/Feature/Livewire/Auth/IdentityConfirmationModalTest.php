@@ -10,9 +10,11 @@ use App\Livewire\Auth\IdentityConfirmationModal;
 use Dom\HTMLDocument;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Tests\Fixtures\Enums\SsoConfirmationMethod;
 
 beforeEach(function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
 });
 
 test('the identity confirmation modal starts closed and without the form', function (): void {
@@ -23,27 +25,54 @@ test('the identity confirmation modal starts closed and without the form', funct
         ->assertDontSeeLivewire(IdentityConfirmationForm::class);
 });
 
-test('the identity confirmation modal opens on show with the host and the method value and shows the form', function (): void {
+test('the identity confirmation modal opens on show with the host and the method values and shows the form', function (): void {
     $this->actingAs(User::factory()->create());
 
     Livewire::test(IdentityConfirmationModal::class)
-        ->dispatch('show', host: 'host-component-id', method: 'password')
+        ->dispatch('show', host: 'host-component-id', methods: ['password'])
         ->assertSet('showing', true)
         ->assertSet('host', 'host-component-id')
-        ->assertSet('method', 'password')
+        ->assertSet('methods', ['password'])
         ->assertSee(__('auth/confirm-identity.heading'))
         ->assertSeeLivewire(IdentityConfirmationForm::class)
         ->assertSeeHtml('data-test="confirm-password-button"');
 });
 
-test('the identity confirmation modal opens on show without a method value', function (): void {
+test('the identity confirmation modal opens on show without method values', function (): void {
     $this->actingAs(User::factory()->create());
 
     Livewire::test(IdentityConfirmationModal::class)
         ->dispatch('show', host: 'host-component-id')
         ->assertSet('showing', true)
-        ->assertSet('method', null);
+        ->assertSet('methods', null);
 });
+
+test('the identity confirmation modal passes a list of several methods to the form', function (): void {
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationModal::class)
+        ->dispatch('show', host: 'host-component-id', methods: ['two_factor', 'sso'])
+        ->assertSet('methods', ['two_factor', 'sso'])
+        ->assertSee('Confirm with identity provider')
+        ->assertDontSeeHtml('data-test="confirm-password-button"');
+});
+
+test('the identity confirmation modal ignores a show event whose methods are not a list of strings', function (mixed $methods): void {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(IdentityConfirmationModal::class)
+        ->dispatch('show', host: 'host-component-id', methods: $methods)
+        ->assertOk()
+        ->assertSet('showing', false)
+        ->assertSet('host', null)
+        ->assertSet('methods', null);
+})->with([
+    'a number in the list' => [[1]],
+    'a string' => ['sso'],
+    'a list with keys' => [['first' => 'sso']],
+]);
 
 test('the identity confirmation modal closes when the form confirms the identity', function (): void {
     $this->actingAs(User::factory()->create());
@@ -55,12 +84,12 @@ test('the identity confirmation modal closes when the form confirms the identity
         ->assertDontSeeLivewire(IdentityConfirmationForm::class);
 });
 
-test('the browser cannot change the host or the method value of the modal', function (string $property): void {
+test('the browser cannot change the host or the method values of the modal', function (string $property): void {
     $this->actingAs(User::factory()->create());
 
-    expect(fn () => Livewire::test(IdentityConfirmationModal::class)->set($property, 'other'))
+    expect(fn () => Livewire::test(IdentityConfirmationModal::class)->set($property, ['other']))
         ->toThrow(CannotUpdateLockedPropertyException::class);
-})->with(['host', 'method']);
+})->with(['host', 'methods']);
 
 test('each signed-in layout holds the identity confirmation modal once', function (Closure $url): void {
     $this->seed(PermissionSeeder::class);

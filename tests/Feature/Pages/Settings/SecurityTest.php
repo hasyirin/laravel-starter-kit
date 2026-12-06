@@ -395,6 +395,7 @@ test('a user with an unverified email goes to the verification page instead of t
 test('disabling two factor runs after a confirmation outside the app in a request after the return to the Security tab', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
 
     $user = User::factory()->create();
@@ -421,6 +422,7 @@ test('disabling two factor runs after a confirmation outside the app in a reques
 test('confirming two factor goes to a method outside the app, returns to the Security tab, and runs nothing', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
 
     $user = User::factory()->create();

@@ -123,6 +123,8 @@ return [
 
     'identity_confirmation' => [
         'methods' => [ConfirmationMethod::class],
+        // The password is hidden from a person who can use one of these methods, for example [ConfirmationMethod::TwoFactor].
+        'password_unless' => [],
     ],
 
     'roles' => [

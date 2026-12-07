@@ -43,6 +43,8 @@ The identity confirmation form shows only the methods that the person at the bro
 
 The form shows the password first, when it shows it. The two-factor code comes next, then the passkey, then the methods of the app in the order of `system.identity_confirmation.methods`.
 
+The form shows one typed method at a time. If the person can use the password and the two-factor code, the form shows the password. An icon beside the label switches between the password and the two-factor code. After a wrong code, the form keeps the code field.
+
 A recovery code does not confirm identity. A person who lost their authenticator and has no other method needs help from staff.
 
 During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The form says that no method is available.

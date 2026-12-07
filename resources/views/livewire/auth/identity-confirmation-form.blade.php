@@ -1,12 +1,19 @@
+@use(App\Domain\User\Enums\ConfirmationMethod)
 @use(App\Http\Enums\Area)
 
 <div class="flex flex-col gap-6">
     @forelse($available as $method)
+        @continue($switchable && $method === ConfirmationMethod::TwoFactor)
+
         @unless($loop->first)
             <flux:separator :text="__('auth/confirm-identity.separator')" />
         @endunless
 
-        @include($method->view(), ['method' => $method, 'autofocus' => $loop->first])
+        @if($switchable && $method === ConfirmationMethod::Password)
+            @include('livewire.auth.partials.confirm-identity.password-or-two-factor', ['autofocus' => $loop->first])
+        @else
+            @include($method->view(), ['method' => $method, 'autofocus' => $loop->first])
+        @endif
     @empty
         <flux:text class="text-center">{{ __('auth/confirm-identity.none') }}</flux:text>
 

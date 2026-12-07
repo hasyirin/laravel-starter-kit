@@ -158,6 +158,7 @@ class IdentityConfirmationForm extends Component
 
         return view('livewire.auth.identity-confirmation-form', [
             'available' => $available,
+            'switchable' => $available->containsStrict(ConfirmationMethod::Password) && $available->containsStrict(ConfirmationMethod::TwoFactor),
             'showingTwoFactorHint' => $this->showingTwoFactorHint($available),
         ]);
     }

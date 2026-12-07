@@ -9,6 +9,8 @@ return [
     'separator' => 'Or',
     'none' => 'No confirmation method is available to you.',
     'throttled' => 'Too many wrong passwords. Try again in :seconds seconds.',
+    'use_two_factor' => 'Use a two-factor code',
+    'use_password' => 'Use your password',
     'two_factor' => [
         'label' => 'Two-factor code',
         'wrong' => 'The provided two-factor code is incorrect.',

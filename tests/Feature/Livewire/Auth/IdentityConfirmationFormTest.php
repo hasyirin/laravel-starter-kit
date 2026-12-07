@@ -23,6 +23,10 @@ const FORM_PASSKEY_BUTTON = 'x-on:passkey-confirmed';
 
 const FORM_SSO_LINK = 'Confirm with identity provider';
 
+const FORM_USE_CODE_BUTTON = 'data-test="use-two-factor-button"';
+
+const FORM_USE_PASSWORD_BUTTON = 'data-test="use-password-button"';
+
 beforeEach(function (): void {
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
     config()->set('system.identity_confirmation.password_unless', []);
@@ -455,4 +459,91 @@ test('the form shows no two-factor hint during an impersonation', function (): v
     Livewire::test(IdentityConfirmationForm::class, ['methods' => ['two_factor', 'passkey']])
         ->assertSee(__('auth/confirm-identity.none'))
         ->assertDontSee(__('auth/confirm-identity.two_factor.hint'));
+});
+
+test('the form shows the password with a switch to the two-factor code, and no divider between them', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    $component = Livewire::test(IdentityConfirmationForm::class, ['methods' => ['password', 'two_factor']]);
+    $document = HTMLDocument::createFromString($component->html(), LIBXML_NOERROR);
+
+    $component->assertSeeInOrder([FORM_USE_CODE_BUTTON, FORM_PASSWORD_BUTTON, FORM_USE_PASSWORD_BUTTON, FORM_CODE_BUTTON], false)
+        ->assertSeeHtml('aria-label="'.__('auth/confirm-identity.use_two_factor').'"')
+        ->assertSeeHtml('aria-label="'.__('auth/confirm-identity.use_password').'"')
+        ->assertDontSee(__('auth/confirm-identity.separator'));
+
+    expect($document->querySelector('[x-ref="password"]')?->hasAttribute('x-cloak'))->toBeFalse()
+        ->and($document->querySelector('[x-ref="code"]')?->hasAttribute('x-cloak'))->toBeTrue()
+        ->and($document->querySelector('input[name="password"]')?->hasAttribute('autofocus'))->toBeTrue()
+        ->and($document->querySelector('[x-ref="code"] [data-input-label] span[aria-hidden="true"]')?->textContent)->toBe('*')
+        ->and($document->querySelector('[x-ref="code"] [data-flux-otp]')?->hasAttribute('required'))->toBeFalse();
+});
+
+test('the form puts one divider before each method after the password and the two-factor code', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    $component = Livewire::test(IdentityConfirmationForm::class)
+        ->assertSeeInOrder([FORM_PASSWORD_BUTTON, FORM_CODE_BUTTON, __('auth/confirm-identity.separator'), FORM_SSO_LINK], false);
+
+    expect(substr_count($component->html(), 'data-flux-separator'))->toBe(1);
+});
+
+test('the form puts no divider between the password and the two-factor code when the passkey and an app method follow', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->skipUnlessFeature(Feature::Passkeys);
+    $user = formTwoFactorUser();
+    $user->passkeys()->create([
+        'name' => 'Laptop',
+        'credential_id' => str()->random(32),
+        'credential' => ['id' => 'credential'],
+    ]);
+    $this->actingAs($user);
+
+    $component = Livewire::test(IdentityConfirmationForm::class)
+        ->assertSeeInOrder([FORM_PASSWORD_BUTTON, FORM_CODE_BUTTON, 'data-flux-separator', FORM_PASSKEY_BUTTON, 'data-flux-separator', FORM_SSO_LINK], false);
+    $html = $component->html();
+    $betweenPasswordAndCode = str($html)->after(FORM_PASSWORD_BUTTON)->before(FORM_CODE_BUTTON);
+
+    expect(substr_count($html, 'data-flux-separator'))->toBe(2)
+        ->and($betweenPasswordAndCode->contains('data-flux-separator'))->toBeFalse();
+});
+
+test('the form shows no switch when the person can use only one of the password and the two-factor code', function (Closure $user, array $passwordUnless, ?array $methods, string $shown, string $hidden): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    config()->set('system.identity_confirmation.password_unless', $passwordUnless);
+    $this->actingAs($user());
+
+    Livewire::test(IdentityConfirmationForm::class, ['methods' => $methods])
+        ->assertSeeHtml($shown)
+        ->assertDontSeeHtml($hidden)
+        ->assertDontSeeHtml(FORM_USE_CODE_BUTTON)
+        ->assertDontSeeHtml(FORM_USE_PASSWORD_BUTTON);
+})->with([
+    'a person without two-factor authentication' => [fn (): User => User::factory()->create(), [], null, FORM_PASSWORD_BUTTON, FORM_CODE_BUTTON],
+    'a password hidden by password_unless' => [fn (): User => formTwoFactorUser(), [ConfirmationMethod::TwoFactor], null, FORM_CODE_BUTTON, FORM_PASSWORD_BUTTON],
+    'a list with only the password' => [fn (): User => formTwoFactorUser(), [], ['password'], FORM_PASSWORD_BUTTON, FORM_CODE_BUTTON],
+    'a list with only the two-factor code' => [fn (): User => formTwoFactorUser(), [], ['two_factor'], FORM_CODE_BUTTON, FORM_PASSWORD_BUTTON],
+    'a person with two-factor authentication and without a password' => [
+        fn (): User => tap(formTwoFactorUser(), fn (User $user) => $user->setRawAttributes([...$user->getAttributes(), 'password' => null])),
+        [],
+        null,
+        FORM_CODE_BUTTON,
+        FORM_PASSWORD_BUTTON,
+    ],
+]);
+
+test('a wrong two-factor code keeps the code field shown with its error', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->actingAs(formTwoFactorUser());
+
+    $component = Livewire::test(IdentityConfirmationForm::class)
+        ->set('code', '000000')
+        ->call('confirmCode')
+        ->assertSee(__('auth/confirm-identity.two_factor.wrong'));
+    $document = HTMLDocument::createFromString($component->html(), LIBXML_NOERROR);
+
+    expect($document->querySelector('[x-ref="code"]')?->hasAttribute('x-cloak'))->toBeFalse()
+        ->and($document->querySelector('[x-ref="password"]')?->hasAttribute('x-cloak'))->toBeTrue();
 });

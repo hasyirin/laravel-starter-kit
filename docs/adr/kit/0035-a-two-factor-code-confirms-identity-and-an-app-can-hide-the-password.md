@@ -6,7 +6,7 @@ An app can hide the password from people who have a stronger method. `system.ide
 
 An action can also accept only some methods. `identityConfirmed()` and `ensureIdentityConfirmed()` take one method or a list of methods. An action whose list does not hold the password never accepts it. If the person can use no method in the list, the form says so. When the list holds the two-factor code and the two-factor feature is on, the form also tells the person to turn on two-factor authentication on the Security tab.
 
-The form shows the password first when it shows it. The two-factor code comes next, then the passkey, then the methods of the app in the order of `system.identity_confirmation.methods`. This changes [kit ADR-0029](0029-identity-confirmation-records-its-method.md), where the order of the list alone set the primary method.
+The form shows the password first when it shows it. The two-factor code comes next, then the passkey, then the methods of the app in the order of `system.identity_confirmation.methods`. The form shows one typed method at a time, and an icon switches between the password and the two-factor code. This changes [kit ADR-0029](0029-identity-confirmation-records-its-method.md), where the order of the list alone set the primary method.
 
 ## Considered Options
 

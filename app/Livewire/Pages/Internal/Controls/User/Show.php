@@ -122,6 +122,7 @@ class Show extends Page
     public function save(): void
     {
         $this->authorize('update', $this->user);
+        $this->ensureEnabled();
 
         $this->user = $this->form->save();
         $this->form->set($this->user);
@@ -132,6 +133,7 @@ class Show extends Page
     public function verifyEmail(mixed $email = null): void
     {
         $this->authorize('update', $this->user);
+        $this->ensureEnabled();
 
         /** @var User $actor */
         $actor = auth()->user();
@@ -146,6 +148,7 @@ class Show extends Page
     public function verifyPhone(#[SensitiveParameter] mixed $phone = null): void
     {
         $this->authorize('update', $this->user);
+        $this->ensureEnabled();
 
         /** @var User $actor */
         $actor = auth()->user();

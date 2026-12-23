@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Livewire\Concerns\CanBeDisabled;
 use Livewire\Features\SupportReactiveProps\CannotMutateReactivePropException;
 use Livewire\Livewire;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 use Tests\Fixtures\Livewire\ArchivedLockable;
 use Tests\Fixtures\Livewire\Lockable;
 
@@ -41,3 +44,20 @@ test('only an enabled component runs its actions', function (bool $disabled): vo
     'enabled' => [false],
     'disabled' => [true],
 ]);
+
+test('every component that can be disabled and has its own save() calls ensureEnabled() in it', function (): void {
+    $components = collect(iterator_to_array(Finder::create()->files()->in(app_path('Livewire'))->notPath('#(^|/)Forms/#')->name('*.php')))
+        ->map(fn (SplFileInfo $file): string => 'App\\Livewire\\'.str($file->getRelativePathname())->replace(['/', '.php'], ['\\', ''])->value())
+        ->filter(fn (string $component): bool => in_array(CanBeDisabled::class, class_uses_recursive($component), true) && method_exists($component, 'save'))
+        ->mapWithKeys(fn (string $component): array => [$component => new ReflectionMethod($component, 'save')])
+        ->filter(fn (ReflectionMethod $save, string $component): bool => $save->getDeclaringClass()->getName() === $component);
+
+    $unguarded = $components->reject(function (ReflectionMethod $save): bool {
+        $body = collect(file((string) $save->getFileName()))->slice($save->getStartLine() - 1, $save->getEndLine() - $save->getStartLine() + 1)->implode('');
+
+        return str_contains($body, '$this->ensureEnabled();');
+    });
+
+    expect($components)->not->toBeEmpty()
+        ->and($unguarded->keys()->all())->toBe([], 'These components do not call ensureEnabled() in save().');
+});

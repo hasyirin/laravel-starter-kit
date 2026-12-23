@@ -40,3 +40,17 @@ test('the error of the carbon copy list shows one time, under the rows', functio
     expect(substr_count((string) $view, 'The carbon copies field must be an array.'))->toBe(1);
     $view->assertSeeInOrder(['data-row-add', 'The carbon copies field must be an array.'], false);
 });
+
+test('the carbon copy rows follow a disabled card, and an explicit disabled on the rows wins', function (string $template, bool $disabled): void {
+    $document = HTMLDocument::createFromString((string) test()->blade($template, ['rows' => [
+        ['kind' => 'text', 'target' => null, 'text' => 'Finance'],
+    ]]), LIBXML_NOERROR);
+
+    expect($document->querySelector('[wire\:model\.live="form.carbon_copies.0.kind"]')?->hasAttribute('disabled'))->toBe($disabled)
+        ->and($document->querySelector('input[wire\:model="form.carbon_copies.0.text"]')?->hasAttribute('disabled'))->toBe($disabled)
+        ->and($document->querySelector('[data-row-add]') instanceof Element)->toBe(! $disabled)
+        ->and($document->querySelector('[data-row-remove]') instanceof Element)->toBe(! $disabled);
+})->with([
+    'inside a disabled card' => ['<x-card disabled><x-letter.copy-fields prefix="form.carbon_copies" :$rows /></x-card>', true],
+    'enabled inside a disabled card' => ['<x-card disabled><x-letter.copy-fields prefix="form.carbon_copies" :$rows :disabled="false" /></x-card>', false],
+]);

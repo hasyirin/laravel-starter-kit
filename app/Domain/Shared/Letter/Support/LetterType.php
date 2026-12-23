@@ -81,7 +81,10 @@ abstract class LetterType
         return null;
     }
 
-    public function offersCarbonCopies(): bool
+    /**
+     * @return bool
+     */
+    public function offersCarbonCopies()
     {
         return true;
     }

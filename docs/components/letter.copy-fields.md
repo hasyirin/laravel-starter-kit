@@ -17,7 +17,7 @@ A row shows its own errors. An error on the prefix itself shows under the rows.
 
 ## Disabled
 
-`disabled` disables every input and hides the add and remove buttons.
+`disabled` disables every input and hides the add and remove buttons. `disabled` on a parent card does the same. An explicit `:disabled` on the component wins over the card.
 
 ```blade
 <x-letter.copy-fields prefix="form.carbon_copies" :rows="[['kind' => 'text', 'target' => null, 'text' => 'Finance']]" disabled />
@@ -33,4 +33,4 @@ A row shows its own errors. An error on the prefix itself shows under the rows.
 | `rows`          | `[]`    | The current rows. Each has `kind`, `target`, and `text`.             |
 | `organizations` | `[]`    | The options of an organization row, as id and name.                  |
 | `departments`   | `[]`    | The options of a department row, as id and name.                     |
-| `disabled`      | `false` | Disables every input and hides the buttons.                          |
+| `disabled`      | `false` | Disables every input and hides the buttons. It follows `disabled` on the card around it. |

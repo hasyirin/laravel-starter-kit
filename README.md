@@ -234,6 +234,18 @@ Keep these processes running on the server:
 
 To update, run `deploy/update.sh`. It stops when the branch has no upstream branch, or when the upstream branch is not a fast-forward from the server's code. Then it puts the app in maintenance mode, pulls the code, and installs dependencies. It builds assets, installs the Chrome that the letter PDFs need, migrates, and runs `UpdateSeeder`.
 
+`deploy/update.sh` keeps the app in maintenance mode if it was down before the update. The marker file `storage/framework/update-in-progress` records the state of the app before an update that did not finish. It holds `up` or `down`. The script writes the marker before `php artisan down`, and removes it only at the end of a good run. Thus a rerun after a failed update restores the state from before the failed run.
+
+| At start | The script does | At the end of a good run |
+| --- | --- | --- |
+| No marker, app up | Writes `up`, runs `php artisan down` | Runs `php artisan up`, removes the marker |
+| No marker, app down | Writes `down`, runs no artisan command | Keeps the app down, prints how to bring it up, removes the marker |
+| Marker exists | Keeps it, runs `php artisan down` only if the app is up | Restores the recorded state, removes the marker |
+
+If the marker holds another value, the script stops before it puts the app in maintenance mode or pulls the code. Write `up` or `down` in the file, then run the script again. If `php artisan up` fails at the end, the marker stays, and the next run tries again.
+
+The script sees maintenance mode only through the `file` driver, which is the default. With `APP_MAINTENANCE_DRIVER=cache`, it cannot see a manual maintenance mode, and the update brings the app up.
+
 Before the pull, `deploy/update.sh` runs `git reset --hard`. This discards edits to tracked files on the server.
 
 Both scripts read `APP_ENV` from `.env` through `deploy/env.sh`. If it is production, they install without the Composer dev dependencies. For any other value, such as staging, they install the dev dependencies, so seeders can use Faker. Both scripts stop before they install anything or put the app in maintenance mode when `.env` has no single valid `APP_ENV`. They also stop when the shell exports another value. See [kit ADR-0033](docs/adr/kit/0033-composer-dev-dependencies-follow-app-env-and-demo-seeders-run-outside-production.md).
@@ -241,6 +253,8 @@ Both scripts read `APP_ENV` from `.env` through `deploy/env.sh`. If it is produc
 On a server that is not production, debug mode is allowed, but both scripts print a warning. Error pages then show stack traces and request data, and Debugbar shows queries and session data to every visitor. Set `DEBUGBAR_ENABLED=false` to keep the debug error pages without Debugbar, and turn `APP_DEBUG` off when you are done.
 
 On an existing server, the first `deploy/update.sh` run that pulls `deploy/env.sh` still runs the old script with `--no-dev`. A staging server gets the dev dependencies on the next update.
+
+The first `deploy/update.sh` run that pulls `deploy/maintenance.sh` also still runs the old script, without the marker. If that run fails after the pull, it leaves the app down with no marker. The rerun then treats the app as down by hand. At the end, it prints how to bring the app up with `php artisan up`.
 
 Both scripts put Chrome in `.cache/puppeteer` in the app folder. `RenderPdf` uses that folder when it exists, so the web server user finds the same Chrome. Letters also need a font package, such as fonts-liberation, and `LARAVEL_PDF_NO_SANDBOX=true` when Chrome runs as root or in a container. See [Server Setup](docs/modules/letters.md#server-setup).
 

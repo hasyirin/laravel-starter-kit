@@ -13,6 +13,7 @@
     cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
     source deploy/env.sh
+    source deploy/maintenance.sh
 
     OWNER="$(id -un)"
     STAGE=before-down
@@ -34,13 +35,17 @@
         case $STAGE in
             before-down)
                 echo 'The update stopped before php artisan down finished.' >&2
-                if [[ -e storage/framework/down ]]; then
-                    echo 'The app is still in maintenance mode from an earlier run.' >&2
+                if [[ -e storage/framework/down && -e storage/framework/update-in-progress ]]; then
+                    echo 'The app is still in maintenance mode, and an earlier update did not finish.' >&2
+                elif [[ -e storage/framework/down ]]; then
+                    echo 'The app is in maintenance mode.' >&2
                 fi
+                report_update_marker
                 echo 'Fix the error, then run deploy/update.sh again.' >&2
                 ;;
             down)
                 echo 'The update stopped. The app is still in maintenance mode.' >&2
+                report_update_marker
                 echo 'The update runs git reset --hard, which discards edits to tracked files on the server.' >&2
                 echo 'Fix the error, then run deploy/update.sh again.' >&2
                 echo 'To bring the app back up now, run php artisan up.' >&2
@@ -69,7 +74,7 @@
         exit 1
     fi
 
-    [[ -e storage/framework/down ]] || php artisan down --render='errors::503'
+    begin_update_maintenance
     STAGE=down
 
     rm -f bootstrap/cache/*.php
@@ -92,7 +97,7 @@
     sudo -u www-data php artisan optimize
     sudo -u www-data php artisan horizon:terminate
 
-    php artisan up
+    end_update_maintenance
     STAGE=up
 
     warn_debug "$APP_ENVIRONMENT"

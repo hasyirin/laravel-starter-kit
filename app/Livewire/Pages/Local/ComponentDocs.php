@@ -50,7 +50,7 @@ class ComponentDocs extends Page
 
         $pieces = preg_split('#<pre><code class="language-blade">(.*?)</code></pre>#s', $html->value(), flags: PREG_SPLIT_DELIM_CAPTURE) ?: [];
 
-        return array_map(function (string $piece, int $index): array {
+        return array_values(collect($pieces)->map(function (string $piece, int $index): array {
             if ($index % 2 === 0) {
                 return ['html' => new HtmlString($piece)];
             }
@@ -62,9 +62,9 @@ class ComponentDocs extends Page
                 // Render the example in the view, after the page sets its layout: Livewire takes the layout of the first component that renders.
                 'preview' => fn (): HtmlString => new HtmlString(Blade::render($code)),
                 'code' => $code,
-                'bindings' => array_values(array_unique($bindings[1])),
+                'bindings' => array_values(collect($bindings[1])->uniqueStrict()->all()),
             ];
-        }, $pieces, array_keys($pieces));
+        })->all());
     }
 
     public function render(): View

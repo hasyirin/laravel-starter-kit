@@ -17,7 +17,11 @@ class Decimal
         $half = bcdiv('5', bcpow('10', (string) ($decimals + 1)), $decimals + 1);
         $rounded = str_starts_with($number, '-') ? bcsub($number, $half, $decimals) : bcadd($number, $half, $decimals);
 
-        [$whole, $fraction] = array_pad(explode('.', ltrim($rounded, '-')), 2, '');
+        [$whole, $fraction] = str($rounded)
+            ->ltrim('-')
+            ->explode('.')
+            ->pad(2, '')
+            ->all();
         $sign = str_starts_with($rounded, '-') && trim($rounded, '-0.') !== '' ? '-' : '';
         $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $comma, $whole);
 

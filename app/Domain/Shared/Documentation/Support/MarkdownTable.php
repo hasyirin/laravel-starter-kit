@@ -12,15 +12,26 @@ class MarkdownTable
      */
     public static function render(array $headers, array $rows): string
     {
-        $widths = array_map(
-            fn (int $column): int => max([mb_strwidth($headers[$column]), ...array_map(fn (array $row): int => mb_strwidth($row[$column]), $rows)]),
-            array_keys($headers),
-        );
+        $widths = array_values(collect($headers)
+            ->map(fn (string $header, int $column): int => max([
+                mb_strwidth($header),
+                ...collect($rows)->map(fn (array $row): int => mb_strwidth($row[$column]))->values()->all(),
+            ]))
+            ->all());
+
+        $separator = collect($widths)
+            ->map(fn (int $width): string => str_repeat('-', $width + 2))
+            ->implode('|');
+
+        $body = collect($rows)
+            ->map(fn (array $row): string => self::row($row, $widths))
+            ->values()
+            ->all();
 
         return implode("\n", [
             self::row($headers, $widths),
-            '|'.implode('|', array_map(fn (int $width): string => str_repeat('-', $width + 2), $widths)).'|',
-            ...array_map(fn (array $row): string => self::row($row, $widths), $rows),
+            "|{$separator}|",
+            ...$body,
         ]);
     }
 
@@ -30,6 +41,10 @@ class MarkdownTable
      */
     private static function row(array $cells, array $widths): string
     {
-        return '| '.implode(' | ', array_map(fn (string $cell, int $width): string => $cell.str_repeat(' ', $width - mb_strwidth($cell)), $cells, $widths)).' |';
+        $padded = collect($cells)
+            ->map(fn (string $cell, int $column): string => $cell.str_repeat(' ', $widths[$column] - mb_strwidth($cell)))
+            ->implode(' | ');
+
+        return "| {$padded} |";
     }
 }

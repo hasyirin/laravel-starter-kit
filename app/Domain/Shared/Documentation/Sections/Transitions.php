@@ -16,7 +16,7 @@ class Transitions implements Section
         $graph = StateGraph::fromOptions($options);
         $states = $graph->states();
 
-        $rows = array_map(function (array $step) use ($graph, $states): array {
+        $rows = collect($graph->steps())->map(function (array $step) use ($graph, $states): array {
             $permission = $graph->permission($step['step']);
 
             return [
@@ -30,10 +30,10 @@ class Transitions implements Section
                 },
                 $permission === null ? '' : implode(', ', $graph->roles($permission)),
             ];
-        }, $graph->steps());
+        })->all();
 
         $table = MarkdownTable::render(['From', 'To', 'Step', 'Permission', 'Roles'], $rows);
 
-        return implode("\n\n", array_filter([$table, $graph->bypassNote()]));
+        return collect([$table, $graph->bypassNote()])->filter()->implode("\n\n");
     }
 }

@@ -21,7 +21,9 @@ class Document
     public function render(callable $render): string
     {
         preg_match_all(self::CODE_BLOCK_OR_SECTION, $this->contents, $matches);
-        $sections = count(array_filter($matches[1], fn (string $codeBlock): bool => $codeBlock === ''));
+        $sections = collect($matches[1])
+            ->filter(fn (string $codeBlock): bool => $codeBlock === '')
+            ->count();
         $markers = preg_match_all('/^<!-- generated:/m', preg_replace(self::CODE_BLOCK, '', $this->contents) ?? '');
 
         throw_if($markers !== $sections, InvalidArgumentException::class, 'A generated section has no matching closing marker.');
@@ -32,7 +34,10 @@ class Document
             }
 
             preg_match_all('/([a-z0-9-]+)="([^"]*)"/', $match[3], $options);
-            $content = trim($render($match[2], array_combine($options[1], $options[2])));
+            $sectionOptions = collect($options[1])
+                ->mapWithKeys(fn (string $name, int $index): array => [$name => $options[2][$index]])
+                ->all();
+            $content = trim($render($match[2], $sectionOptions));
 
             return "<!-- generated:{$match[2]}{$match[3]} -->\n\n{$content}\n\n<!-- /generated:{$match[2]} -->";
         }, $this->contents) ?? throw new RuntimeException(preg_last_error_msg());

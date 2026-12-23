@@ -118,8 +118,8 @@ trait InteractsWithTabs
             $this->rememberKeptAliveTab($currentTab);
         }
 
-        $availableSlugs = array_map(fn (Tab $tab): string => $tab->slug(), $tabState['available']);
-        $this->visitedTabs = array_values(array_intersect($this->visitedTabs, $availableSlugs));
+        $availableSlugs = collect($tabState['available'])->map(fn (Tab $tab): string => $tab->slug());
+        $this->visitedTabs = array_values(collect($this->visitedTabs)->intersect($availableSlugs)->all());
 
         $view->with([
             'tabs' => $tabState['visible'],
@@ -186,10 +186,9 @@ trait InteractsWithTabs
             $tab->url($this->tabUrl($pageUrl, $pageQuery, $default ? null : $tab->slug()))->markDefault($default);
         }
 
-        $panels = array_values(array_filter(
-            $availableTabs,
-            fn (Tab $tab): bool => $tab === $currentTab || ($tab->keptAlive() && in_array($tab->slug(), $this->visitedTabs, true)),
-        ));
+        $panels = array_values(collect($availableTabs)
+            ->filter(fn (Tab $tab): bool => $tab === $currentTab || ($tab->keptAlive() && in_array($tab->slug(), $this->visitedTabs, true)))
+            ->all());
 
         return $this->tabState = [
             'visible' => $visibleTabs,
@@ -266,15 +265,13 @@ trait InteractsWithTabs
     {
         $key = $this->queryTabAs();
 
-        $pairs = array_filter(
-            explode('&', $pageQuery),
-            fn (string $pair): bool => $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== $key,
-        );
+        $pairs = collect(explode('&', $pageQuery))
+            ->filter(fn (string $pair): bool => $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== $key);
 
         if ($slug !== null) {
-            $pairs[] = rawurlencode($key).'='.rawurlencode($slug);
+            $pairs->push(rawurlencode($key).'='.rawurlencode($slug));
         }
 
-        return $pairs === [] ? $pageUrl : $pageUrl.'?'.implode('&', $pairs);
+        return $pairs->isEmpty() ? $pageUrl : $pageUrl.'?'.$pairs->implode('&');
     }
 }

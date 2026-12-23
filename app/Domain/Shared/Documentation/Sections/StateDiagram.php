@@ -16,14 +16,30 @@ class StateDiagram implements Section
         $steps = $graph->steps();
         $default = $graph->default();
 
+        $stateLines = collect($states)
+            ->map(fn (string $label, string $name): string => '    state "'.StateGraph::quote($label)."\" as {$name}")
+            ->values()
+            ->all();
+
+        $stepLines = collect($steps)
+            ->map(fn (array $step): string => '    '.($step['from'] ?? StateGraph::ANY)." --> {$step['to']}: {$step['step']}")
+            ->all();
+
+        $finalLines = collect($states)
+            ->keys()
+            ->diff(array_column($graph->transitions(), 'from'))
+            ->map(fn (string $name): string => "    {$name} --> [*]")
+            ->values()
+            ->all();
+
         return implode("\n", [
             '```mermaid',
             'stateDiagram-v2',
-            ...array_map(fn (string $name, string $label): string => '    state "'.StateGraph::quote($label)."\" as {$name}", array_keys($states), $states),
+            ...$stateLines,
             ...(in_array(null, array_column($steps, 'from'), true) ? ['    state "Any state" as '.StateGraph::ANY] : []),
             ...($default === null ? [] : ["    [*] --> {$default}"]),
-            ...array_map(fn (array $step): string => '    '.($step['from'] ?? StateGraph::ANY)." --> {$step['to']}: {$step['step']}", $steps),
-            ...array_map(fn (string $name): string => "    {$name} --> [*]", array_values(array_diff(array_keys($states), array_column($graph->transitions(), 'from')))),
+            ...$stepLines,
+            ...$finalLines,
             '```',
         ]);
     }

@@ -25,14 +25,14 @@ class ResolveUserPreferences
         $user = auth()->user();
 
         if ($user instanceof User && ! Impersonation::active()) {
-            $missing = array_filter([
+            $missing = collect([
                 'timezone' => $user->timezone === null ? $timezone : null,
                 'language' => $user->language === null ? $language : null,
                 'locale' => $user->locale === null ? $locale : null,
-            ]);
+            ])->filter();
 
-            if ($missing !== []) {
-                $user->forceFill($missing)->saveQuietly();
+            if ($missing->isNotEmpty()) {
+                $user->forceFill($missing->all())->saveQuietly();
             }
         }
 
@@ -103,8 +103,12 @@ class ResolveUserPreferences
     private function browserLocale(Request $request): ?string
     {
         $cookie = $request->cookie('locale');
-        $languages = array_map(trim(...), explode(',', strtolower(is_string($cookie) ? $cookie : '')));
-        $locales = array_filter(config()->array('system.locales'), is_string(...));
+        $languages = collect(explode(',', strtolower(is_string($cookie) ? $cookie : '')))
+            ->map(fn (string $language): string => trim($language))
+            ->all();
+        $locales = collect(config()->array('system.locales'))
+            ->filter(fn (mixed $locale): bool => is_string($locale))
+            ->all();
 
         foreach ([false, true] as $byLanguage) {
             foreach ($languages as $language) {

@@ -56,7 +56,9 @@ class RecoveryCodes extends Component
         }
 
         try {
-            $this->recoveryCodes = array_values(array_filter($user->recoveryCodes(), is_string(...)));
+            $this->recoveryCodes = array_values(collect($user->recoveryCodes())
+                ->filter(fn (mixed $code): bool => is_string($code))
+                ->all());
         } catch (Exception) {
             $this->addError('recoveryCodes', __('user/settings.recovery_codes.load_failed'));
 

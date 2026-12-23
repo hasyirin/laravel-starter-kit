@@ -150,10 +150,9 @@ abstract class State extends \Spatie\ModelStates\State implements HasColor, HasL
      */
     public function allowedFor(User $user): array
     {
-        return array_values(array_filter(
-            $this->transitionableStateInstances(),
-            fn (mixed $state): bool => $state instanceof \Spatie\ModelStates\State && $user->can('transition', [$this->getModel(), $this->getField(), $state::class]),
-        ));
+        return array_values(collect($this->transitionableStateInstances())
+            ->filter(fn (mixed $state): bool => $state instanceof \Spatie\ModelStates\State && $user->can('transition', [$this->getModel(), $this->getField(), $state::class]))
+            ->all());
     }
 
     public function reasonFor(string $state, mixed ...$arguments): ?string

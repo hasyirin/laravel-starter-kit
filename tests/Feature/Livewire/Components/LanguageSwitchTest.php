@@ -95,7 +95,7 @@ test('the switch does not show during impersonation, and it changes nothing', fu
     Impersonation::begin(User::factory()->create(), signedInPage());
 
     Livewire::test(LanguageSwitch::class, ['short' => true])
-        ->assertDontSee('BM')
+        ->assertDontSeeHtml('<button')
         ->call('switch', 'ms')
         ->assertForbidden();
 

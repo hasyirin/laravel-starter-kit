@@ -63,7 +63,7 @@ test('the form shows only the method of its method value', function (): void {
     Livewire::test(IdentityConfirmationForm::class, ['method' => 'sso'])
         ->assertSee(FORM_SSO_LINK)
         ->assertDontSee(FORM_PASSWORD_BUTTON, false)
-        ->assertDontSee(__('auth/confirm-identity.separator'));
+        ->assertDontSeeHtml('data-flux-separator');
 });
 
 test('the form shows every available method for an unknown method value', function (): void {
@@ -376,7 +376,7 @@ test('the form shows only the methods of its list that the person can use', func
         ->assertSee(FORM_SSO_LINK)
         ->assertDontSeeHtml(FORM_PASSWORD_BUTTON)
         ->assertDontSeeHtml(FORM_CODE_BUTTON)
-        ->assertDontSee(__('auth/confirm-identity.separator'));
+        ->assertDontSeeHtml('data-flux-separator');
 });
 
 test('the form takes several method values split by commas', function (): void {
@@ -471,7 +471,7 @@ test('the form shows the password with a switch to the two-factor code, and no d
     $component->assertSeeInOrder([FORM_USE_CODE_BUTTON, FORM_PASSWORD_BUTTON, FORM_USE_PASSWORD_BUTTON, FORM_CODE_BUTTON], false)
         ->assertSeeHtml('aria-label="'.__('auth/confirm-identity.use_two_factor').'"')
         ->assertSeeHtml('aria-label="'.__('auth/confirm-identity.use_password').'"')
-        ->assertDontSee(__('auth/confirm-identity.separator'));
+        ->assertDontSeeHtml('data-flux-separator');
 
     expect($document->querySelector('[x-ref="password"]')?->hasAttribute('x-cloak'))->toBeFalse()
         ->and($document->querySelector('[x-ref="code"]')?->hasAttribute('x-cloak'))->toBeTrue()

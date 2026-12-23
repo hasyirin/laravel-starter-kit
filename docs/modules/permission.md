@@ -15,7 +15,7 @@ Profiles are snapshots. You cannot update or delete a profile. To change any of 
 - `withEndedAt()` adds `ended_at`, the creation time of the next profile of the user.
 - The department and the branch must belong to the organization of the profile. The position must belong to the organization and to the department.
 - Give a profile its roles and permissions before its first save, because they cannot change after that.
-- You cannot delete a role that a profile has.
+- Old profiles do not stop the delete of a role. See [Delete a Role](#delete-a-role).
 
 ## Add a Permission
 
@@ -28,6 +28,24 @@ Profiles are snapshots. You cannot update or delete a profile. To change any of 
 Add the role to `RoleSeeder::data()`, or to the `data()` method of a seeder that extends `RoleSeeder`. Add a new role seeder to `system.update_seeders` in `config/system.php`, so that each update and the first install run it. `php artisan docs:generate` runs every seeder that extends `RoleSeeder`, so the permission matrix shows its roles. It finds them in each Seeders folder under `app/` and in `database/seeders`. Each role lists permission patterns and exceptions, and `*` matches any text. `RoleSeeder` only adds permissions to a role, so the changes that people make in production stay.
 
 The seeders create the system roles (`roles.is_system`). Nobody can rename or delete a system role.
+
+## Delete a Role
+
+You can delete a role only when no user holds it, through the active profile or a direct grant. A deactivated user holds their roles too, because staff can activate them again. A deleted user does not. Remove a direct grant before you delete its role. See [kit ADR-0002](../adr/kit/0002-profiles-are-append-only-snapshots.md) and [kit ADR-0007](../adr/kit/0007-access-comes-from-the-active-profile-and-direct-grants.md).
+
+The delete is a soft delete (`roles.deleted_at`), so old profiles keep the role:
+
+- A deleted role gives no access, and no list or role picker shows it. Its page gives 404.
+- It keeps its permissions. Nobody can restore it, but a new role can take its name.
+- The audit entry of an old profile shows it with a "(deleted)" mark.
+- A role that any profile has, old or active, cannot be force deleted.
+
+If your app pulls this change from the kit, do these steps:
+
+1. Run the migration. Its rollback stops while a deleted role exists, because the rollback would make deleted roles active again. Delete those rows for good first, or keep the migration. `forceDelete()` refuses a role that any profile has, so delete the rows from the roles table directly. Old profiles then lose those roles from their history.
+2. Add `whereNull('deleted_at')` to your own validation rules and raw queries on the roles table.
+3. Use `roles()->withTrashed()` where you show the roles of an old profile.
+4. Remove each direct grant of a role before you delete the role.
 
 ## Bypass
 
@@ -110,6 +128,7 @@ The names of the tests in `tests/Feature/Domain/Shared/Permission`. A failing te
 
 - a new role gets the web guard and its permissions
 - a new role is logged once with its permissions
+- a new role can take the name of a deleted role
 - bypass-authorization cannot be given without bypass
 - bypass-authorization can be given with bypass
 
@@ -167,8 +186,23 @@ The names of the tests in `tests/Feature/Domain/Shared/Permission`. A failing te
 - a system role cannot be deleted
 - other attributes of a system role can be updated
 - a role that is not a system role can be renamed and deleted
-- a role that a profile has cannot be deleted
+- a role is deleted after it is taken from every user
+- a role that the active profile of a user has cannot be deleted
+- a role that a user has as a direct grant cannot be deleted
+- a role that a deactivated user holds cannot be deleted
+- a role that only a deleted user holds can be deleted
+- a role that the newest profile of a user dropped is not held
+- a role that only a deactivated user has as a direct grant is held
+- a role is held exactly when the role scope finds a user who holds it
+- a deleted role is not held by a restored user who still has it
 - the profiles of a force deleted user do not keep a role from being deleted
+- an old profile keeps a deleted role
+- a deleted role keeps its permissions
+- a deleted role gives no access
+- a deleted role cannot be restored
+- a new role can take the name of a deleted role
+- two live roles cannot share a name and guard
+- a role that any profile has cannot be force deleted
 - a role cannot be assigned to a profile
 - a role cannot be removed from a profile
 - a role that a profile has cannot be synced to other models

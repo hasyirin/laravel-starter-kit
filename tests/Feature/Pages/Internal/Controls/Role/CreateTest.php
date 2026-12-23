@@ -61,6 +61,19 @@ test('the name is required and unique', function (): void {
         ->assertHasErrors(['form.name' => 'unique']);
 });
 
+test('a new role can take the name of a deleted role', function (): void {
+    grantPermissions($this->actor, 'internal.controls.roles.create');
+    Role::query()->create(['name' => 'editor'])->delete();
+
+    Livewire::test(Create::class)
+        ->set('form.name', 'editor')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Role::query()->where('name', 'editor')->count())->toBe(1)
+        ->and(Role::withTrashed()->where('name', 'editor')->count())->toBe(2);
+});
+
 test('bypass-authorization is refused without bypass', function (): void {
     grantPermissions($this->actor, 'internal.controls.roles.create', 'internal.controls.roles.update-permissions');
 

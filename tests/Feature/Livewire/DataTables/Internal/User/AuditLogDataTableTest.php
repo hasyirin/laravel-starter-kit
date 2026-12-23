@@ -13,6 +13,7 @@ use App\Livewire\DataTables\Internal\User\AuditLogDataTable;
 use App\Livewire\Pages\Internal\Controls\User\Audit;
 use App\Livewire\Pages\Internal\Controls\User\AuditEntryModal;
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -194,6 +195,25 @@ test('a profile entry still shows its roles on the next request', function (): v
         ->call('$refresh')
         ->assertSee('editor')
         ->assertSee('system.access');
+});
+
+test('a profile entry shows a deleted role with the deleted mark', function (): void {
+    $deleted = Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
+    $live = Role::query()->create(['name' => 'author', 'guard_name' => 'web']);
+    $this->actingAs($this->actor);
+    Profile::factory()->for($this->subject)->withRoles($deleted, $live)->create();
+    $entry = Activity::query()->latest('id')->firstOrFail();
+    Profile::factory()->for($this->subject)->create();
+    $deleted->delete();
+
+    $html = Livewire::test(AuditEntryModal::class, ['user' => $this->subject])
+        ->call('show', $entry->id)
+        ->html();
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $badge = fn (Role $role): ?string => $document->querySelector("[wire\\:key=\"role-{$role->id}\"]")?->textContent;
+
+    expect(str($badge($deleted))->squish()->value())->toBe('editor ('.str(__('common/audit.events.deleted'))->lower().')')
+        ->and(str($badge($live))->squish()->value())->toBe('author');
 });
 
 test('a profile entry shows field labels and the names of related records', function (): void {

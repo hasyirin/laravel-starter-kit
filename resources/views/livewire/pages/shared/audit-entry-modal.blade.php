@@ -102,8 +102,17 @@
                         <flux:heading>{{ __('user/users.roles') }}</flux:heading>
 
                         <div class="flex flex-wrap gap-2">
-                            @forelse($entry->subject->roles as $role)
-                                <flux:badge size="sm" wire:key="role-{{ $role->id }}">{{ $role->label }}</flux:badge>
+                            @forelse($entry->subject->roles()->withTrashed()->get() as $role)
+                                <flux:badge size="sm" wire:key="role-{{ $role->id }}">
+                                    <span>
+                                        {{ $role->label }}
+                                        @if($role->trashed())
+                                            <span class="text-[10px] text-red-600 dark:text-red-400">
+                                                ({{ str(__('common/audit.events.deleted'))->lower() }})
+                                            </span>
+                                        @endif
+                                    </span>
+                                </flux:badge>
                             @empty
                                 <flux:text>{{ __('common/audit.none') }}</flux:text>
                             @endforelse

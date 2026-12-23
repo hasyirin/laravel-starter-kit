@@ -46,7 +46,7 @@ class RoleForm extends Form
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->where('guard_name', 'web')->ignore($this->role?->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->where('guard_name', 'web')->withoutTrashed()->ignore($this->role?->id)],
             'permissions' => ['array', 'list'],
             'permissions.*' => ['string', Rule::in($this->assignablePermissions())],
         ];

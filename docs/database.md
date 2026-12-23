@@ -339,6 +339,7 @@ erDiagram
         boolean is_system
         datetime created_at
         datetime updated_at
+        datetime deleted_at
     }
     running_number_skips {
         integer id PK

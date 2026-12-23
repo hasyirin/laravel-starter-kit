@@ -9,10 +9,14 @@ use App\Domain\Shared\Common\Concerns\Models\InteractsWithTimestamps;
 use App\Domain\Shared\Common\Concerns\Models\RejectsMalformedRouteKey;
 use App\Domain\Shared\Permission\Observers\RoleObserver;
 use App\Domain\User\Models\Profile;
+use App\Domain\User\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use LogicException;
 
@@ -20,6 +24,7 @@ use LogicException;
  * @property string $name
  * @property string $guard_name
  * @property bool $is_system
+ * @property CarbonImmutable|null $deleted_at
  */
 #[ObservedBy(RoleObserver::class)]
 class Role extends \Spatie\Permission\Models\Role
@@ -27,6 +32,7 @@ class Role extends \Spatie\Permission\Models\Role
     use InteractsWithAuditLog;
     use InteractsWithTimestamps;
     use RejectsMalformedRouteKey;
+    use SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -48,9 +54,15 @@ class Role extends \Spatie\Permission\Models\Role
     public function delete(): ?bool
     {
         throw_if($this->is_system, LogicException::class, 'System roles cannot be deleted.');
-        throw_if($this->assignedToProfiles(), LogicException::class, 'Roles assigned to profiles cannot be deleted.');
+        throw_if($this->heldByUsers(), LogicException::class, 'Roles that users hold cannot be deleted.');
+        throw_if($this->isForceDeleting() && $this->assignedToProfiles(), LogicException::class, 'Roles assigned to profiles cannot be deleted.');
 
         return parent::delete();
+    }
+
+    public function restore(): never
+    {
+        throw new LogicException('Deleted roles cannot be restored.');
     }
 
     /**
@@ -76,6 +88,29 @@ class Role extends \Spatie\Permission\Models\Role
     public function assignedToProfiles(): bool
     {
         return parent::relationForModel(Profile::class)->exists();
+    }
+
+    public function heldByUsers(): bool
+    {
+        if ($this->trashed()) {
+            return false;
+        }
+
+        if (parent::relationForModel(User::class)->exists()) {
+            return true;
+        }
+
+        $user = new User;
+        $profile = new Profile;
+
+        return parent::relationForModel(Profile::class)
+            ->whereExists($user->newQuery()->whereColumn($user->getQualifiedKeyName(), $profile->qualifyColumn('user_id')))
+            ->whereNotExists(fn (QueryBuilder $successors): QueryBuilder => $successors
+                ->from($profile->getTable(), 'successors')
+                ->whereColumn('successors.user_id', $profile->qualifyColumn('user_id'))
+                ->whereColumn("successors.{$profile->getKeyName()}", '>', $profile->getQualifiedKeyName())
+                ->whereNull("successors.{$profile->getDeletedAtColumn()}"))
+            ->exists();
     }
 
     /**

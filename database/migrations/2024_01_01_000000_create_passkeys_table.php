@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\User\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -15,14 +16,12 @@ return new class extends Migration
     {
         Schema::create('passkeys', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->index()->constrained(new User()->getTable())->cascadeOnDelete();
             $table->string('name');
             $table->string('credential_id')->unique();
             $table->json('credential');
             $table->timestampTz('last_used_at')->nullable();
             $table->timestampsTz();
-
-            $table->index('user_id');
         });
     }
 

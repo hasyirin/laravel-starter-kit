@@ -95,18 +95,18 @@ The request from the provider is public. Check the signature of the provider bef
 ```php
 class SmsDeliveryReportController
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(): Response
     {
-        abort_unless(hash_equals(sign($request->getContent()), (string) $request->header('X-Signature')), 403);
+        abort_unless(hash_equals(sign(request()->getContent()), (string) request()->header('X-Signature')), 403);
 
         RecordDeliveryReport::make()->execute(new DeliveryReport(
             channel: 'sms',
-            providerId: $request->string('message_id')->toString(),
-            delivered: $request->input('status') === 'delivered',
-            reportedAt: CarbonImmutable::parse($request->input('reported_at')),
-            description: $request->input('description'),
-            carrier: $request->input('carrier'),
-            reason: $request->input('description') === 'expired' ? MessageFailureReason::Expired : null,
+            providerId: request()->string('message_id')->toString(),
+            delivered: request()->input('status') === 'delivered',
+            reportedAt: CarbonImmutable::parse(request()->input('reported_at')),
+            description: request()->input('description'),
+            carrier: request()->input('carrier'),
+            reason: request()->input('description') === 'expired' ? MessageFailureReason::Expired : null,
         ));
 
         return response()->noContent();

@@ -56,6 +56,8 @@ final readonly class ReferenceSequence
         try {
             $this->pending()->skip($number);
         } catch (RunningNumberAlreadyIssued) {
+            // The package throws inside its own nested transaction.
+            // That savepoint has rolled back, so the outer transaction still works.
         }
     }
 
@@ -68,6 +70,8 @@ final readonly class ReferenceSequence
         try {
             $this->pending()->undo($number);
         } catch (RunningNumberNotUndoable) {
+            // The package throws inside its own nested transaction.
+            // That savepoint has rolled back, so the outer transaction still works.
         }
     }
 

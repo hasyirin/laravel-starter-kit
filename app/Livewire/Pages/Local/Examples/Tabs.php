@@ -54,7 +54,7 @@ class Tabs extends Component
      */
     public function tabs(): array
     {
-        return array_values(array_filter([
+        return array_values(collect([
             Tab::make('profile')
                 ->label((string) __('docs.examples.tabs.profile'))
                 ->icon('user')
@@ -77,7 +77,7 @@ class Tabs extends Component
                 ->icon('credit-card')
                 ->disabled(true)
                 ->tooltip(disabled: (string) __('docs.examples.tabs.billing_disabled')),
-        ]));
+        ])->filter()->all());
     }
 
     public function render(): View

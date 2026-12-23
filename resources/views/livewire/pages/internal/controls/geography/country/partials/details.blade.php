@@ -12,7 +12,7 @@
             maxlength="3"
             autocomplete="off"
             required
-            :disabled="$disabled || ! $this->form->editable('code')"
+            :disabled="! $this->editable('code')"
             :description-trailing="$this->form->editable('code') ? null : __('geography/geography.locality_code')"
         />
 

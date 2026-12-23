@@ -10,6 +10,10 @@ class UrlGenerator extends DefaultUrlGenerator
 {
     public function getUrl(): string
     {
-        return route('media.show', array_filter(['media' => $this->media, 'conversion' => $this->conversion?->getName()]));
+        $parameters = collect(['media' => $this->media, 'conversion' => $this->conversion?->getName()])
+            ->filter()
+            ->all();
+
+        return route('media.show', $parameters);
     }
 }

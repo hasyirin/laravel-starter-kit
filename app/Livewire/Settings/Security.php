@@ -21,7 +21,6 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Validate;
 use UnexpectedValueException;
 
 class Security extends Component
@@ -52,7 +51,6 @@ class Security extends Component
 
     public bool $showingVerificationStep = false;
 
-    #[Validate('required|string|size:6', onUpdate: false)]
     public string $code = '';
 
     /**
@@ -62,17 +60,19 @@ class Security extends Component
     {
         $this->ensureIdentityConfirmed();
 
-        if (Feature::TwoFactorAuthentication->enabled()) {
-            /** @var User $user */
-            $user = auth()->user();
-
-            if (Fortify::confirmsTwoFactorAuthentication() && is_null($user->two_factor_confirmed_at)) {
-                resolve(DisableTwoFactorAuthentication::class)($user);
-            }
-
-            $this->twoFactorEnabled = $user->hasEnabledTwoFactorAuthentication();
-            $this->requiresConfirmation = Feature::TwoFactorAuthentication->optionEnabled('confirm');
+        if (! Feature::TwoFactorAuthentication->enabled()) {
+            return;
         }
+
+        /** @var User $user */
+        $user = auth()->user();
+
+        if (Fortify::confirmsTwoFactorAuthentication() && is_null($user->two_factor_confirmed_at)) {
+            resolve(DisableTwoFactorAuthentication::class)($user);
+        }
+
+        $this->twoFactorEnabled = $user->hasEnabledTwoFactorAuthentication();
+        $this->requiresConfirmation = Feature::TwoFactorAuthentication->optionEnabled('confirm');
     }
 
     /**
@@ -171,7 +171,7 @@ class Security extends Component
             return;
         }
 
-        $this->validate();
+        $this->validate(['code' => ['required', 'string', 'size:6']]);
 
         resolve(ConfirmTwoFactorAuthentication::class)(auth()->user(), $this->code);
 

@@ -39,16 +39,6 @@ class PositionForm extends Form
         return $this;
     }
 
-    public function editable(string $part): bool
-    {
-        return $part !== 'department' || (! $this->position->exists && ! $this->department instanceof Department);
-    }
-
-    private function initialDepartmentId(): ?int
-    {
-        return $this->position->exists ? $this->position->department_id : $this->department?->id;
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -75,6 +65,16 @@ class PositionForm extends Form
                     ->ignore($this->position->id),
             ],
         ];
+    }
+
+    public function editable(string $part): bool
+    {
+        return $part !== 'department' || (! $this->position->exists && ! $this->department instanceof Department);
+    }
+
+    private function initialDepartmentId(): ?int
+    {
+        return $this->position->exists ? $this->position->department_id : $this->department?->id;
     }
 
     public function save(): Position

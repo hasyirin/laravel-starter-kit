@@ -10,6 +10,7 @@ use App\Domain\Shared\Permission\Models\Role;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
@@ -64,11 +65,14 @@ class StateGraph
      */
     public function transitions(): array
     {
-        return array_map(fn (string $key): array => [
-            'from' => str($key)->before('->')->value(),
-            'to' => str($key)->after('->')->value(),
-            'step' => $this->state::abilityTo(str($key)->before('->')->value(), str($key)->after('->')->value()),
-        ], array_keys($this->state::config()->allowedTransitions));
+        return array_values(collect($this->state::config()->allowedTransitions)
+            ->keys()
+            ->map(fn (string $key): array => [
+                'from' => str($key)->before('->')->value(),
+                'to' => str($key)->after('->')->value(),
+                'step' => $this->state::abilityTo(str($key)->before('->')->value(), str($key)->after('->')->value()),
+            ])
+            ->all());
     }
 
     /**
@@ -78,14 +82,16 @@ class StateGraph
     {
         $transitions = $this->transitions();
         $others = count($this->states()) - 1;
-        $open = [];
 
-        foreach (array_unique(array_column($transitions, 'to')) as $to) {
-            $into = array_filter($transitions, fn (array $transition): bool => $transition['to'] === $to);
-            $sources = array_unique(array_column(array_filter($into, fn (array $transition): bool => $transition['from'] !== $to), 'from'));
+        $open = collect($transitions)
+            ->groupBy('to')
+            ->map(function (SupportCollection $into, string $to) use ($others): bool {
+                $sources = $into->pluck('from')
+                    ->reject(fn (string $from): bool => $from === $to)
+                    ->uniqueStrict();
 
-            $open[$to] = $others >= 3 && count($sources) === $others && count(array_unique(array_column($into, 'step'))) === 1;
-        }
+                return $others >= 3 && $sources->count() === $others && $into->pluck('step')->uniqueStrict()->count() === 1;
+            });
 
         $steps = [];
 

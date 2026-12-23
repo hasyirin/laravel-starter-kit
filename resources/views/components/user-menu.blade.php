@@ -11,7 +11,7 @@
         class="group [ui-dropdown>&]:w-full max-lg:[&>span]:hidden flex items-center rounded-lg p-1 hover:bg-zinc-800/5 dark:hover:bg-white/10"
         data-test="user-menu-button"
     >
-        <flux:avatar size="sm" :name="auth()->user()->name" :initials="auth()->user()->initials()" class="shrink-0" />
+        <flux:avatar size="sm" :name="auth()->user()->name" :initials="auth()->user()->initials" class="shrink-0" />
 
         <span class="mx-2 grid min-w-0 text-start leading-tight">
             <span class="truncate text-sm font-medium text-zinc-500 group-hover:text-zinc-800 dark:text-white/80 dark:group-hover:text-white">
@@ -29,7 +29,7 @@
 
     <flux:menu>
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-            <flux:avatar :name="auth()->user()->name" :initials="auth()->user()->initials()" />
+            <flux:avatar :name="auth()->user()->name" :initials="auth()->user()->initials" />
             <div class="grid flex-1 text-start text-sm leading-tight">
                 <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
                 <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>

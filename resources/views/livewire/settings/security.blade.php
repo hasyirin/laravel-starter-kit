@@ -112,7 +112,7 @@
                                     name="code"
                                     wire:model="code"
                                     length="6"
-                                    :aria-label="__('common/inputs.otp_code')"
+                                    :aria-label="__('common/inputs.two_factor_code')"
                                     class="mx-auto"
                                     data-input-control
                                 />

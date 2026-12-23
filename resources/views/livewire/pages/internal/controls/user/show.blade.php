@@ -10,7 +10,7 @@
         <x-breadcrumbs :items="$this->breadcrumbs" />
 
         <div class="flex items-center gap-4">
-            <flux:avatar size="lg" :name="$user->name" :initials="$user->initials()" />
+            <flux:avatar size="lg" :name="$user->name" :initials="$user->initials" />
 
             <div>
                 <div class="flex items-center gap-2">

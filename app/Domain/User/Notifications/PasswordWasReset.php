@@ -6,10 +6,11 @@ namespace App\Domain\User\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class PasswordWasReset extends Notification implements ShouldQueue
+class PasswordWasReset extends Notification implements ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
 

@@ -7,12 +7,13 @@ namespace App\Domain\Shared\Message\Jobs;
 use App\Domain\Shared\Message\Contracts\HasMessageLog;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Notification as Notifications;
 use Throwable;
 
-class ResendMessage implements ShouldBeEncrypted, ShouldQueue
+class ResendMessage implements ShouldBeEncrypted, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
 

@@ -43,7 +43,11 @@ final readonly class Preferences
 
     public function date(?DateTimeInterface $value): ?string
     {
-        return $value instanceof DateTimeInterface ? $this->format($this->local($value), IntlDateFormatter::MEDIUM, IntlDateFormatter::NONE) : null;
+        if (! $value instanceof DateTimeInterface) {
+            return null;
+        }
+
+        return $this->format($this->local($value), IntlDateFormatter::MEDIUM, IntlDateFormatter::NONE);
     }
 
     /**
@@ -51,17 +55,29 @@ final readonly class Preferences
      */
     public function calendarDate(?DateTimeInterface $value): ?string
     {
-        return $value instanceof DateTimeInterface ? $this->format($value, IntlDateFormatter::MEDIUM, IntlDateFormatter::NONE) : null;
+        if (! $value instanceof DateTimeInterface) {
+            return null;
+        }
+
+        return $this->format($value, IntlDateFormatter::MEDIUM, IntlDateFormatter::NONE);
     }
 
     public function datetime(?DateTimeInterface $value): ?string
     {
-        return $value instanceof DateTimeInterface ? $this->format($this->local($value), IntlDateFormatter::MEDIUM, IntlDateFormatter::SHORT) : null;
+        if (! $value instanceof DateTimeInterface) {
+            return null;
+        }
+
+        return $this->format($this->local($value), IntlDateFormatter::MEDIUM, IntlDateFormatter::SHORT);
     }
 
     public function time(?DateTimeInterface $value): ?string
     {
-        return $value instanceof DateTimeInterface ? $this->format($this->local($value), IntlDateFormatter::NONE, IntlDateFormatter::SHORT) : null;
+        if (! $value instanceof DateTimeInterface) {
+            return null;
+        }
+
+        return $this->format($this->local($value), IntlDateFormatter::NONE, IntlDateFormatter::SHORT);
     }
 
     /**

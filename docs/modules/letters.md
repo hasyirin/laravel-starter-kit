@@ -1065,6 +1065,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - the add and remove buttons change the rows in the browser
 - the error of a carbon copy row shows one time, on its row
 - the error of the carbon copy list shows one time, under the rows
+- the carbon copy rows follow a disabled card, and an explicit disabled on the rows wins
 
 ### DataFields
 

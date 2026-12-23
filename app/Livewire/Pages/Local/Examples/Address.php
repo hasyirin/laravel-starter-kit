@@ -48,6 +48,8 @@ class Address extends Component
 
     public function save(): void
     {
+        $this->ensureEnabled();
+
         $this->address->validate();
     }
 

@@ -80,7 +80,8 @@ class FileUpload extends Component
 
     public function updatedUploads(): void
     {
-        $files = array_filter(is_array($this->uploads) ? $this->uploads : [$this->uploads], fn (mixed $file): bool => $file instanceof TemporaryUploadedFile);
+        $files = collect(is_array($this->uploads) ? $this->uploads : [$this->uploads])
+            ->whereInstanceOf(TemporaryUploadedFile::class);
         $rejections = [];
 
         $this->uploads = null;
@@ -122,15 +123,17 @@ class FileUpload extends Component
             return;
         }
 
-        $this->items = array_values(array_filter($this->items, function (array $item) use ($uuid): bool {
-            if ($item['uuid'] !== $uuid) {
-                return true;
-            }
+        $this->items = array_values(collect($this->items)
+            ->filter(function (array $item) use ($uuid): bool {
+                if ($item['uuid'] !== $uuid) {
+                    return true;
+                }
 
-            $this->pending($item)?->delete();
+                $this->pending($item)?->delete();
 
-            return false;
-        }));
+                return false;
+            })
+            ->all());
 
         $this->resetErrorBag('uploads');
     }
@@ -143,12 +146,12 @@ class FileUpload extends Component
             return;
         }
 
-        $items = $this->items;
-        $moved = array_splice($items, $index, 1);
+        $items = collect($this->items);
+        $moved = $items->splice($index, 1);
 
-        array_splice($items, max(0, min($position, count($items))), 0, $moved);
+        $items->splice(max(0, min($position, $items->count())), 0, $moved->all());
 
-        $this->items = $items;
+        $this->items = array_values($items->all());
     }
 
     private function limit(): int

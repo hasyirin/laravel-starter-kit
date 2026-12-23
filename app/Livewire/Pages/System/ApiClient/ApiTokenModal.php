@@ -42,6 +42,7 @@ class ApiTokenModal extends Modal
     public function rotate(int $id): void
     {
         $this->authorize('update', $this->apiClient);
+        $this->ensureEnabled();
 
         $apiToken = $this->apiClient->tokens()->findOrFail($id);
         abort_if($apiToken->revoked || $apiToken->expired, 403);
@@ -64,6 +65,7 @@ class ApiTokenModal extends Modal
         abort_unless($this->showing, 403);
 
         $this->authorize('update', $this->apiClient);
+        $this->ensureEnabled();
 
         $this->plainToken = $this->form->save($this->apiClient)->plainToken;
 

@@ -7,10 +7,13 @@ import datetimeField from './components/input/datetime';
 import numberField from './components/input/number';
 import map from './components/map';
 import passkeyModal from './components/passkey-modal';
+import passkeyVerify from './components/passkey-verify';
+import passwordOrTwoFactor from './components/password-or-two-factor';
 import permissionTree from './components/permission-tree';
 import repeatableRows from './components/repeatable-rows';
 import sliderField from './components/slider';
 import tabs from './components/tabs';
+import twoFactorChallenge from './components/two-factor-challenge';
 
 const remember = (name, value) => {
     document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
@@ -55,10 +58,13 @@ const start = () => {
     Alpine.data('numberField', numberField);
     Alpine.data('map', map);
     Alpine.data('passkeyModal', passkeyModal);
+    Alpine.data('passkeyVerify', passkeyVerify);
+    Alpine.data('passwordOrTwoFactor', passwordOrTwoFactor);
     Alpine.data('permissionTree', permissionTree);
     Alpine.data('repeatableRows', repeatableRows);
     Alpine.data('sliderField', sliderField);
     Alpine.data('tabs', tabs);
+    Alpine.data('twoFactorChallenge', twoFactorChallenge);
     Livewire.start();
 };
 

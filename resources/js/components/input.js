@@ -80,11 +80,17 @@ export default function inputField() {
         },
 
         useDefault(checked) {
-            if (checked && !this.matchesDefault) {
-                this.previous = this.value;
+            if (checked) {
+                if (!this.matchesDefault) {
+                    this.previous = this.value;
+                }
+
+                this.write(this.defaultValue);
+
+                return;
             }
 
-            this.write(checked ? this.defaultValue : this.previous === this.defaultValue ? '' : this.previous);
+            this.write(this.previous === this.defaultValue ? '' : this.previous);
         },
 
         write(value) {

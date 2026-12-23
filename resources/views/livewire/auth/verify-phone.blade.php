@@ -17,7 +17,7 @@
         @if($this->covered)
             <form wire:submit="confirm" class="flex flex-col gap-6">
                 <x-field name="code">
-                    <flux:otp name="code" wire:model="code" length="6" :aria-label="__('common/inputs.otp_code')" class="mx-auto" data-input-control />
+                    <flux:otp name="code" wire:model="code" length="6" :aria-label="__('common/inputs.sms_code')" class="mx-auto" data-input-control />
                 </x-field>
 
                 <flux:button type="submit" variant="primary" class="w-full">{{ __('auth/verify-phone.submit') }}</flux:button>

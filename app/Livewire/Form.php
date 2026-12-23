@@ -112,7 +112,7 @@ abstract class Form extends \Livewire\Form
 
         $messages = collect($validator->errors()->messages())
             ->mapToGroups(fn (array $errors, int|string $key): array => [$this->formKey($key) => $errors])
-            ->map(fn (Collection $errors): array => array_merge(...$errors->all()))
+            ->map(fn (Collection $errors): Collection => $errors->collapse())
             ->all();
         $failedRules = collect($validator->failed())
             ->mapToGroups(fn (mixed $rules, int|string $key): array => [$this->formKey($key) => $rules])

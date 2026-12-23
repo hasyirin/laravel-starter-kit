@@ -6,13 +6,13 @@ paths:
 # Php
 
 ## Prefer collections over arrays
-Use Laravel collections instead of plain arrays. When code must keep an array, such as a Livewire property or a return type, change it through a collection. Then turn it back with `->all()`, for example `collect($names)->reject(...)->values()->all()`. Do not change arrays with `array_filter()`, `array_map()`, `array_diff()`, or similar functions.
+Use Laravel collections instead of plain arrays. When code must keep an array, such as a Livewire property or a return type, change it through a collection. Then turn it back with `->all()`, for example `collect($names)->reject(...)->values()->all()`. Do not change arrays with `array_filter()`, `array_map()`, `array_diff()`, or similar functions. A function that only reads an array is fine, such as `array_keys()`, `array_key_exists()`, or `array_search()`. So is `array_values()` around the `->all()` of a collection, when the return type is a `list`. Tests and config files can use every array function.
 
 ## Write comments in the spirit of ASD-STE100
 Write each comment by the rules in `.ai/rules/md.md`: short sentences, one idea per sentence, the active voice, and common words. Keep code names exact.
 
 ## Return early with guard clauses
-Check the edge cases first and return early, so the main path stays at the lowest indent. Do not wrap the main path in an `if`/`else`. Do not hide an edge case in a ternary, such as `return $self ? $locked : [];`; write `if (! $self) { return []; }` and then the main path.
+Check the edge cases first and return early, so the main path stays at the lowest indent. Do not wrap the main path in an `if`/`else`. Do not hide an edge case in a ternary, such as `return $self ? $locked : [];`; write `if (! $self) { return []; }` and then the main path. A ternary that gives the value itself or `null`, only to narrow its type, is fine. An example is `is_string($value) ? $value : null`.
 
 ## Write code that reads easily
 Choose readable code over short code. Never nest ternaries: use guard clauses, `if` statements, or `match`. Give each step its own line instead of a long chain on one line. If a variable needs a docblock, such as `/** @var User $actor */`, and the line above it declares another variable, put an empty line between them.

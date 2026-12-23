@@ -36,8 +36,8 @@ return [
 
     'two_factor' => [
         'heading' => 'Two-factor authentication',
-        'enabled_description' => 'You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.',
-        'disabled_description' => 'When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.',
+        'enabled_description' => 'You will be prompted for a two-factor code during login, which you can retrieve from the TOTP-supported application on your phone.',
+        'disabled_description' => 'When you enable two-factor authentication, you will be prompted for a two-factor code during login. This code can be retrieved from a TOTP-supported application on your phone.',
         'enable' => 'Enable 2FA',
         'disable' => 'Disable 2FA',
         'manual_entry' => 'or, enter the code manually',
@@ -49,8 +49,8 @@ return [
                 'description' => 'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app.',
             ],
             'verify' => [
-                'title' => 'Verify authentication code',
-                'description' => 'Enter the 6-digit code from your authenticator app.',
+                'title' => 'Verify two-factor code',
+                'description' => 'Enter the 6-digit two-factor code from your authenticator app.',
             ],
             'enabled' => [
                 'title' => 'Two-factor authentication enabled',

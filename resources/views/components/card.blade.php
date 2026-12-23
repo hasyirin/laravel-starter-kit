@@ -29,19 +29,27 @@
 
     $accordion = $accordion && $hasHeading && ($hasBody || $hasFooter);
     $collapsed = $accordion && $collapsed;
+    $cardAttributes = $attributes;
 
     // until-found keeps a folded part searchable, so find in page and links to it can open the card. Livewire runs x-bind, not
     // x-effect, when it copies the card's state onto new HTML, so a fold survives updates. A folding part is inert, so focus stays out.
-    $foldAttributes = $accordion ? array_filter([
-        'hidden' => $collapsed ? 'until-found' : null,
-        'x-bind:hidden' => "cardShown ? false : 'until-found'",
-        'x-bind:inert' => '! cardOpen && cardShown',
-    ]) : [];
+    $foldAttributes = [];
+
+    if ($collapsed) {
+        $foldAttributes['hidden'] = 'until-found';
+    }
+
+    if ($accordion) {
+        $foldAttributes['x-bind:hidden'] = "cardShown ? false : 'until-found'";
+        $foldAttributes['x-bind:inert'] = '! cardOpen && cardShown';
+        $cardAttributes = $attributes->except(['x-data'])->merge([
+            'x-data' => 'card',
+            'data-card-collapsed' => $collapsed ? 'true' : 'false',
+        ]);
+    }
 @endphp
 
-<flux:card
-    {{ $attributes->except($accordion ? ['x-data'] : [])->merge($accordion ? ['x-data' => 'card', 'data-card-collapsed' => $collapsed ? 'true' : 'false'] : []) }}
->
+<flux:card :attributes="$cardAttributes">
     @if($hasHeading || $hasSubheading || $hasActions)
         <flux:card.header :class="$accordion ? 'group/card-header cursor-pointer' : null">
             @if($hasHeading)

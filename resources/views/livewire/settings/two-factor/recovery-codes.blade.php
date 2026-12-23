@@ -1,5 +1,5 @@
 <div class="space-y-6 rounded-xl border border-zinc-200 py-6 shadow-sm dark:border-white/10" wire:cloak x-data="{ showing: false }">
-    <div class="space-y-2 px-6">
+    <div class="space-y-1 px-6">
         <div class="flex items-center gap-2">
             <flux:icon.lock-closed variant="outline" class="size-4" />
             <flux:heading size="lg" level="3">{{ __('user/settings.recovery_codes.heading') }}</flux:heading>
@@ -8,7 +8,7 @@
     </div>
 
     <div class="px-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <flux:button
                 x-show="!showing"
                 icon="eye"
@@ -41,7 +41,7 @@
         </div>
 
         <div x-show="showing" x-transition id="recovery-codes-section" class="relative overflow-hidden" x-bind:aria-hidden="!showing">
-            <div class="mt-3 space-y-3">
+            <div class="mt-6 space-y-2">
                 @error('recoveryCodes')
                     <flux:callout variant="danger" icon="x-circle" heading="{{$message}}" />
                 @enderror

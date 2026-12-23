@@ -32,6 +32,7 @@ trait InteractsWithTimestamps
      * the app zone below, and the model would save the day before.
      *
      * @param  string  $key
+     * @return mixed
      */
     public function setAttribute($key, $value)
     {

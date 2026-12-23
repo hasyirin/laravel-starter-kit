@@ -48,14 +48,6 @@ class Action extends \Hasyirin\Actor\Models\Action
         'name',
     ];
 
-    /**
-     * Many actions share one name, such as approve, so a name does not pick out one action.
-     */
-    public function auditNameColumn(): ?string
-    {
-        return null;
-    }
-
     protected function casts(): array
     {
         return [
@@ -80,6 +72,14 @@ class Action extends \Hasyirin\Actor\Models\Action
         return parent::actor()->constrain([
             User::class => fn (Builder $query): Builder => $query->withoutGlobalScope(SoftDeletingScope::class),
         ]);
+    }
+
+    /**
+     * Many actions share one name, such as approve, so a name does not pick out one action.
+     */
+    public function auditNameColumn(): ?string
+    {
+        return null;
     }
 
     /**

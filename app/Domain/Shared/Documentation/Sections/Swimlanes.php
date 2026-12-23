@@ -23,14 +23,14 @@ class Swimlanes implements Section
             $lanes[$roles === [] ? self::NO_ROLE : implode(', ', $roles)][] = $step;
         }
 
-        uksort($lanes, fn (string $a, string $b): int => [$a === self::NO_ROLE, $a] <=> [$b === self::NO_ROLE, $b]);
+        $lanes = collect($lanes)->sortKeysUsing(fn (string $a, string $b): int => [$a === self::NO_ROLE, $a] <=> [$b === self::NO_ROLE, $b]);
 
         $lines = ['```mermaid', 'flowchart LR'];
 
-        foreach (array_values($lanes) as $index => $laneSteps) {
-            $lines[] = '    subgraph lane_'.($index + 1).'["'.StateGraph::quote(array_keys($lanes)[$index]).'"]';
+        foreach ($lanes->keys() as $index => $lane) {
+            $lines[] = '    subgraph lane_'.($index + 1).'["'.StateGraph::quote($lane).'"]';
 
-            foreach ($laneSteps as $step) {
+            foreach ($lanes[$lane] as $step) {
                 $label = str($step['step'])->headline()->value().($step['from'] === null ? ' (from any state)' : '');
                 $lines[] = '        '.$this->id($step).'["'.StateGraph::quote($label).'"]';
             }
@@ -48,7 +48,7 @@ class Swimlanes implements Section
 
         $lines[] = '```';
 
-        return implode("\n\n", array_filter([implode("\n", $lines), $graph->bypassNote()]));
+        return collect([implode("\n", $lines), $graph->bypassNote()])->filter()->implode("\n\n");
     }
 
     /**

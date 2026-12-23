@@ -31,7 +31,9 @@ class TestRules implements Section
      */
     private function names(string $code): array
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($code), fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        $tokens = array_values(collect(PhpToken::tokenize($code))
+            ->reject(fn (PhpToken $token): bool => $token->isIgnorable())
+            ->all());
         $names = [];
 
         foreach ($tokens as $index => $token) {
@@ -50,7 +52,7 @@ class TestRules implements Section
             $names[] = $token->text === 'it' ? "it {$name}" : $name;
         }
 
-        return array_values(array_unique($names));
+        return array_values(collect($names)->uniqueStrict()->all());
     }
 
     /**
@@ -60,7 +62,7 @@ class TestRules implements Section
     {
         $depth = 0;
 
-        foreach (array_slice($tokens, $open, preserve_keys: true) as $index => $token) {
+        foreach (collect($tokens)->slice($open) as $index => $token) {
             if ($token->is(['(', '[', '{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
                 $depth++;
             } elseif ($token->is([')', ']', '}'])) {

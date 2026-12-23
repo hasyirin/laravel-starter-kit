@@ -56,6 +56,7 @@ use Spatie\Activitylog\Models\Concerns\CausesActivity;
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
  * @property-read UserStatus $status
+ * @property-read string $initials
  */
 class User extends Authenticatable implements HasActorName, HasLocalePreference, HasMedia, MustVerifyEmail, MustVerifyPhone, PasskeyUser
 {
@@ -110,31 +111,14 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
         ];
     }
 
-    /**
-     * @return Attribute<string, string>
-     */
-    protected function email(): Attribute
-    {
-        return Attribute::make(set: fn (string $value): string => str($value)->lower()->value());
-    }
-
-    public function preferredLocale(): string
-    {
-        return Languages::firstListed([$this->language]) ?? Languages::default();
-    }
-
     protected static function newFactory(): UserFactory
     {
         return UserFactory::new();
     }
 
-    public function initials(): string
+    public function preferredLocale(): string
     {
-        $initials = str($this->name)->initials(true);
-
-        return $initials->length() > 1
-            ? $initials->substr(0, 1).$initials->substr(-1)
-            : $initials->value();
+        return Languages::firstListed([$this->language]) ?? Languages::default();
     }
 
     public function getActorName(): string
@@ -187,5 +171,29 @@ class User extends Authenticatable implements HasActorName, HasLocalePreference,
     protected function status(): Attribute
     {
         return Attribute::get(fn (): UserStatus => $this->deactivated_at === null ? UserStatus::Active : UserStatus::Deactivated);
+    }
+
+    /**
+     * @return Attribute<string, string>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): string => str($value)->lower()->value());
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function initials(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $initials = str($this->name)->initials(true);
+
+            if ($initials->length() <= 1) {
+                return $initials->value();
+            }
+
+            return $initials->substr(0, 1).$initials->substr(-1);
+        });
     }
 }

@@ -51,14 +51,18 @@ class RecoveryCodes extends Component
         /** @var User $user */
         $user = auth()->user();
 
-        if ($user->hasEnabledTwoFactorAuthentication() && $user->two_factor_recovery_codes) {
-            try {
-                $this->recoveryCodes = array_values(array_filter($user->recoveryCodes(), is_string(...)));
-            } catch (Exception) {
-                $this->addError('recoveryCodes', __('user/settings.recovery_codes.load_failed'));
+        if (! $user->hasEnabledTwoFactorAuthentication() || ! $user->two_factor_recovery_codes) {
+            return;
+        }
 
-                $this->recoveryCodes = [];
-            }
+        try {
+            $this->recoveryCodes = array_values(collect($user->recoveryCodes())
+                ->filter(fn (mixed $code): bool => is_string($code))
+                ->all());
+        } catch (Exception) {
+            $this->addError('recoveryCodes', __('user/settings.recovery_codes.load_failed'));
+
+            $this->recoveryCodes = [];
         }
     }
 }

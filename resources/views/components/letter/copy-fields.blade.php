@@ -1,3 +1,5 @@
+@aware(['disabled' => false])
+
 @props(['prefix', 'rows' => [], 'organizations' => [], 'departments' => [], 'disabled' => false])
 
 <x-field :label="__('letters/letters.copies')" :name="$prefix" no-error-message>

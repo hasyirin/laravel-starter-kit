@@ -31,8 +31,8 @@ return [
     ],
     'two_factor' => [
         'heading' => 'Pengesahan dua faktor',
-        'enabled_description' => 'Semasa log masuk, anda akan diminta memasukkan pin rawak yang selamat, yang boleh diperoleh daripada aplikasi yang menyokong TOTP pada telefon anda.',
-        'disabled_description' => 'Apabila anda mengaktifkan pengesahan dua faktor, anda akan diminta memasukkan pin yang selamat semasa log masuk. Pin ini boleh diperoleh daripada aplikasi yang menyokong TOTP pada telefon anda.',
+        'enabled_description' => 'Semasa log masuk, anda akan diminta memasukkan kod pengesahan dua faktor, yang boleh diperoleh daripada aplikasi yang menyokong TOTP pada telefon anda.',
+        'disabled_description' => 'Apabila anda mengaktifkan pengesahan dua faktor, anda akan diminta memasukkan kod pengesahan dua faktor semasa log masuk. Kod ini boleh diperoleh daripada aplikasi yang menyokong TOTP pada telefon anda.',
         'enable' => 'Aktifkan 2FA',
         'disable' => 'Nyahaktifkan 2FA',
         'manual_entry' => 'atau, masukkan kod secara manual',
@@ -44,8 +44,8 @@ return [
                 'description' => 'Untuk melengkapkan pengaktifan pengesahan dua faktor, imbas kod QR atau masukkan kunci persediaan dalam aplikasi pengesah anda.',
             ],
             'verify' => [
-                'title' => 'Sahkan kod pengesahan',
-                'description' => 'Masukkan kod 6 digit daripada aplikasi pengesah anda.',
+                'title' => 'Sahkan kod pengesahan dua faktor',
+                'description' => 'Masukkan kod pengesahan dua faktor 6 digit daripada aplikasi pengesah anda.',
             ],
             'enabled' => [
                 'title' => 'Pengesahan dua faktor diaktifkan',

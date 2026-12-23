@@ -32,7 +32,7 @@ return [
         'signed_in' => 'Berjaya',
         'wrong_password' => 'Kata laluan salah',
         'no_matching_user' => 'Pengguna tidak ditemui',
-        'wrong_two_factor_code' => 'Kod dua faktor salah',
+        'wrong_two_factor_code' => 'Kod pengesahan dua faktor salah',
         'passkey_failed' => 'Passkey gagal',
         'locked_out' => 'Terlalu banyak percubaan',
         'account_not_active' => 'Akaun tidak aktif',

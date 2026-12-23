@@ -15,6 +15,8 @@ return [
     'new_password' => 'New password',
     'confirm_password' => 'Confirm password',
     'otp_code' => 'OTP code',
+    'sms_code' => 'SMS code',
+    'two_factor_code' => 'Two-factor code',
     'timezone' => 'Time zone',
     'language' => 'Language',
     'locale' => 'Date and time format',

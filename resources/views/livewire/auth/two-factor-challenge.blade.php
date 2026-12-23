@@ -44,7 +44,14 @@
                     <div x-show="!showingRecoveryInput">
                         <div class="my-5 flex items-center justify-center" x-ref="otp">
                             <x-field name="code">
-                                <flux:otp x-model="code" length="6" name="code" :aria-label="__('common/inputs.otp_code')" class="mx-auto" data-input-control />
+                                <flux:otp
+                                    x-model="code"
+                                    length="6"
+                                    name="code"
+                                    :aria-label="__('common/inputs.two_factor_code')"
+                                    class="mx-auto"
+                                    data-input-control
+                                />
                             </x-field>
                         </div>
                     </div>

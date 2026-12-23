@@ -25,6 +25,11 @@ A one-time code that the app sends by SMS. A user types it to prove that they ho
 _Avoid_: OTP, TAC, PIN
 _Malay_: Kod SMS
 
+**Two-factor code**:
+A one-time code that an authenticator app shows. A user types it as the second step of a sign-in, or to give identity confirmation.
+_Avoid_: OTP, authentication code
+_Malay_: Kod pengesahan dua faktor
+
 **Preferences**:
 A user's time zone, language, and locale.
 _Malay_: Pilihan

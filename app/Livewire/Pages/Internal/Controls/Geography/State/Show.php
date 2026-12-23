@@ -36,6 +36,11 @@ class Show extends Page
         return $this->disabled === true || $this->cannot('update', $this->state);
     }
 
+    public function editable(string $part): bool
+    {
+        return ! $this->isDisabled() && $this->form->editable($part);
+    }
+
     public function save(): void
     {
         $this->authorize('update', $this->state);

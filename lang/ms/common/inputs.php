@@ -14,7 +14,6 @@ return [
     'current_password' => 'Kata laluan semasa',
     'new_password' => 'Kata laluan baharu',
     'confirm_password' => 'Sahkan kata laluan',
-    'otp_code' => 'Kod OTP',
     'sms_code' => 'Kod SMS',
     'two_factor_code' => 'Kod pengesahan dua faktor',
     'timezone' => 'Zon waktu',

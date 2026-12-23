@@ -10,19 +10,18 @@ use Closure;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified as LaravelEnsureEmailIsVerified;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response;
 
 class EnsureEmailIsVerified extends LaravelEnsureEmailIsVerified
 {
     /**
      * @param  Request  $request
-     * @param  Closure(Request): (Response|RedirectResponse|null)  $next
+     * @param  Closure(Request): (Response|null)  $next
      * @param  string|null  $redirectToRoute
-     * @return Response|RedirectResponse|null
+     * @return Response|null Any response of the next middleware, also a JSON or file response.
      */
-    public function handle($request, Closure $next, $redirectToRoute = null)
+    public function handle($request, Closure $next, $redirectToRoute = null): ?Response
     {
         if (self::allows($request->user())) {
             return $next($request);

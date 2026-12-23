@@ -12,48 +12,7 @@
     @vite('resources/js/passkeys.js')
 @endassets
 
-<div
-    x-data="{
-        supported: false,
-        loading: false,
-        error: null,
-        updateSupport() {
-            this.supported = Boolean(window.Passkeys?.isSupported());
-        },
-        init() {
-            this.updateSupport();
-
-            window.addEventListener('passkeys:ready', () => this.updateSupport(), { once: true });
-        },
-        async verify() {
-            const event = @js($event);
-
-            this.loading = true;
-            this.error = null;
-            try {
-                const response = await window.Passkeys.verify({
-                    routes: {
-                        options: '{{ route($optionsRoute) }}',
-                        submit: '{{ route($submitRoute) }}',
-                    },
-                });
-                if (event) {
-                    this.$dispatch(event);
-
-                    return;
-                }
-
-                Livewire.navigate(response.redirect);
-            } catch (e) {
-                if (e.name !== 'UserCancelledError') {
-                    this.error = e.message;
-                }
-            } finally {
-                this.loading = false;
-            }
-        },
-    }"
->
+<div x-data="passkeyVerify({ options: @js(route($optionsRoute)), submit: @js(route($submitRoute)) }, @js($event))">
     <template x-if="supported">
         @if($compact)
             <div class="flex flex-col gap-6">

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Js;
+
 test('the passkey button draws a divider with its text by default', function (string $blade): void {
     $this->blade($blade)->assertSee(__('user/passkeys.verify.separator'));
 })->with([
@@ -20,14 +22,14 @@ test('the passkey button draws no divider when separator is false', function (st
     'compact' => ['<x-passkey-verify compact :separator="false" />'],
 ]);
 
-test('the passkey button opens the next page without an event', function (): void {
+test('the passkey button passes the login routes and no event', function (): void {
+    $routes = '{ options: '.Js::from(route('passkey.login-options')).', submit: '.Js::from(route('passkey.login')).' }';
+
     $this->blade('<x-passkey-verify />')
-        ->assertSee('const event = null;', false)
-        ->assertSee('Livewire.navigate(response.redirect)', false);
+        ->assertSee("x-data=\"passkeyVerify({$routes}, null)\"", false);
 });
 
-test('the passkey button with an event sends that event after the passkey check', function (): void {
+test('the passkey button passes the event that it has', function (): void {
     $this->blade('<x-passkey-verify event="passkey-checked" />')
-        ->assertSee("const event = 'passkey-checked';", false)
-        ->assertSee('this.$dispatch(event)', false);
+        ->assertSee(", 'passkey-checked')\"", false);
 });

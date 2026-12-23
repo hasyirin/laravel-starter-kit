@@ -100,9 +100,11 @@ class ReferenceChecker
         }
 
         if (preg_match('/^\\\\?([A-Z]\w*(?:\\\\[A-Z]\w*)*)::(\w+)(?:\(\))?$/', $reference, $member) === 1) {
-            return $member[2] === 'class'
-                ? ($this->classes($member[1]) === [] ? 'is not a class' : null)
-                : $this->memberProblem($member[1], $member[2]);
+            if ($member[2] !== 'class') {
+                return $this->memberProblem($member[1], $member[2]);
+            }
+
+            return $this->classes($member[1]) === [] ? 'is not a class' : null;
         }
 
         if (preg_match('/^\\\\?[A-Z][a-z]\w*(?:\\\\[A-Z]\w*)*$/', $reference) === 1) {

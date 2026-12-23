@@ -18,6 +18,11 @@ class Create extends Page
         $this->authorize('create', Country::class);
     }
 
+    public function editable(string $part): bool
+    {
+        return $this->form->editable($part);
+    }
+
     public function save(): void
     {
         $this->authorize('create', Country::class);

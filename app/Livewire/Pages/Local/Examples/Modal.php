@@ -6,12 +6,23 @@ namespace App\Livewire\Pages\Local\Examples;
 
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
-use Livewire\Attributes\Validate;
 
 class Modal extends \App\Livewire\Modal
 {
-    #[Validate('required')]
     public string $name = '';
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return ['name' => ['required']];
+    }
+
+    public function updatedName(): void
+    {
+        $this->validateOnly('name');
+    }
 
     public function save(): void
     {

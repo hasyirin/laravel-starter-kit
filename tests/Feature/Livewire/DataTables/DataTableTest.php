@@ -840,7 +840,7 @@ test('the browser can still reset the page', function (): void {
 
 function nextPageCursor(Testable $component): string
 {
-    preg_match("/setPage\('([^']+)', 'page'\)/", $component->html(), $matches);
+    preg_match("/setPage\('([^']+)', 'page'\)/", html_entity_decode($component->html(), ENT_QUOTES), $matches);
 
     expect($matches)->toHaveKey(1);
 

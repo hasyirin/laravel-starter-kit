@@ -10,6 +10,8 @@ use Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsPar
 use Rector\CodingStyle\Rector\Closure\ClosureDelegatingCallToFirstClassCallableRector;
 use Rector\CodingStyle\Rector\Use_\SeparateMultiUseImportsRector;
 use Rector\Config\RectorConfig;
+use Rector\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector;
+use Rector\DeadCode\Rector\ClassMethod\RemoveUselessUnionReturnDocblockRector;
 use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRector;
 use RectorLaravel\Rector\Class_\AddHasFactoryToModelsRector;
 use RectorLaravel\Rector\Class_\AppendsPropertyToAppendsAttributeRector;
@@ -72,6 +74,8 @@ return RectorConfig::configure()
         GuardedPropertyToGuardedAttributeRector::class,
         HiddenPropertyToHiddenAttributeRector::class,
         MakeInheritedMethodVisibilitySameAsParentRector::class,
+        RemoveEmptyClassMethodRector::class => [__DIR__.'/tests'],
+        RemoveUselessUnionReturnDocblockRector::class,
         SeparateMultiUseImportsRector::class,
         VisiblePropertyToVisibleAttributeRector::class,
     ]);

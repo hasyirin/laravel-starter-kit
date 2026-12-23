@@ -116,7 +116,11 @@ class UserForm extends Form
                     ->where('department_id', $this->department_id),
             ],
             'roles' => ['array', 'list'],
-            'roles.*' => ['string', Rule::exists('roles', 'name')],
+            'roles.*' => [
+                'string',
+                Rule::exists('roles', 'name')
+                    ->whereNull('deleted_at'),
+            ],
             'permissions' => ['array', 'list'],
             'permissions.*' => ['string', Rule::in(PermissionTree::configured())],
         ];

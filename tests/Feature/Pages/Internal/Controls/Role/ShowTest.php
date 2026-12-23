@@ -34,6 +34,12 @@ test('viewing a role needs view', function (): void {
         ->assertSee('<title>editor - '.config('app.name').'</title>', false);
 });
 
+test('the page of a deleted role gives 404', function (): void {
+    $this->role->delete();
+
+    $this->get(route('internal.controls.roles.show', $this->role))->assertNotFound();
+});
+
 test('the form shows the name and the permissions', function (): void {
     Livewire::test(Show::class, ['role' => $this->role])
         ->assertSet('form.name', 'editor')

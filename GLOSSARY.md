@@ -129,6 +129,10 @@ _Malay_: Peranan
 A role that comes with the app. Nobody can rename or delete it.
 _Malay_: Peranan sistem
 
+**Deleted role**:
+A role that staff deleted. It gives no access and no user can get it, but old profiles still show it.
+_Malay_: Peranan dipadam
+
 **Direct grant**:
 A role or permission that is given to a user, not to a profile.
 _Avoid_: Direct permission

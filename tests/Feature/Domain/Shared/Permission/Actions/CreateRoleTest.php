@@ -36,6 +36,14 @@ test('a new role is logged once with its permissions', function (): void {
         ]);
 });
 
+test('a new role can take the name of a deleted role', function (): void {
+    Role::query()->create(['name' => 'editor'])->delete();
+
+    $role = CreateRole::make()->execute($this->actor, 'editor');
+
+    expect(Role::query()->where('name', 'editor')->sole()->is($role))->toBeTrue();
+});
+
 test('bypass-authorization cannot be given without bypass', function (): void {
     expect(fn (): Role => CreateRole::make()->execute($this->actor, 'owner', [config()->string('system.permissions.bypass-authorization')]))->toThrow(AuthorizationException::class);
 });

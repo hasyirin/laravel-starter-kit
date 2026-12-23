@@ -48,11 +48,28 @@ test('the row click opens the role', function (): void {
         ->assertRedirect(route('internal.controls.roles.show', $this->role));
 });
 
-test('the delete action deletes a role that no profile holds', function (): void {
+test('the list leaves out a deleted role', function (): void {
+    $deleted = Role::query()->create(['name' => 'author']);
+    $deleted->delete();
+
+    Livewire::test(RoleDataTable::class)
+        ->assertCanSeeTableRecords([$this->role])
+        ->assertCanNotSeeTableRecords([$deleted]);
+});
+
+test('the delete action deletes a role that no user holds', function (): void {
     Livewire::test(RoleDataTable::class)
         ->callAction(TestAction::make('delete')->table($this->role));
 
     expect(Role::query()->whereKey($this->role->id)->exists())->toBeFalse();
+});
+
+test('the delete action shows on a role that only an old profile has', function (): void {
+    $user = User::factory()->create();
+    grantRoles($user, $this->role);
+    Profile::factory()->for($user)->create();
+
+    Livewire::test(RoleDataTable::class)->assertActionVisible(TestAction::make('delete')->table($this->role));
 });
 
 test('the delete action is hidden without the delete permission', function (): void {
@@ -61,12 +78,15 @@ test('the delete action is hidden without the delete permission', function (): v
     Livewire::test(RoleDataTable::class)->assertActionHidden(TestAction::make('delete')->table($this->role));
 });
 
-test('the delete action is hidden on a system role and a role that a profile holds, also with bypass', function (): void {
+test('the delete action is hidden on a system role and a role that a user holds, also with bypass', function (): void {
     $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
+    $granted = Role::query()->create(['name' => 'author']);
     Profile::factory()->for(User::factory())->withRoles('editor')->create();
+    User::factory()->create()->assignRole($granted);
 
     Livewire::test(RoleDataTable::class)
         ->assertActionHidden(TestAction::make('delete')->table($this->role))
+        ->assertActionHidden(TestAction::make('delete')->table($granted))
         ->assertActionHidden(TestAction::make('delete')->table(Role::findByName(config()->string('system.roles.system-admin'))));
 });

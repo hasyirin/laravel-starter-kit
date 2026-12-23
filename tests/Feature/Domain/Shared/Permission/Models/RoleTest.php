@@ -7,6 +7,8 @@ use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use Illuminate\Database\Eloquent\MassAssignmentException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
 function systemRole(): Role
@@ -90,13 +92,124 @@ test('a role that is not a system role can be renamed and deleted', function ():
     expect($role->delete())->toBeTrue();
 });
 
-test('a role that a profile has cannot be deleted', function (): void {
+test('a role is deleted after it is taken from every user', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    Profile::factory()->for($user)->create();
+
+    expect($role->delete())->toBeTrue()
+        ->and(Role::query()->whereKey($role->id)->exists())->toBeFalse()
+        ->and(Role::withTrashed()->whereKey($role->id)->exists())->toBeTrue();
+});
+
+test('a role that the active profile of a user has cannot be deleted', function (): void {
     $role = Role::query()->create(['name' => 'editor']);
     $profile = Profile::factory()->withRoles($role)->create();
 
-    expect(fn (): ?bool => $role->delete())->toThrow(LogicException::class, 'Roles assigned to profiles cannot be deleted.')
+    expect(fn (): ?bool => $role->delete())->toThrow(LogicException::class, 'Roles that users hold cannot be deleted.')
         ->and(Role::query()->whereKey($role->id)->exists())->toBeTrue()
         ->and($profile->fresh()?->roles)->toHaveCount(1);
+});
+
+test('a role that a user has as a direct grant cannot be deleted', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    $user->assignRole($role);
+
+    expect(fn (): ?bool => $role->delete())->toThrow(LogicException::class, 'Roles that users hold cannot be deleted.')
+        ->and(Role::query()->whereKey($role->id)->exists())->toBeTrue()
+        ->and($user->fresh()?->roles)->toHaveCount(1);
+});
+
+test('a role that a deactivated user holds cannot be deleted', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    grantRoles(User::factory()->deactivated()->create(), $role);
+
+    expect(fn (): ?bool => $role->delete())->toThrow(LogicException::class, 'Roles that users hold cannot be deleted.')
+        ->and(Role::query()->whereKey($role->id)->exists())->toBeTrue();
+});
+
+test('a role that only a deleted user holds can be deleted', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    $user->assignRole($role);
+    $user->delete();
+
+    expect($role->delete())->toBeTrue()
+        ->and(Role::query()->whereKey($role->id)->exists())->toBeFalse();
+});
+
+test('a role that the newest profile of a user dropped is not held', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    Profile::factory()->for($user)->create();
+
+    expect($role->heldByUsers())->toBeFalse();
+});
+
+test('a role that only a deactivated user has as a direct grant is held', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    User::factory()->deactivated()->create()->assignRole($role);
+
+    expect($role->heldByUsers())->toBeTrue();
+});
+
+test('a role is held exactly when the role scope finds a user who holds it', function (string $case, bool $held): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+
+    $cases = [
+        'an active profile' => fn () => grantRoles($user, $role),
+        'only an old profile' => function () use ($user, $role): void {
+            grantRoles($user, $role);
+            Profile::factory()->for($user)->create();
+        },
+        'a direct grant' => fn () => $user->assignRole($role),
+        'a deactivated user' => fn () => grantRoles(User::factory()->deactivated()->create(), $role),
+        'a soft-deleted user' => function () use ($user, $role): void {
+            grantRoles($user, $role);
+            $user->assignRole($role);
+            $user->delete();
+        },
+        'nobody' => fn (): null => null,
+        'a deleted role' => function () use ($user, $role): void {
+            grantRoles($user, $role);
+            $user->assignRole($role);
+            $user->delete();
+
+            $role->delete();
+            $user->restore();
+        },
+    ];
+    $cases[$case]();
+
+    expect($role->heldByUsers())->toBe($held)
+        ->and(User::query()->role($role)->exists())->toBe($held);
+})->with([
+    'an active profile' => ['an active profile', true],
+    'only an old profile' => ['only an old profile', false],
+    'a direct grant' => ['a direct grant', true],
+    'a deactivated user' => ['a deactivated user', true],
+    'a soft-deleted user' => ['a soft-deleted user', false],
+    'nobody' => ['nobody', false],
+    'a deleted role' => ['a deleted role', false],
+]);
+
+test('a deleted role is not held by a restored user who still has it', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    $user->assignRole($role);
+    $user->delete();
+
+    $role->delete();
+
+    $user->restore();
+
+    expect($role->heldByUsers())->toBeFalse();
 });
 
 test('the profiles of a force deleted user do not keep a role from being deleted', function (): void {
@@ -104,6 +217,87 @@ test('the profiles of a force deleted user do not keep a role from being deleted
     Profile::factory()->withRoles($role)->create()->user->forceDelete();
 
     expect($role->delete())->toBeTrue();
+});
+
+test('an old profile keeps a deleted role', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    $old = $user->profile;
+    Profile::factory()->for($user)->create();
+
+    $role->delete();
+
+    expect($old?->roles()->withTrashed()->pluck('id')->all())->toBe([$role->id])
+        ->and(DB::table(config()->string('permission.table_names.model_has_roles'))
+            ->where('role_id', $role->id)
+            ->where('model_type', $old?->getMorphClass())
+            ->where('model_id', $old?->id)
+            ->exists())->toBeTrue();
+});
+
+test('a deleted role keeps its permissions', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $role->givePermissionTo(Permission::query()->create(['name' => 'system.access']));
+
+    $role->delete();
+
+    expect(DB::table(config()->string('permission.table_names.role_has_permissions'))->where('role_id', $role->id)->count())->toBe(1);
+});
+
+test('a deleted role gives no access', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $role->givePermissionTo(Permission::query()->create(['name' => 'system.access']));
+
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    $user->assignRole($role);
+
+    expect($user->can('system.access'))->toBeTrue();
+
+    $user->delete();
+    $role->delete();
+    $user->restore();
+    $user = $user->fresh();
+
+    expect($user?->can('system.access'))->toBeFalse()
+        ->and($user?->hasRole('editor'))->toBeFalse()
+        ->and($user?->hasRole($role))->toBeFalse()
+        ->and($user?->hasRole($role->id))->toBeFalse()
+        ->and(User::query()->role($role)->exists())->toBeFalse();
+});
+
+test('a deleted role cannot be restored', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $role->delete();
+
+    expect(fn (): bool => $role->restore())->toThrow(LogicException::class, 'Deleted roles cannot be restored.')
+        ->and(Role::withTrashed()->find($role->id)?->trashed())->toBeTrue();
+});
+
+test('a new role can take the name of a deleted role', function (): void {
+    Role::query()->create(['name' => 'editor'])->delete();
+
+    Role::query()->create(['name' => 'editor']);
+
+    expect(Role::withTrashed()->where('name', 'editor')->count())->toBe(2);
+});
+
+test('two live roles cannot share a name and guard', function (): void {
+    Role::query()->create(['name' => 'editor']);
+
+    Role::query()->create(['name' => 'editor']);
+})->throws(UniqueConstraintViolationException::class);
+
+test('a role that any profile has cannot be force deleted', function (): void {
+    $role = Role::query()->create(['name' => 'editor']);
+    $user = User::factory()->create();
+    grantRoles($user, $role);
+    Profile::factory()->for($user)->create();
+    $role->delete();
+
+    expect(fn (): ?bool => $role->forceDelete())->toThrow(LogicException::class, 'Roles assigned to profiles cannot be deleted.')
+        ->and(Role::withTrashed()->whereKey($role->id)->exists())->toBeTrue();
 });
 
 test('a role cannot be assigned to a profile', function (): void {

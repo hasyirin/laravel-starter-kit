@@ -73,7 +73,7 @@ class RoleDataTable extends DataTable
 
             DeleteAction::make()
                 ->through(DeleteRole::class)
-                ->visible(fn (Role $role): bool => $this->can('delete', $role) && ! $role->is_system && ! $role->assignedToProfiles()),
+                ->visible(fn (Role $role): bool => $this->can('delete', $role) && ! $role->is_system && ! $role->heldByUsers()),
         ];
     }
 

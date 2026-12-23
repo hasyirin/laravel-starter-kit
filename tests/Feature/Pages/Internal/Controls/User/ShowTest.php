@@ -370,6 +370,26 @@ test('a role that does not exist is refused', function (): void {
     expect($this->subject->fresh()->profile)->toBeNull();
 });
 
+test('a deleted role is refused', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-roles');
+    Role::query()->create(['name' => 'editor', 'guard_name' => 'web'])->delete();
+
+    Livewire::test(Show::class, ['user' => $this->subject])
+        ->set('form.roles', ['editor'])
+        ->call('save')
+        ->assertHasErrors('form.roles.0');
+
+    expect($this->subject->fresh()->profile)->toBeNull();
+});
+
+test('a deleted role is not offered', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-roles');
+    Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
+    Role::query()->create(['name' => 'author', 'guard_name' => 'web'])->delete();
+
+    expect(roleOptionStates(Livewire::test(Show::class, ['user' => $this->subject])))->toBe(['editor' => false]);
+});
+
 test('a permission outside the config is refused', function (): void {
     grantPermissions($this->actor, 'internal.controls.users.update-permissions');
     Permission::query()->create(['name' => 'ghost.view', 'guard_name' => 'web']);

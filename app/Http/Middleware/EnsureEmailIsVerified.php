@@ -8,6 +8,8 @@ use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Models\User;
 use Closure;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified as LaravelEnsureEmailIsVerified;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,16 +24,23 @@ class EnsureEmailIsVerified extends LaravelEnsureEmailIsVerified
      */
     public function handle($request, Closure $next, $redirectToRoute = null)
     {
-        if (! Feature::EmailVerification->enabled()) {
-            return $next($request);
-        }
-
-        $user = $request->user();
-
-        if ($user instanceof User && $user->checkPermissionTo(config()->string('system.permissions.bypass-authorization'))) {
+        if (self::allows($request->user())) {
             return $next($request);
         }
 
         return parent::handle($request, $next, $redirectToRoute);
+    }
+
+    public static function allows(?Authenticatable $user): bool
+    {
+        if (! Feature::EmailVerification->enabled()) {
+            return true;
+        }
+
+        if ($user instanceof User && $user->checkPermissionTo(config()->string('system.permissions.bypass-authorization'))) {
+            return true;
+        }
+
+        return $user instanceof Authenticatable && (! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail());
     }
 }

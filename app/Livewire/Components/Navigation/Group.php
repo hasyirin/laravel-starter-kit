@@ -17,6 +17,8 @@ final class Group
 
     public bool $accessible;
 
+    public bool $disabled;
+
     /**
      * @param  Arrayable<array-key, Item>|array<array-key, Item>  $items
      */
@@ -26,6 +28,7 @@ final class Group
     ) {
         $this->items = collect($items)->ensure(Item::class)->filter(fn (Item $item): bool => $item->accessible)->values();
         $this->accessible = $this->items->isNotEmpty();
+        $this->disabled = $this->accessible && $this->items->every(fn (Item $item): bool => $item->disabled);
     }
 
     public function active(): bool

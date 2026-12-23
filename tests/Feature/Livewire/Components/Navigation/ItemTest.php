@@ -229,3 +229,129 @@ test('an item with parameters is active only when the current route has the same
     'the overview on a page' => ['input', null, false],
     'the overview on the overview' => [null, null, true],
 ]);
+
+test('an item is disabled as its flag says', function (bool $flag): void {
+    $item = Item::make(label: 'Report', disabled: $flag);
+
+    expect($item->disabled)->toBe($flag);
+})->with(['disabled' => true, 'enabled' => false]);
+
+test('an item is disabled as its closure returns', function (bool $result): void {
+    $item = Item::make(label: 'Report', disabled: fn (): bool => $result);
+
+    expect($item->disabled)->toBe($result);
+})->with(['disabled' => true, 'enabled' => false]);
+
+test('an item is enabled when the argument is left out', function (): void {
+    expect(Item::make(label: 'Report')->disabled)->toBeFalse();
+});
+
+test('an item that is not accessible is not disabled and never runs its disabled closure', function (): void {
+    $item = Item::make(label: 'Report', accessible: false, disabled: function (): bool {
+        throw new LogicException('The disabled closure ran.');
+    });
+
+    expect($item->disabled)->toBeFalse();
+});
+
+test('a disabled item is never active', function (): void {
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName('settings'));
+
+    $item = Item::make(label: 'Dashboard', route: 'settings', disabled: true);
+
+    expect($item->active())->toBeFalse();
+});
+
+test('an item with children is disabled when it is disabled itself or all its visible children are', function (bool $disabled, array $children, bool $expected): void {
+    $item = Item::make(label: 'Reports', children: $children, disabled: $disabled);
+
+    expect($item->disabled)->toBe($expected);
+})->with([
+    'disabled itself' => [true, fn (): array => [Item::make(label: 'Sales')], true],
+    'all children disabled' => [false, fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll', disabled: true)], true],
+    'a hidden child is enabled' => [false, fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll', accessible: false)], true],
+    'one child enabled' => [false, fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll')], false],
+]);
+
+test('a disabled item renders as a disabled button that does not link or navigate', function (Style $style, string $selector): void {
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName('settings'));
+    $item = Item::make(label: 'Dashboard', route: 'settings', disabled: true);
+
+    $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    $element = $document->querySelector($selector);
+    expect($element?->localName)->toBe('button')
+        ->and($element->hasAttribute('disabled'))->toBeTrue()
+        ->and($element->hasAttribute('href'))->toBeFalse()
+        ->and($element->hasAttribute('wire:navigate'))->toBeFalse()
+        ->and($element->hasAttribute('data-current'))->toBeFalse();
+})->with([
+    'in the sidebar' => [Style::Sidebar, '[data-flux-sidebar-item]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-navbar-items]'],
+]);
+
+test('a disabled child renders as a disabled menu item in the top bar', function (): void {
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName('settings'));
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: 'Sales', route: 'settings', disabled: true),
+        Item::make(label: 'Payroll', href: 'https://example.com/payroll'),
+    ]);
+
+    $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    $element = $document->querySelector('[data-flux-dropdown] [data-flux-menu] button[data-flux-menu-item][disabled]');
+    expect($element)->not->toBeNull()
+        ->and($element->hasAttribute('href'))->toBeFalse()
+        ->and($element->hasAttribute('wire:navigate'))->toBeFalse()
+        ->and($element->hasAttribute('data-current'))->toBeFalse()
+        ->and($document->querySelector('[data-flux-menu-item][href="https://example.com/payroll"]'))->not->toBeNull();
+});
+
+test('a disabled item with children renders as one disabled item without its children', function (Style $style, string $selector): void {
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', disabled: true),
+    ]);
+
+    $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    expect($document->querySelector($selector))->not->toBeNull()
+        ->and($document->querySelector('[data-flux-sidebar-group], [data-flux-dropdown], [data-flux-menu]'))->toBeNull()
+        ->and((string) $view)->not->toContain('https://example.com/sales');
+})->with([
+    'in the sidebar' => [Style::Sidebar, 'button[data-flux-sidebar-item][disabled]'],
+    'in the top bar' => [Style::Topbar, 'button[data-flux-navbar-items][disabled]'],
+]);
+
+test('a disabled child with children renders as one disabled menu item without a submenu in the top bar', function (): void {
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: 'Finance', children: [
+            Item::make(label: 'Payroll', href: 'https://example.com/payroll', disabled: true),
+        ]),
+        Item::make(label: 'Sales', href: 'https://example.com/sales'),
+    ]);
+
+    $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    expect($document->querySelector('[data-flux-dropdown] [data-flux-menu] button[data-flux-menu-item][disabled]'))->not->toBeNull()
+        ->and($document->querySelector('[data-flux-menu-submenu]'))->toBeNull()
+        ->and((string) $view)->not->toContain('https://example.com/payroll');
+});
+
+test('an item with one enabled child renders its children', function (Style $style, string $selector): void {
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: 'Payroll', href: 'https://example.com/payroll', disabled: true),
+        Item::make(label: 'Sales', href: 'https://example.com/sales'),
+    ]);
+
+    $view = $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    expect($document->querySelector($selector))->not->toBeNull();
+})->with([
+    'in the sidebar' => [Style::Sidebar, '[data-flux-sidebar-group] [data-flux-sidebar-item][href="https://example.com/sales"]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-dropdown] [data-flux-menu-item][href="https://example.com/sales"]'],
+]);

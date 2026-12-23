@@ -120,6 +120,8 @@ A guest page keeps the guest layout for signed-in users too. A page that more th
 
 The pages of Fortify, such as login, do not extend `Page`. They use `resources/views/layouts/auth.blade.php`.
 
+The email and phone verification pages use the app layout, because the user is signed in. The user menu then gives a way to Settings and to log out. Each page also links to Settings, where the user can change the address or the number. The email page is the Fortify view `resources/views/livewire/auth/verify-email.blade.php`, and the phone page is `App\Livewire\Auth\VerifyPhone`. Neither extends `Page`.
+
 ## Settings Page
 
 The app, internal, and system areas each have one settings page, `App\Livewire\Settings\Index`. `routes/settings.php` defines the page once, and `routes/app.php`, `routes/internal.php`, and `routes/system.php` each load it. So each area gives the page its own URL and route name, and the page opens in the layout of its area:
@@ -138,6 +140,8 @@ The page title is "Settings" on every tab. The page shows the tab set `App\Livew
 | Preferences      | `preferences`      | `App\Livewire\Settings\Preferences`     | A signed-in user of the area                                                     |
 | Security         | `security`         | `App\Livewire\Settings\Security`        | A user with a verified email address and phone number, after identity confirmation |
 | Account          | `account`          | `App\Livewire\Settings\DeleteUserForm`  | A signed-in user of the area                                                     |
+
+When the user changes the email address on the User information tab, the address becomes unverified. The app sends a verification link to the new address. A save with the same address sends no link. The link counts toward the limit of the resend link on the tab: 6 links per minute. At the limit, the save still stores the new address, and the page says when to try again. When staff change the email address of a user with `UpdateUser`, the user also gets a link, without this limit. If email verification is off, no link goes out.
 
 The Preferences tab also holds the Appearance card, under the Preferences card. The card stores the theme in the browser only, so it has no Save button and no rule.
 
@@ -186,6 +190,7 @@ An app that pulls the kit can have its own settings page in the old settings lay
 - The local pages have their own navigation, `app/Livewire/Layouts/Local/Navigation.php`. It lists the component docs pages. Below the spacer, it links to App, Internal, and System, each only for users who can open that area. A guest sees no area links.
 - The logo opens the home page of its own area. On the local pages, it opens `/docs/components`.
 - Each area has a settings route: `settings`, `internal.settings`, and `system.settings`. Each one opens the settings page of its own area, on the User information tab. The user menu links to the settings route of the current area.
+- While the email address or the phone number is unverified, the app navigation disables three items. They are its home item and its Internal and System links. Their routes use the `verified` and `phone.verified` middleware, so each click would lead back to the verification page. The Docs link stays as it is. `App\Livewire\Components\Navigation::unverified()` gives the rule. It is true when `EnsureEmailIsVerified::allows()` or `EnsurePhoneIsVerified::allows()` is false for the signed-in user. A holder of `bypass-authorization` passes both.
 
 ### Sidebar or Top Bar
 
@@ -209,6 +214,30 @@ Both styles show the same items, from the same `items()` method. In the top bar:
 - A group with a label opens a dropdown. A group without a label shows a vertical line before its items.
 - On small screens, the bar hides the items. The menu button opens them in a drawer that looks like the sidebar.
 - A page that fills the `header` section gets a second bar below the top bar.
+
+### Hidden or Disabled Items
+
+An item of `App\Livewire\Components\Navigation\Item` has two arguments that limit it:
+
+- `accessible` hides the item. It takes a bool, a closure, a permission, or an ability with its arguments, such as `['view', $report]`. A guest gets false for a permission or an ability.
+- `disabled` shows the item, but the user cannot click it. It takes a bool or a closure. To disable an item by a permission, check the permission in a closure.
+
+The item checks `disabled` only when the item is accessible. So a hidden item never runs its `disabled` closure. A disabled item has no link and is never the current item. In the collapsed sidebar, a hover on it still shows its label.
+
+An item with children is disabled when it is disabled itself, or when all of its visible children are disabled. It then shows as one disabled item, without its children. In the top bar, a group with a label is disabled when all of its items are disabled. It then shows its label as a disabled item, without a dropdown. In the sidebar, the group heading stays as it is, and each of its items shows as disabled.
+
+```php
+Item::make(label: 'Reports', icon: 'chart-bar', route: 'reports.index', disabled: fn (): bool => ! auth()->user()?->can('reports.export')),
+```
+
+### After You Pull the Disabled Items
+
+The kit changes files that an app often has its own copy of. After you pull, do these steps:
+
+1. In your `App\Livewire\Layouts\App\Navigation`, add `disabled: $this->unverified()` to each item whose route needs a verified user.
+2. Merge your copies of `resources/views/livewire/auth/verify-email.blade.php` and `resources/views/livewire/auth/verify-phone.blade.php`. Both now use the app layout.
+   The text `auth/verify-email.description` now has the `:email` placeholder. An old copy of the email view shows ":email" as plain text. In your copy, pass the address: `__('auth/verify-email.description', ['email' => auth()->user()->email])`.
+3. Merge your copies of the views in `resources/views/partials/navigation`.
 
 ## Horizon
 

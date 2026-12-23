@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Components;
 
+use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Livewire\Component;
 use App\Livewire\Components\Navigation\Group;
 use App\Livewire\Components\Navigation\Item;
@@ -20,6 +22,14 @@ abstract class Navigation extends Component
 
     /** @return array<Group|Spacer|Item> */
     abstract protected function items(): array;
+
+    /** @return bool */
+    protected function unverified()
+    {
+        $user = auth()->user();
+
+        return ! EnsureEmailIsVerified::allows($user) || ! EnsurePhoneIsVerified::allows($user);
+    }
 
     public function render(): View
     {

@@ -12,9 +12,9 @@ class UpdateUserInformation
 {
     use Actionable;
 
-    public function execute(User $user, string $name, string $email, #[SensitiveParameter] ?string $phone): void
+    public function execute(User $user, string $name, string $email, #[SensitiveParameter] ?string $phone): bool
     {
-        $user->getConnection()->transaction(function () use ($user, $name, $email, $phone): void {
+        return $user->getConnection()->transaction(function () use ($user, $name, $email, $phone): bool {
             $user->newQueryWithoutRelationships()->whereKey($user->getKey())->lockForUpdate()->first();
             $user->refresh();
 
@@ -24,7 +24,9 @@ class UpdateUserInformation
                 'phone' => $phone,
             ]);
 
-            if ($user->isDirty('email')) {
+            $emailChanged = $user->isDirty('email');
+
+            if ($emailChanged) {
                 $user->email_verified_at = null;
             }
 
@@ -33,6 +35,8 @@ class UpdateUserInformation
             }
 
             $user->save();
+
+            return $emailChanged;
         });
     }
 }

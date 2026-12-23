@@ -8,6 +8,8 @@ use App\Domain\User\Models\User;
 use App\Domain\User\Notifications\VerifyEmail;
 use App\Domain\User\Rules\PhoneNumber;
 use App\Livewire\Settings\UserInformation;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -168,4 +170,89 @@ test('resending the verification email sends nothing when email verification is 
     Livewire::test(UserInformation::class)->call('resendVerificationNotification');
 
     Notification::assertNothingSentTo($user);
+});
+
+test('changing the email sends one verification link to the new address and says so', function (): void {
+    $this->skipUnlessFeature(Feature::EmailVerification);
+    $links = collect();
+    Event::listen(NotificationSending::class, function (NotificationSending $event) use ($links): void {
+        if ($event->notification instanceof VerifyEmail) {
+            $links->push(['to' => $event->notifiable->routeNotificationFor('mail', $event->notification), 'stored' => User::query()->whereKey($event->notifiable->getKey())->value('email')]);
+        }
+    });
+    $this->actingAs(User::factory()->create());
+
+    $component = Livewire::test(UserInformation::class)
+        ->set('email', 'new@example.com')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($links->all())->toBe([['to' => 'new@example.com', 'stored' => 'new@example.com']]);
+    $component->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/settings.user_information.updated'))
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/settings.user_information.verification_sent'));
+});
+
+test('saving the same email sends no verification link', function (string $email): void {
+    Notification::fake();
+    $this->actingAs($user = User::factory()->create(['email' => 'alice@example.com']));
+
+    $component = Livewire::test(UserInformation::class)
+        ->set('email', $email)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Notification::assertNotSentTo($user, VerifyEmail::class);
+    $component->assertNotDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/settings.user_information.verification_sent'));
+})->with([
+    'the same email' => 'alice@example.com',
+    'a change of case only' => 'Alice@Example.COM',
+]);
+
+test('changing the email sends no verification link when email verification is off', function (): void {
+    $this->disableFeature(Feature::EmailVerification);
+    Notification::fake();
+    $this->actingAs($user = User::factory()->create());
+
+    Livewire::test(UserInformation::class)
+        ->set('email', 'new@example.com')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Notification::assertNotSentTo($user, VerifyEmail::class);
+});
+
+test('at the limit, changing the email stores it and sends no link', function (): void {
+    $this->skipUnlessFeature(Feature::EmailVerification);
+    Notification::fake();
+    $this->actingAs($user = User::factory()->unverified()->create());
+    $component = Livewire::test(UserInformation::class);
+    foreach (range(1, 6) as $attempt) {
+        $component->call('resendVerificationNotification');
+    }
+
+    $component->set('email', 'new@example.com')->call('save')->assertHasNoErrors();
+
+    expect($user->fresh()->email)->toBe('new@example.com');
+    Notification::assertSentToTimes($user, VerifyEmail::class, 6);
+    $component->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/settings.user_information.updated'))
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Too many verification emails.'));
+});
+
+test('each email change counts toward the limit of the verification link', function (): void {
+    $this->skipUnlessFeature(Feature::EmailVerification);
+    Notification::fake();
+    $this->actingAs($user = User::factory()->create());
+    $component = Livewire::test(UserInformation::class);
+
+    foreach (range(1, 6) as $change) {
+        $component->set('email', "change{$change}@example.com")->call('save')->assertHasNoErrors();
+    }
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 6);
+
+    $component->set('email', 'change7@example.com')->call('save')->assertHasNoErrors();
+
+    expect($user->fresh()->email)->toBe('change7@example.com');
+    Notification::assertSentToTimes($user, VerifyEmail::class, 6);
+    $component->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Too many verification emails.'));
 });

@@ -10,6 +10,10 @@ use App\Domain\User\Notifications\PhoneVerificationCodeSms;
 use App\Domain\User\Support\Impersonation;
 use App\Http\Enums\Area;
 use App\Livewire\Auth\VerifyPhone;
+use App\Livewire\Components\LanguageSwitch;
+use App\Livewire\Components\Navigation\Style;
+use App\Livewire\Layouts\App\Navigation;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -179,4 +183,46 @@ test('a holder of bypass-authorization can still verify a phone number', functio
     Livewire::test(VerifyPhone::class)->assertSee(__('auth/verify-phone.submit'));
 
     Notification::assertSentToTimes($user, PhoneVerificationCodeSms::class, 1);
+});
+
+test('the phone verification page opens in the app layout with the user menu, the settings link and the language switch', function (): void {
+    config(['system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
+    Notification::fake();
+    $this->actingAs(User::factory()->unverifiedPhone()->create());
+
+    $response = $this->get(route('phone-verification.notice'));
+
+    $response->assertOk()
+        ->assertSeeLivewire(LanguageSwitch::class)
+        ->assertSeeLivewire(Navigation::class);
+
+    $document = HTMLDocument::createFromString((string) $response->getContent(), LIBXML_NOERROR);
+    $userMenu = $document->querySelector('[data-test="user-menu-button"]')?->closest('[data-flux-dropdown]');
+    expect($userMenu?->querySelector('[data-flux-menu] a[href="'.route('settings').'"]'))->not->toBeNull();
+});
+
+test('the phone verification page shows the home item of the app navigation as disabled', function (Style $style, string $bar, string $item): void {
+    config(['system.navigation.app' => $style]);
+    Notification::fake();
+    $this->actingAs(User::factory()->unverifiedPhone()->create());
+
+    $response = $this->get(route('phone-verification.notice'));
+
+    $document = HTMLDocument::createFromString((string) $response->getContent(), LIBXML_NOERROR);
+    expect($document->querySelector("{$bar} {$item}[href=\"".route(Area::App->homeRoute()).'"]'))->toBeNull()
+        ->and($document->querySelector("{$bar} button{$item}[disabled]"))->not->toBeNull();
+})->with([
+    'in the sidebar' => [Style::Sidebar, 'ui-sidebar[collapsible="true"]', '[data-flux-sidebar-item]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-header]', '[data-flux-navbar-items]'],
+]);
+
+test('the resend button works through an update of the page', function (): void {
+    Notification::fake();
+    $this->actingAs($user = User::factory()->unverifiedPhone()->create());
+    $page = $this->get(route('phone-verification.notice'));
+    $this->travel(60)->seconds();
+
+    callLivewireAction($page, 'auth.verify-phone', 'send')->assertOk()->assertSee(__('auth/verify-phone.sent'));
+
+    Notification::assertSentToTimes($user, PhoneVerificationCodeSms::class, 2);
 });

@@ -19,12 +19,15 @@ final class Item
 
     public bool $accessible;
 
+    public bool $disabled;
+
     public readonly string|int|null $badge;
 
     /**
      * @param  array<string, mixed>  $parameters
      * @param  (Closure(): bool)|array{0: string, 1?: mixed}|string|bool  $accessible
      * @param  Arrayable<array-key, Item>|array<array-key, Item>  $children
+     * @param  (Closure(): bool)|bool  $disabled
      */
     public function __construct(
         public readonly string $label,
@@ -36,6 +39,7 @@ final class Item
         Closure|array|string|bool $accessible = true,
         string|int|null $badge = null,
         Arrayable|array $children = [],
+        Closure|bool $disabled = false,
     ) {
         $allChildren = collect($children)->ensure(self::class);
         $this->children = $allChildren->filter(fn (self $child): bool => $child->accessible)->values();
@@ -51,11 +55,22 @@ final class Item
             default => $accessible,
         };
 
+        $this->disabled = match (true) {
+            ! $this->accessible => false,
+            $this->children->isNotEmpty() && $this->children->every(fn (self $child): bool => $child->disabled) => true,
+            $disabled instanceof Closure => ($disabled)(),
+            default => $disabled,
+        };
+
         $this->badge = empty($badge) ? null : $badge;
     }
 
     public function active(): bool
     {
+        if ($this->disabled) {
+            return false;
+        }
+
         if ($this->children->isNotEmpty()) {
             return $this->children->contains(fn (self $child): bool => $child->active());
         }
@@ -78,6 +93,7 @@ final class Item
      * @param  array<string, mixed>  $parameters
      * @param  (Closure(): bool)|array{0: string, 1?: mixed}|string|bool  $accessible
      * @param  Arrayable<array-key, Item>|array<array-key, Item>  $children
+     * @param  (Closure(): bool)|bool  $disabled
      */
     public static function make(
         string $label,
@@ -89,8 +105,9 @@ final class Item
         Closure|array|string|bool $accessible = true,
         string|int|null $badge = null,
         Arrayable|array $children = [],
+        Closure|bool $disabled = false,
     ): self {
-        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children);
+        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children, $disabled);
     }
 
     public function render(Style $style): View

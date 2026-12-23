@@ -52,9 +52,13 @@ class UserInformation extends Component
 
         $this->validate($this->userInformationRules($user->id, phoneRequired: $this->phoneRequired));
 
-        UpdateUserInformation::make()->execute($user, $this->name, $this->email, $this->phone === '' ? null : $this->phone);
+        $emailChanged = UpdateUserInformation::make()->execute($user, $this->name, $this->email, $this->phone === '' ? null : $this->phone);
 
         Flux::toast(variant: 'success', text: __('user/settings.user_information.updated'));
+
+        if ($emailChanged) {
+            $this->sendVerificationLink($user);
+        }
     }
 
     /**
@@ -71,19 +75,7 @@ class UserInformation extends Component
             return;
         }
 
-        if (! Feature::EmailVerification->enabled()) {
-            return;
-        }
-
-        $key = 'verification-notification:'.$user->id;
-
-        if (! RateLimiter::attempt($key, 6, $user->sendEmailVerificationNotification(...))) {
-            Flux::toast(variant: 'warning', text: __('user/settings.user_information.verification_throttled', ['seconds' => RateLimiter::availableIn($key)]));
-
-            return;
-        }
-
-        Flux::toast(text: __('user/settings.user_information.verification_sent'));
+        $this->sendVerificationLink($user);
     }
 
     #[Computed]
@@ -109,6 +101,23 @@ class UserInformation extends Component
         $user = auth()->user();
 
         return Feature::PhoneVerification->enabled() && $user instanceof MustVerifyPhone && $user->getPhoneForVerification() !== null && ! $user->hasVerifiedPhone();
+    }
+
+    private function sendVerificationLink(User $user): void
+    {
+        if (! Feature::EmailVerification->enabled()) {
+            return;
+        }
+
+        $key = 'verification-notification:'.$user->id;
+
+        if (! RateLimiter::attempt($key, 6, $user->sendEmailVerificationNotification(...))) {
+            Flux::toast(variant: 'warning', text: __('user/settings.user_information.verification_throttled', ['seconds' => RateLimiter::availableIn($key)]));
+
+            return;
+        }
+
+        Flux::toast(text: __('user/settings.user_information.verification_sent'));
     }
 
     public function render(): View

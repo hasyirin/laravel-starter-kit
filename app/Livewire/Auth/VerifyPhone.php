@@ -118,7 +118,7 @@ class VerifyPhone extends Component
     public function render(): View
     {
         return view('livewire.auth.verify-phone')
-            ->layout('layouts.auth')
+            ->layout('layouts.app')
             ->title(__('auth/verify-phone.title'));
     }
 }

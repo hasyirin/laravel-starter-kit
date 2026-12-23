@@ -1,4 +1,6 @@
-@if($group->label)
+@if($group->label && $group->disabled)
+    <flux:navbar.item disabled class="disabled:cursor-default disabled:opacity-50">{{ $group->label }}</flux:navbar.item>
+@elseif($group->label)
     <flux:dropdown>
         <flux:navbar.item icon:trailing="chevron-down" :current="$group->active()">{{ $group->label }}</flux:navbar.item>
 

@@ -84,3 +84,27 @@ test('an unlabelled group shows a separator before its items in the top bar', fu
 test('a group rejects entries that are not items', function (): void {
     expect(fn (): Group => Group::make('Reports', ['Sales']))->toThrow(UnexpectedValueException::class);
 });
+
+test('a group is disabled only when it has items and all of them are disabled', function (array $items, bool $disabled): void {
+    $group = Group::make('Reports', $items);
+
+    expect($group->disabled)->toBe($disabled);
+})->with([
+    'all items disabled' => [fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll', disabled: true)], true],
+    'a hidden item is enabled' => [fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll', accessible: false)], true],
+    'one item enabled' => [fn (): array => [Item::make(label: 'Sales', disabled: true), Item::make(label: 'Payroll')], false],
+    'no items' => [fn (): array => [], false],
+]);
+
+test('a labelled group whose items are all disabled shows a disabled trigger without a dropdown in the top bar', function (): void {
+    $group = Group::make('Reports', [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', disabled: true),
+    ]);
+
+    $view = $this->blade('{{ $group->render($style) }}', ['group' => $group, 'style' => Style::Topbar]);
+
+    $document = HTMLDocument::createFromString((string) $view, LIBXML_NOERROR);
+    expect($document->querySelector('button[data-flux-navbar-items][disabled]')?->textContent)->toContain('Reports')
+        ->and($document->querySelector('[data-flux-dropdown], [data-flux-menu]'))->toBeNull()
+        ->and((string) $view)->not->toContain('https://example.com/sales');
+});

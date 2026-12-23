@@ -11,11 +11,13 @@ class UpdateUserInformation
 {
     use Actionable;
 
-    public function execute(User $user, string $name, string $email, #[\SensitiveParameter] ?string $phone): void
+    public function execute(User $user, string $name, string $email, #[\SensitiveParameter] ?string $phone): bool
     {
         $user->fill(['name' => $name, 'email' => $email, 'phone' => $phone]);
 
-        if ($user->isDirty('email')) {
+        $emailChanged = $user->isDirty('email');
+
+        if ($emailChanged) {
             $user->email_verified_at = null;
         }
 
@@ -24,6 +26,8 @@ class UpdateUserInformation
         }
 
         $user->save();
+
+        return $emailChanged;
     }
 }
 ```
@@ -65,9 +69,13 @@ public function save(): void
 
     $this->validate($this->userInformationRules($user->id, phoneRequired: $this->phoneRequired));
 
-    UpdateUserInformation::make()->execute($user, $this->name, $this->email, $this->phone === '' ? null : $this->phone);
+    $emailChanged = UpdateUserInformation::make()->execute($user, $this->name, $this->email, $this->phone === '' ? null : $this->phone);
 
     Flux::toast(variant: 'success', text: __('user/settings.user_information.updated'));
+
+    if ($emailChanged) {
+        $this->sendVerificationLink($user);
+    }
 }
 ```
 

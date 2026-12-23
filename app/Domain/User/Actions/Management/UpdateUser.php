@@ -34,13 +34,15 @@ class UpdateUser
         ?array $roles = null,
         ?array $permissions = null,
     ): void {
-        $user->getConnection()->transaction(function () use ($actor, $user, $name, $email, $phone, $password, $placement, $roles, $permissions): void {
+        $emailChanged = $user->getConnection()->transaction(function () use ($actor, $user, $name, $email, $phone, $password, $placement, $roles, $permissions): bool {
             $user->newQueryWithoutRelationships()->whereKey($user->getKey())->lockForUpdate()->first();
             $user->refresh();
 
             $user->fill(['name' => $name, 'email' => $email, 'phone' => $phone]);
 
-            if ($user->isDirty('email')) {
+            $emailChanged = $user->isDirty('email');
+
+            if ($emailChanged) {
                 $user->email_verified_at = null;
             }
 
@@ -65,7 +67,13 @@ class UpdateUser
             if ($password !== null) {
                 EndAllSessions::make()->execute($user, endedBy: Impersonation::personAtBrowser(), except: UserSession::current());
             }
+
+            return $emailChanged;
         });
+
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
 
         // The actor can be the signed-in user. After the response, AuthenticateSession stores the password hash of that instance.
         if ($actor->is($user) && $actor !== $user) {

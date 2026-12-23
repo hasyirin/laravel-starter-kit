@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Role;
@@ -14,12 +15,17 @@ use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use App\Domain\User\Notifications\VerifyEmail;
 use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\Placement;
 use App\Domain\User\Support\SmsCode;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 
 beforeEach(function (): void {
     $this->actor = User::factory()->create();
@@ -374,4 +380,81 @@ test('a failure to end the sessions keeps the old password and the other values'
     $fresh = $this->user->fresh();
     expect($fresh->password)->toBe($oldHash)
         ->and($fresh->name)->toBe($oldName);
+});
+
+test('changing the email sends a verification link to the new address', function (): void {
+    $this->skipUnlessFeature(Feature::EmailVerification);
+    $links = collect();
+    Event::listen(NotificationSending::class, function (NotificationSending $event) use ($links): void {
+        if ($event->notification instanceof VerifyEmail) {
+            $links->push(['to' => $event->notifiable->routeNotificationFor('mail', $event->notification), 'stored' => User::query()->whereKey($event->notifiable->getKey())->value('email')]);
+        }
+    });
+
+    UpdateUser::make()->execute(
+        actor: $this->actor,
+        user: $this->user,
+        name: $this->user->name,
+        email: 'new@example.com',
+        phone: $this->user->phone,
+        password: null,
+        placement: $this->placement,
+    );
+
+    expect($links->all())->toBe([['to' => 'new@example.com', 'stored' => 'new@example.com']]);
+});
+
+test('changing the email sends a verification link even after the user reached the settings limit', function (): void {
+    $this->skipUnlessFeature(Feature::EmailVerification);
+    Notification::fake();
+    foreach (range(1, 6) as $attempt) {
+        RateLimiter::hit('verification-notification:'.$this->user->id);
+    }
+
+    UpdateUser::make()->execute(
+        actor: $this->actor,
+        user: $this->user,
+        name: $this->user->name,
+        email: 'new@example.com',
+        phone: $this->user->phone,
+        password: null,
+        placement: $this->placement,
+    );
+
+    Notification::assertSentToTimes($this->user, VerifyEmail::class, 1);
+});
+
+test('a save without an email change sends no verification link', function (): void {
+    Notification::fake();
+
+    UpdateUser::make()->execute(
+        actor: $this->actor,
+        user: $this->user,
+        name: 'New Name',
+        email: $this->user->email,
+        phone: $this->user->phone,
+        password: null,
+        placement: $this->placement,
+    );
+
+    Notification::assertNotSentTo($this->user, VerifyEmail::class);
+});
+
+test('a change of only the letter case of the email sends no verification link and keeps the verification', function (): void {
+    Notification::fake();
+    $this->user->update(['email' => 'alice@example.com']);
+    $this->user->markEmailAsVerified();
+
+    UpdateUser::make()->execute(
+        actor: $this->actor,
+        user: $this->user,
+        name: $this->user->name,
+        email: 'Alice@Example.COM',
+        phone: $this->user->phone,
+        password: null,
+        placement: $this->placement,
+    );
+
+    Notification::assertNotSentTo($this->user, VerifyEmail::class);
+    expect($this->user->fresh()->email_verified_at)->not->toBeNull();
 });

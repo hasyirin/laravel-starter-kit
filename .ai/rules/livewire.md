@@ -11,6 +11,8 @@ Translate UI text with short keys from PHP files under `lang/en/`, such as `__('
 ## Keep components thin
 A component authorizes the user and starts the work. Then it shows the result: a toast, a redirect, or state for the view. If the component has a form object, call the form's `save()`. If not, validate the input and call the Action class, for example `UpdateUserInformation::make()->execute($user, $this->name, $this->email)`. Do not write models or apply domain rules in a component. Reading data for the view is fine. If the component calls `save()` of more than one form, wrap the calls in `DB::transaction()`. Each form still runs its own `transaction()`, which nests in it. Put a new record on a property of the component or of a form only after `DB::transaction()` returns, because no snapshot puts back a property that was empty when the transaction started. If a component without a form object calls more than one Action class, wrap the calls in `DB::transaction()`. As the first step in the transaction, call `ModelSnapshot::restoreOnRollBack()` for each model that the component shows after a failure. Give each input property the name of the Action class key, so a `ValidationException` shows on the correct field.
 
+Put the rules of a component in a `rules()` method or in the call of `validate()`, not in `#[Validate]`.
+
 ## Put render() last
 Put the `render()` method at the end of the class, after all other methods. This includes private and protected helpers.
 

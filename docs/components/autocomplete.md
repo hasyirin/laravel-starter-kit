@@ -6,7 +6,7 @@
 <x-autocomplete label="State" wire:model="form.state" :options="['Johor', 'Kedah', 'Kelantan', 'Melaka', 'Pahang', 'Perak']" />
 ```
 
-It takes every [field prop](field.md). When the user picks a suggestion with the mouse, the focus stays in the field. So `.blur` sends the picked value, not the text that the user typed before the pick.
+It takes every [field prop](field.md). When the user picks a suggestion with the mouse, the focus stays in the field. So `.live.blur` sends the picked value, not the text that the user typed before the pick. `.blur` alone only updates the browser side.
 
 ## Options
 

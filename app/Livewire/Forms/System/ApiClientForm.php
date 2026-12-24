@@ -9,6 +9,7 @@ use App\Domain\Shared\Api\Models\ApiClient;
 use App\Domain\Shared\Api\Support\AllowedIpAddress;
 use App\Livewire\Form;
 use Closure;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 
@@ -67,7 +68,7 @@ class ApiClientForm extends Form
             'service' => [
                 'nullable',
                 'string',
-                Rule::in(collect(config()->array('system.api.services'))->keys()),
+                Rule::in($this->linkableServices()),
                 Rule::unique('api_clients', 'service')->withoutTrashed()->ignore($this->apiClient?->id),
             ],
         ];
@@ -78,7 +79,7 @@ class ApiClientForm extends Form
      */
     public function services(): array
     {
-        $services = collect(config()->array('system.api.services'))->keys();
+        $services = $this->linkableServices();
         $stored = $this->apiClient?->service;
 
         if ($stored !== null) {
@@ -89,6 +90,16 @@ class ApiClientForm extends Form
             ->unique()
             ->mapWithKeys(fn (string $service): array => [$service => $service])
             ->all();
+    }
+
+    /**
+     * @return Collection<int, string>
+     */
+    private function linkableServices(): Collection
+    {
+        return collect(config()->array('system.api.services'))
+            ->keys()
+            ->filter(fn (string $service): bool => config()->boolean("system.api.services.{$service}.linkable", true));
     }
 
     /**

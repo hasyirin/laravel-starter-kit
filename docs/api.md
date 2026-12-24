@@ -172,6 +172,7 @@ Add each service to `system.api.services` in `config/system.php`. The key is the
 | `retry_interval` | 0 | The milliseconds to wait before each retry. |
 | `exponential_backoff` | `false` | Whether the wait doubles before each next retry. With the example above, the waits are 500 and 1000 milliseconds. |
 | `log_bodies` | `false` | Whether the API log stores the request body and the response body. |
+| `linkable` | `true` | Whether a system administrator can link an API client to the service. |
 
 A connector retries a call that cannot connect, and a call with a status of 400 or more. After the last attempt, a call with an error status returns the last response and does not throw. A call that cannot connect throws `Saloon\Exceptions\Request\FatalRequestException`. A request class can set its own `$tries`, `$retryInterval`, and `$useExponentialBackoff`. Its values come before the values of the service.
 
@@ -256,7 +257,7 @@ The API log still records each faked call. To fake a call that cannot connect, m
 
 ### Link an API Client to a Service
 
-A system administrator can link an API client to one service on its page. The Service field shows when the app declares a service. It also shows a linked service that the app no longer declares. The page then cannot save until a system administrator clears the field. Each service can be linked to one API client at most. The API log rows of calls to that service then also show the API client. The enabled switch of the API client does not stop these calls.
+A system administrator can link an API client to one service on its page. The Service field lists each service that the app declares, except a service with `linkable` set to `false`. The field shows when this list has a service. It also shows a linked service that the app no longer declares, or that is not linkable. The page then cannot save until a system administrator clears the field. Each service can be linked to one API client at most. The API log rows of calls to that service then also show the API client. The enabled switch of the API client does not stop these calls.
 
 ## API Log
 

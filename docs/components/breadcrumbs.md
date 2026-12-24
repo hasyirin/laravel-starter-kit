@@ -16,7 +16,7 @@ Each item has a `label` and an optional `href`. A link navigates with `wire:navi
 
 The kit adds these to Flux:
 
-- A home icon first, which links to `route('home')`.
+- A home icon first, which links to the home page of the current area. See Home, below.
 - A trail with more than 4 items folds into a dropdown.
 - A long trail wraps to the next line on a small screen.
 
@@ -60,6 +60,15 @@ The limit counts items, not their width. A trail of long labels that is under th
 
 ## Home
 
+The icon links to the home page of the current area, from `App\Http\Enums\Area::current()`:
+
+| Page | Home route |
+| --- | --- |
+| Internal | `internal.dashboard` |
+| System | `system.dashboard` |
+| Signed-in app | The route in `system.app_home_route` |
+| Guest | `home` |
+
 Pass a URL to `home` to send the icon elsewhere, or `false` to leave it out:
 
 ```blade
@@ -73,7 +82,7 @@ Pass a URL to `home` to send the icon elsewhere, or `false` to leave it out:
 | Prop | Default | Description |
 | --- | --- | --- |
 | `items` | `[]` | A list of items, each with a `label` and an optional `href`. Null items are skipped. With no items, nothing renders. |
-| `home` | `route('home')` | The URL of the home icon. `false` leaves it out. |
+| `home` | The home page of the area | The URL of the home icon. `false` leaves it out. |
 | `max` | `4` | The most items to show before the trail folds. |
 
 Other attributes go on the `nav` element.

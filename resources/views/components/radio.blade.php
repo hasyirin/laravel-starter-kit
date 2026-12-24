@@ -21,7 +21,7 @@
 
     // Flux puts a prop that a variant does not use on the radio as an attribute, which breaks on HTML.
     // So only the variants that show icons get the icon. The default variant also puts the label there, so it gets the label as text.
-    $showsIcons = in_array($variant, ['segmented', 'buttons', 'cards'], true);
+    $showsIcons = in_array($variant, ['segmented', 'buttons', 'cards', 'compact-cards'], true);
 @endphp
 
 <x-field :$label :$description :$descriptionTrailing :$hint :$actions :$badge :$required :$name :$noErrorMessage {{ $attributes->only('class') }}>

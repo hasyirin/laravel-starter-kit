@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Enums\Area;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Illuminate\Routing\Router;
 
 function breadcrumbs(string $blade, array $data = []): HTMLDocument
 {
@@ -22,7 +24,7 @@ function trailOf(int $count): array
     return array_map(fn (int $number): array => ['label' => "Level {$number}", 'href' => "/level/{$number}"], range(1, $count));
 }
 
-test('a trail is a labelled nav that starts at the home route and ends at the current page', function (): void {
+test('a trail is a labelled nav that starts at the home link and ends at the current page', function (): void {
     $document = breadcrumbs('<x-breadcrumbs :items="[[\'label\' => \'States\', \'href\' => \'/states\'], [\'label\' => \'Penang\']]" />');
 
     expect($document->querySelector('nav')?->getAttribute('aria-label'))->toBe(__('navigation.breadcrumbs.label'))
@@ -46,7 +48,22 @@ test('the current page is never a link', function (): void {
         ->and(trim($document->querySelector('[aria-current="page"]')?->textContent ?? ''))->toBe('Penang');
 });
 
+test('the home link goes to the home page of the area', function (string $page, Area $area): void {
+    config(['system.app_home_route' => 'settings']);
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName($page));
+
+    $document = breadcrumbs('<x-breadcrumbs :items="[[\'label\' => \'Penang\']]" />');
+
+    expect($document->querySelector('nav a')?->getAttribute('href'))->toBe(route($area->homeRoute()));
+})->with([
+    'an internal page' => ['internal.dashboard', Area::Internal],
+    'a system page' => ['system.dashboard', Area::System],
+    'a signed-in app page' => ['security.edit', Area::App],
+    'a guest page' => ['login', Area::Guest],
+]);
+
 test('the home link can go elsewhere or be left out', function (): void {
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName('internal.dashboard'));
     $items = [['label' => 'Penang']];
 
     expect(breadcrumbs('<x-breadcrumbs :$items home="/system" />', ['items' => $items])->querySelector('nav a')?->getAttribute('href'))->toBe('/system')

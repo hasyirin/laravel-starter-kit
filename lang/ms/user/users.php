@@ -87,4 +87,19 @@ return [
         'description' => 'Pengguna tidak perlu mengesahkan :phone.',
         'changed' => 'Nombor telefon ini telah berubah selepas anda membuka halaman. Sila semak nombor baharu sebelum anda menandakannya sebagai disahkan.',
     ],
+    'two_factor' => [
+        'label' => 'Pengesahan dua faktor',
+        'enabled' => 'Diaktifkan',
+        'not_enabled' => 'Tidak diaktifkan',
+        'reset' => 'Tetapkan semula',
+        'heading' => 'Tetapkan semula pengesahan dua faktor :name?',
+        'description' => 'Pengguna ini akan log masuk dengan kata laluan sahaja, dan menerima e-mel tentang penetapan semula ini.',
+        'done' => 'Pengesahan dua faktor telah ditetapkan semula.',
+        'nothing' => 'Pengguna ini tiada pengesahan dua faktor untuk ditetapkan semula.',
+        'mail' => [
+            'subject' => 'Pengesahan dua faktor anda telah ditetapkan semula',
+            'line' => 'Pegawai telah menetapkan semula pengesahan dua faktor akaun anda. Sila log masuk dengan kata laluan anda, kemudian aktifkan semula pengesahan dua faktor pada tab Keselamatan.',
+            'warning' => 'Jika anda tidak memintanya, sila tukar kata laluan anda sekarang.',
+        ],
+    ],
 ];

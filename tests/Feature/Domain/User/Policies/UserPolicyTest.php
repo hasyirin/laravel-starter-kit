@@ -119,7 +119,7 @@ test('only a user with bypass-authorization can delete a user who has it', funct
 test('only a user with bypass-authorization can update a user who has it', function (?string $type): void {
     $bypass = config()->string('system.permissions.bypass-authorization');
 
-    grantPermissions($this->user, 'internal.controls.users.update', 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions', 'internal.controls.users.update-sessions', 'internal.controls.users.update-status');
+    grantPermissions($this->user, 'internal.controls.users.update', 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions', 'internal.controls.users.update-sessions', 'internal.controls.users.update-status', 'internal.controls.users.update-two-factor');
     grantPermissions($this->other, $bypass);
 
     expect($this->user->can('update', [$this->other, $type]))->toBeFalse();
@@ -127,7 +127,7 @@ test('only a user with bypass-authorization can update a user who has it', funct
     grantPermissions($this->user, $bypass);
 
     expect($this->user->can('update', [$this->other, $type]))->toBeTrue();
-})->with(['details' => [null], 'roles' => ['roles'], 'permissions' => ['permissions'], 'sessions' => ['sessions'], 'status' => ['status']]);
+})->with(['details' => [null], 'roles' => ['roles'], 'permissions' => ['permissions'], 'sessions' => ['sessions'], 'status' => ['status'], 'two-factor' => ['two-factor']]);
 
 test('a role that carries bypass-authorization puts its holder out of reach of an update', function (): void {
     $this->seed(SystemAdminRoleSeeder::class);
@@ -151,6 +151,22 @@ test('ending the sessions of a user needs update and update-sessions', function 
 
     expect($this->user->can('update', [$this->other, 'sessions']))->toBeTrue()
         ->and($this->user->can('update', [$this->user, 'sessions']))->toBeTrue();
+});
+
+test('resetting the two-factor authentication of another user needs update and update-two-factor', function (): void {
+    grantPermissions($this->user, 'internal.controls.users.update-two-factor');
+
+    expect($this->user->can('update', [$this->other, 'two-factor']))->toBeFalse();
+
+    revokePermissions($this->user, 'internal.controls.users.update-two-factor');
+    grantPermissions($this->user, 'internal.controls.users.update');
+
+    expect($this->user->can('update', [$this->other, 'two-factor']))->toBeFalse();
+
+    grantPermissions($this->user, 'internal.controls.users.update-two-factor');
+
+    expect($this->user->can('update', [$this->other, 'two-factor']))->toBeTrue()
+        ->and($this->user->can('update', [$this->user, 'two-factor']))->toBeFalse();
 });
 
 test('viewing the audit log of a user needs view-audit-log', function (): void {

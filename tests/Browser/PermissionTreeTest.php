@@ -72,7 +72,7 @@ test('search shows only matching actions', function (): void {
         search.value = 'upd';
         search.dispatchEvent(new Event('input', { bubbles: true }));
 
-        await until(() => shownChips('internal.controls.users').length === 5);
+        await until(() => shownChips('internal.controls.users').length === 6);
 
         return {
             matching: [...tree().querySelectorAll('[data-permission]')]
@@ -88,6 +88,7 @@ test('search shows only matching actions', function (): void {
             ['internal.controls.users.update-roles', 'Upd'],
             ['internal.controls.users.update-sessions', null],
             ['internal.controls.users.update-status', null],
+            ['internal.controls.users.update-two-factor', null],
         ],
     ]);
 

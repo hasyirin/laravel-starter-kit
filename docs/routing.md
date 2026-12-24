@@ -66,6 +66,7 @@ Put page tests in `tests/Feature/Pages/`. The internal and system areas have the
 - The two areas are separate. `system.access` does not open the internal area, so give both permissions to a user who needs both areas.
 - The `system-admin` role has the `bypass-authorization` permission. Its users pass every check, so they can open both areas.
 - `internal.controls.users.update-status` lets a user deactivate and activate other users. A user cannot change their own status. A user without `bypass-authorization` cannot change the status of a user with it.
+- `internal.controls.users.update-two-factor` lets a user reset the two-factor authentication of other users. A user cannot reset their own, also with `bypass-authorization`. A user without `bypass-authorization` cannot reset a user with it. See [Staff Reset Two-Factor Authentication](identity-confirmation.md#staff-reset-two-factor-authentication).
 - Other permissions control the parts of each area. The roles, users, organizations, and geography pages use `internal.controls.roles.*`, `internal.controls.users.*`, `internal.controls.organizations.*`, and `internal.controls.geography.*`. Horizon uses `system.horizon.view`. The API client pages use `system.api-clients.*`. The API log uses `system.logs.api.view`, and the sign-in log uses `system.logs.sign-ins.view`.
 
 ## Deactivation

@@ -68,6 +68,24 @@
                             @endif
                         </x-entry>
                     @endif
+
+                    @if(Feature::TwoFactorAuthentication->enabled())
+                        <x-entry :label="__('user/users.two_factor.label')" data-test="two-factor">
+                            @if($user->hasEnabledTwoFactorAuthentication())
+                                {{ __('user/users.two_factor.enabled') }}
+
+                                @if($this->twoFactorResettable())
+                                    <flux:modal.trigger name="reset-two-factor">
+                                        <flux:link as="button" variant="subtle" data-test="reset-two-factor-button">
+                                            {{ __('user/users.two_factor.reset') }}
+                                        </flux:link>
+                                    </flux:modal.trigger>
+                                @endif
+                            @else
+                                {{ __('user/users.two_factor.not_enabled') }}
+                            @endif
+                        </x-entry>
+                    @endif
                 </div>
             </x-slot:footer>
         @endisset

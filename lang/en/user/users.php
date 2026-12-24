@@ -87,4 +87,19 @@ return [
         'description' => 'The user will not need to confirm :phone.',
         'changed' => 'The phone number changed after you opened the page. Check the new number before you mark it as verified.',
     ],
+    'two_factor' => [
+        'label' => 'Two-factor authentication',
+        'enabled' => 'Enabled',
+        'not_enabled' => 'Not enabled',
+        'reset' => 'Reset',
+        'heading' => 'Reset the two-factor authentication of :name?',
+        'description' => 'The user then signs in with the password only, and gets an email about the reset.',
+        'done' => 'The two-factor authentication is reset.',
+        'nothing' => 'This user has no two-factor authentication to reset.',
+        'mail' => [
+            'subject' => 'Your two-factor authentication was reset',
+            'line' => 'Staff reset the two-factor authentication of your account. Sign in with your password, then enable two-factor authentication again on the Security tab.',
+            'warning' => 'If you did not ask for this, change your password now.',
+        ],
+    ],
 ];

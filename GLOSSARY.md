@@ -143,6 +143,12 @@ A role or permission that is given to a user, not to a profile.
 _Avoid_: Direct permission
 _Malay_: Pemberian terus
 
+**Two-factor authentication**:
+A second proof at sign-in: a code from an authenticator app, after the password.
+_Short form_: 2FA, on screens where space is short
+_Avoid_: MFA
+_Malay_: Pengesahan dua faktor
+
 **Impersonation**:
 Use of the app as another user, without that user's password.
 _Avoid_: Login as, switch user, sudo

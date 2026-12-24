@@ -145,4 +145,24 @@
             </flux:modal>
         @endif
     @endcan
+
+    @if(Feature::TwoFactorAuthentication->enabled() && $user->hasEnabledTwoFactorAuthentication() && $this->twoFactorResettable())
+        <flux:modal name="reset-two-factor" class="max-w-md">
+            <div class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('user/users.two_factor.heading', ['name' => $user->name]) }}</flux:heading>
+
+                    <flux:subheading>{{ __('user/users.two_factor.description') }}</flux:subheading>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button variant="filled">{{ __('common/buttons.cancel') }}</flux:button>
+                    </flux:modal.close>
+
+                    <flux:button variant="danger" wire:click="resetTwoFactor">{{ __('user/users.two_factor.reset') }}</flux:button>
+                </div>
+            </div>
+        </flux:modal>
+    @endif
 </flux:main>

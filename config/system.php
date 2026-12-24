@@ -154,6 +154,7 @@ return [
                     'update-roles' => 'internal.controls.users.update-roles',
                     'update-sessions' => 'internal.controls.users.update-sessions',
                     'update-status' => 'internal.controls.users.update-status',
+                    'update-two-factor' => 'internal.controls.users.update-two-factor',
                     'delete' => 'internal.controls.users.delete',
                     'impersonate' => 'internal.controls.users.impersonate',
                     'view-audit-log' => 'internal.controls.users.view-audit-log',

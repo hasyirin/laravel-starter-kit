@@ -27,6 +27,7 @@ return [
         'update-permissions' => 'Kemas kini akses',
         'update-sessions' => 'Tamatkan sesi',
         'update-status' => 'Nyahaktifkan dan aktifkan pengguna',
+        'update-two-factor' => 'Tetapkan semula pengesahan dua faktor',
         'delete' => 'Padam',
         'impersonate' => 'Menyamar',
         'view-audit-log' => 'Lihat log audit',

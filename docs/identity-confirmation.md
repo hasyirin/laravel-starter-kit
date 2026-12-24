@@ -16,6 +16,7 @@ These actions open the dialog if the person has no fresh confirmation. The actio
 - End a session, or end all other sessions, in `App\Livewire\DataTables\SessionDataTable`.
 - Staff end a session, or all sessions, of another user in the Sessions tab of the user page. The table is `App\Livewire\DataTables\Internal\User\SessionDataTable`. It extends the table above.
 - Deactivate or activate a user, in `App\Livewire\Pages\Internal\Controls\User\StatusModal`. It is on the user page.
+- Staff reset the two-factor authentication of another user, in `App\Livewire\Pages\Internal\Controls\User\Show`. It is on the user page. See [Staff Reset Two-Factor Authentication](#staff-reset-two-factor-authentication).
 - Start an impersonation, in `App\Livewire\Pages\Internal\Controls\User\ImpersonateModal`. It is on the users index and on the user page.
 - Delete your own account, in `App\Livewire\Settings\DeleteUserForm`. It is in the Account tab of the settings page.
 
@@ -45,7 +46,7 @@ The form shows the password first, when it shows it. The two-factor code comes n
 
 The form shows one typed method at a time. If the person can use the password and the two-factor code, the form shows the password. An icon beside the label switches between the password and the two-factor code. After a wrong code, the form keeps the code field.
 
-A recovery code does not confirm identity. A person who lost their authenticator and has no other method needs help from staff.
+A recovery code does not confirm identity. A person who lost their authenticator and has no other method needs help from staff. See [Staff Reset Two-Factor Authentication](#staff-reset-two-factor-authentication).
 
 During an impersonation, the impersonator gives the confirmation. The person at the browser is the impersonator, and the password method checks the password of the impersonator. A passkey belongs to one account, so it can only prove the impersonated user. So `App\Domain\User\Support\VerifyPasskey` answers 403 for a passkey confirmation during an impersonation. During an impersonation, an action that needs the passkey method cannot be confirmed. The form says that no method is available.
 
@@ -74,7 +75,28 @@ An app can hide the password from people who have a stronger method. List the me
 - The list can hold methods of the app, such as a new sign-in with MyDigital ID.
 - An entry that is the password, or that is not a case of an enum in `system.identity_confirmation.methods`, throws an exception when the kit checks the password.
 
-A person whose password is hidden, who has no passkey, and who lost their authenticator cannot confirm. They cannot open the Security tab either. A staff action that resets two-factor authentication will fix this ([issue 106](https://github.com/hasyirin/laravel-starter-kit/issues/106)). Until it exists, the app must do the reset by hand.
+A person whose password is hidden, who has no passkey, and who lost their authenticator cannot confirm. They cannot open the Security tab either. Staff then reset the two-factor authentication of that person. See [Staff Reset Two-Factor Authentication](#staff-reset-two-factor-authentication).
+
+### Staff Reset Two-Factor Authentication
+
+Staff with `internal.controls.users.update-two-factor` reset the two-factor authentication of another user on the user page ([issue 106](https://github.com/hasyirin/laravel-starter-kit/issues/106)). The flow is:
+
+1. The staff member clicks Reset in the two-factor authentication entry of the user details. Then they click Reset in the dialog.
+2. The staff member confirms their own identity. `Show::resetTwoFactor()` checks `Show::twoFactorResettable()` first, and it changes nothing before the confirmation. The link and the dialog use the same check.
+3. `App\Domain\User\Actions\Management\ResetUserTwoFactor` clears the two-factor secret, the recovery codes, and the confirmation time. It calls `Laravel\Fortify\Actions\DisableTwoFactorAuthentication`.
+4. The user gets an email, `App\Domain\User\Notifications\TwoFactorWasReset`. It goes out on the queue, after the commit.
+5. The user signs in with the password only, and confirms their identity with the password or a passkey. Then the user sets up two-factor authentication again on the Security tab.
+
+Follow these rules:
+
+- The reset ends no session, because the password does not change.
+- If the two-factor feature needs a confirmation of the setup, a setup that the user never confirmed does not count. The entry shows that two-factor authentication is not enabled, and the reset changes nothing.
+- Staff cannot reset their own two-factor authentication on the user page, also with `bypass-authorization`. During an impersonation, the impersonator cannot reset their own either, and the impersonated user cannot reset their own. So a reset always needs a second person. Staff use their own Security tab.
+- Only a holder of `bypass-authorization` can reset another holder.
+- A deleted user cannot be reset. A deactivated user can, because staff can activate the user again.
+- A page with the disabled prop shows no reset and refuses it.
+- The audit log records the reset as a change of `users.two_factor_confirmed_at`, with the staff member as the causer. The entry holds no secret and no recovery code, because the model hides them. See [kit ADR-0006](adr/kit/0006-log-every-column-except-hidden-ones.md).
+- A user who set up two-factor authentication while the confirm option of the two-factor feature was off has no confirmation time. A reset of that user changes only hidden columns, so it writes no audit entry.
 
 ## Use It in a Livewire Component
 
@@ -327,3 +349,14 @@ The two-factor code is now a confirmation method, and an action can accept a lis
 6. A waiting action that the old code stored in the session has the key `method`, and the new code reads `methods`. The new code finds no needed methods in it. After the deploy, the slot continues the action if any confirmation is newer than the slot. The action then checks its own method again. If that check fails, the dialog opens again. A slot lives 10 minutes, so this affects only a person who left for an identity provider during the deploy.
 7. If the app changed `lang/en/auth/confirm-identity.php` or `lang/ms/auth/confirm-identity.php`, add the new keys `auth/confirm-identity.two_factor.label`, `auth/confirm-identity.two_factor.wrong`, `auth/confirm-identity.two_factor.throttled`, and `auth/confirm-identity.two_factor.hint`.
 8. If the app replaced the kit partials of the form, add the partial for the two-factor code, `resources/views/livewire/auth/partials/confirm-identity/two-factor.blade.php`.
+
+## Pull the Two-Factor Reset Into an App
+
+Staff can now reset the two-factor authentication of another user. See [Staff Reset Two-Factor Authentication](#staff-reset-two-factor-authentication). An app must do these steps:
+
+1. Add `'update-two-factor' => 'internal.controls.users.update-two-factor'` to `system.permissions.internal.controls.users` in `config/system.php`. Without the key, `config()->string()` throws. Then the page of a user with two-factor authentication fails for staff with `internal.controls.users.update` and without `bypass-authorization`.
+2. Run the update seeders, so the permission exists. `UpdateSeeder` runs `PermissionSeeder`. Until the seeders run, Spatie throws `Spatie\Permission\Exceptions\PermissionDoesNotExist` for the same staff, and the same user pages fail.
+3. Give the permission to the roles that do this work. A role with `bypass-authorization` has it already. `RoleSeeder` adds nothing by itself.
+4. If the app replaced `resources/views/livewire/pages/internal/controls/user/show.blade.php` or `resources/views/livewire/pages/internal/controls/user/partials/details.blade.php`, add the entry and the dialog. Show the link and the dialog only when `Show::twoFactorResettable()` is true. If the app changed `lang/en/user/users.php` or `lang/en/user/permissions.php`, add the new keys. Do the same for `lang/ms`.
+5. Keep a queue worker running. With `QUEUE_CONNECTION=sync`, a failed email breaks the request after the reset is saved.
+6. An app listener for `Laravel\Fortify\Events\TwoFactorAuthenticationDisabled` now also runs on a staff reset.

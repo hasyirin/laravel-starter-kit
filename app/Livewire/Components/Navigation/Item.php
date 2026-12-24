@@ -29,6 +29,8 @@ final class Item
 
     public readonly ?string $iconColor;
 
+    public readonly ?string $tooltip;
+
     /**
      * @param  array<string, mixed>  $parameters
      * @param  (Closure(): bool)|array{0: string, 1?: mixed}|string|bool  $accessible
@@ -48,6 +50,7 @@ final class Item
         Closure|bool $disabled = false,
         ?string $badgeColor = null,
         ?string $iconColor = null,
+        ?string $tooltip = null,
     ) {
         $allChildren = collect($children)->ensure(self::class);
         $this->children = $allChildren->filter(fn (self $child): bool => $child->accessible)->values();
@@ -73,6 +76,7 @@ final class Item
         $this->badge = empty($badge) ? null : $badge;
         $this->badgeColor = in_array($badgeColor, self::COLORS, true) ? $badgeColor : null;
         $this->iconColor = in_array($iconColor, self::COLORS, true) ? $iconColor : null;
+        $this->tooltip = blank($tooltip) ? null : $tooltip;
     }
 
     public function active(): bool
@@ -165,8 +169,9 @@ final class Item
         Closure|bool $disabled = false,
         ?string $badgeColor = null,
         ?string $iconColor = null,
+        ?string $tooltip = null,
     ): self {
-        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children, $disabled, $badgeColor, $iconColor);
+        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children, $disabled, $badgeColor, $iconColor, $tooltip);
     }
 
     /**

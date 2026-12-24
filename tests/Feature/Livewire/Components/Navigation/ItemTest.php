@@ -6,6 +6,7 @@ use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
 use App\Livewire\Components\Navigation\Item;
 use App\Livewire\Components\Navigation\Style;
+use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
@@ -749,4 +750,91 @@ test('a leaf escapes its label in its tooltip', function (): void {
     expect($html)->not->toContain('<b>Sales</b>')
         ->and($document->querySelector('b'))->toBeNull()
         ->and(trim($document->querySelector('[data-flux-sidebar-item] + [data-flux-tooltip-content]')?->textContent ?? ''))->toBe('<b>Sales</b>');
+});
+
+test('an item keeps a tooltip only when it is not empty', function (?string $tooltip, ?string $kept): void {
+    $item = Item::make(label: 'PS-01', tooltip: $tooltip);
+
+    expect($item->tooltip)->toBe($kept);
+})->with([
+    'text' => ['Permohonan Permit Binaan Sementara', 'Permohonan Permit Binaan Sementara'],
+    'empty text' => ['', null],
+    'only spaces' => ['   ', null],
+    'left out' => [null, null],
+]);
+
+dataset('tooltip places', [
+    'a sidebar leaf' => [Style::Sidebar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', href: 'https://example.com/ps-01', tooltip: $tooltip), 'a[data-flux-sidebar-item][data-navigation-tooltip] + [data-flux-tooltip-content]'],
+    'a disabled sidebar leaf' => [Style::Sidebar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', href: 'https://example.com/ps-01', disabled: true, tooltip: $tooltip), 'button[data-flux-sidebar-item][disabled][data-navigation-tooltip] + [data-flux-tooltip-content]'],
+    'a sidebar heading with an icon' => [Style::Sidebar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], tooltip: $tooltip), '[data-flux-sidebar-group] > ui-tooltip > button[data-navigation-tooltip] + [data-flux-tooltip-content].hidden'],
+    'a sidebar heading without an icon' => [Style::Sidebar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], tooltip: $tooltip), '[data-flux-sidebar-group] > ui-tooltip > button[data-navigation-tooltip] + [data-flux-tooltip-content].hidden'],
+    'a leaf in a sidebar flyout' => [Style::Sidebar, fn (?string $tooltip): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'PS-01', href: 'https://example.com/ps-01', tooltip: $tooltip)]), '[data-flux-sidebar-group-dropdown] [data-flux-sidebar-item][data-navigation-tooltip] + [data-flux-tooltip-content]'],
+    'a top bar item' => [Style::Topbar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', href: 'https://example.com/ps-01', tooltip: $tooltip), 'ui-tooltip.contents[position="bottom center"] > a[data-flux-navbar-items] + [data-flux-tooltip-content]'],
+    'a disabled top bar item' => [Style::Topbar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', href: 'https://example.com/ps-01', disabled: true, tooltip: $tooltip), 'ui-tooltip.contents[position="bottom center"] > button[data-flux-navbar-items][disabled] + [data-flux-tooltip-content]'],
+    'a top bar dropdown parent' => [Style::Topbar, fn (?string $tooltip): Item => Item::make(label: 'PS-01', children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3)], tooltip: $tooltip), '[data-flux-dropdown] > ui-tooltip.contents[position="bottom center"]:first-child > [data-flux-navbar-items] + [data-flux-tooltip-content]'],
+    'a top bar menu item' => [Style::Topbar, fn (?string $tooltip): Item => Item::make(label: 'Reports', children: [Item::make(label: 'PS-01', icon: 'inbox', href: 'https://example.com/ps-01', tooltip: $tooltip)]), '[data-flux-menu] > ui-tooltip.contents[position="right center"][data-flux-menu-item-has-icon] > [data-flux-menu-item] + [data-flux-tooltip-content]'],
+    'a top bar submenu heading' => [Style::Topbar, fn (?string $tooltip): Item => Item::make(label: 'Reports', children: [Item::make(label: 'PS-01', children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')], tooltip: $tooltip)]), 'ui-submenu > [data-flux-menu-item] > ui-tooltip.contents[position="top center"] > span.flex-1 + [data-flux-tooltip-content]'],
+]);
+
+test('a tooltip shows its own text in each place', function (Style $style, Closure $make, string $selector): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $make('Permohonan Permit Binaan Sementara'), 'style' => $style]), LIBXML_NOERROR);
+
+    expect(trim($document->querySelector($selector)?->textContent ?? ''))->toBe('Permohonan Permit Binaan Sementara')
+        ->and(collect($document->querySelectorAll('[data-navigation-label], [data-flux-navbar-items], [data-flux-menu-item]'))->contains(fn (Element $element): bool => str_contains($element->textContent, 'PS-01')))->toBeTrue();
+})->with('tooltip places');
+
+test('a tooltip is escaped in each place', function (Style $style, Closure $make, string $selector): void {
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $make('<b>Permohonan</b>'), 'style' => $style]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    expect($html)->not->toContain('<b>Permohonan</b>')
+        ->and($document->querySelector('b'))->toBeNull()
+        ->and(trim($document->querySelector($selector)?->textContent ?? ''))->toBe('<b>Permohonan</b>');
+})->with('tooltip places');
+
+test('an item without a tooltip renders no tooltip of its own, and an empty tooltip renders the same', function (Style $style, Closure $make, string $selector): void {
+    $render = fn (?string $tooltip): string => (string) $this->blade('{{ $item->render($style) }}', ['item' => $make($tooltip), 'style' => $style]);
+
+    $html = $render(null);
+
+    expect(HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector($selector))->toBeNull()
+        ->and($html)->not->toContain('data-navigation-tooltip')
+        ->and($render(''))->toBe($html);
+})->with('tooltip places');
+
+test('a top bar without tooltips has no tooltips', function (): void {
+    $item = Item::make(label: 'Reports', icon: 'chart-bar', children: [
+        Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales', badge: 3),
+        Item::make(label: 'Finance', children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')]),
+    ]);
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]);
+
+    expect($html)->not->toContain('ui-tooltip')
+        ->and($html)->not->toContain('data-flux-tooltip');
+});
+
+test('the flyout of a parent shows the tooltip in its heading and keeps the label as the name of its button', function (): void {
+    $item = Item::make(label: 'PS-01', icon: 'chart-bar', badge: 2, children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], tooltip: '<b>Permohonan</b>');
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $heading = $document->querySelector('[data-flux-sidebar-group-dropdown] [data-flux-menu-heading]');
+    expect($heading?->textContent)->toContain('<b>Permohonan</b>')
+        ->and($heading->textContent)->not->toContain('PS-01')
+        ->and(trim($heading->querySelector('[data-flux-navlist-badge]')?->textContent ?? ''))->toBe('2')
+        ->and($document->querySelector('[data-flux-sidebar-group-dropdown] > button')?->getAttribute('aria-label'))->toBe('PS-01')
+        ->and($html)->not->toContain('<b>Permohonan</b>');
+});
+
+test('the tooltip of a menu item without an icon does not align the menu for an icon', function (): void {
+    $item = Item::make(label: 'Reports', children: [Item::make(label: 'PS-01', href: 'https://example.com/ps-01', tooltip: 'Permohonan Permit Binaan Sementara')]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]), LIBXML_NOERROR);
+
+    $tooltip = $document->querySelector('[data-flux-menu] > ui-tooltip');
+    expect($tooltip)->not->toBeNull()
+        ->and($tooltip->hasAttribute('data-flux-menu-item-has-icon'))->toBeFalse()
+        ->and($document->querySelector('[data-flux-menu-item-has-icon]'))->toBeNull();
 });

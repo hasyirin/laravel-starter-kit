@@ -271,7 +271,7 @@ A parent is an item with children. It shows a badge by these rules:
 - A closed parent without its own badge shows a total of its children. `Item::total()` gives the number.
 - An open parent without its own badge shows no badge, because its children show their own badges.
 - A disabled parent shows as one item. It shows its own badge, or else the total.
-- In the collapsed sidebar, the icon button of a parent shows no badge. The heading of its flyout menu shows the label and the own badge, never the total.
+- In the collapsed sidebar, the icon button of a parent shows no badge. The heading of its flyout menu shows the own badge, never the total. It shows the label, or the tooltip text of a parent that has one.
 
 `Item::shownBadge()` gives the badge that an item shows: its own badge, or else the total. `Item::shownBadgeColor()` gives the color of that badge.
 
@@ -303,7 +303,30 @@ To let long labels wrap onto more lines, set `system.navigation.wrap_labels` to 
 ],
 ```
 
-With wrapping, a row with a long label grows, and its icon, badge, and chevron stay in the middle. A row of one line keeps its height, also on small screens and in the collapsed sidebar. A wrapped label is never cut, so it shows no tooltip. The switch applies to the sidebar of each area and to the drawer of the top bar on small screens.
+With wrapping, a row with a long label grows, and its icon, badge, and chevron stay in the middle. A row of one line keeps its height, also on small screens and in the collapsed sidebar. A wrapped label is never cut, so it shows no tooltip, unless the item has its own tooltip. The switch applies to the sidebar of each area and to the drawer of the top bar on small screens.
+
+### Short Labels with a Tooltip
+
+An item can take a `tooltip` argument with its own text. Use it for a short label, such as a code that people know, when the full name helps.
+
+```php
+Item::make(label: 'PS-01', tooltip: 'Permohonan Permit Binaan Sementara', route: 'permits.temporary'),
+```
+
+The tooltip shows in these places:
+
+- In the open sidebar, a hover or keyboard focus always shows the tooltip, also when the label fits or wraps. This applies to items, children, disabled items, and the headings of parents.
+- In the collapsed sidebar, the tooltip of an item shows the tooltip text instead of the label. A parent opens its flyout menu, and the heading of that menu shows the tooltip text. The flyout button keeps the label as its name for screen readers. A child in the flyout menu shows its tooltip on hover.
+- In the top bar, a hover or keyboard focus shows the tooltip of an item, a dropdown parent, and a menu item.
+- The heading of a submenu shows its tooltip only on a hover over its label, not over its icon or chevron. Keyboard focus does not show it, so keyboard and screen reader users do not get it.
+
+The tooltip of a top bar item and of a dropdown parent shows below it. A menu item shows its tooltip at its right, outside the menu. A submenu heading shows its tooltip above the heading, so the tooltip does not cover the submenu. While it shows, it covers the item above the heading.
+
+A label that has a tooltip and is also cut shows only the tooltip text, not the full label. So put the words that people need into the tooltip.
+
+A touch screen has no hover, so people on a phone do not see the tooltip. If they need the full text, use a longer label and turn on `system.navigation.wrap_labels`.
+
+An item without a tooltip shows no tooltip of its own, as before. An empty text counts as no tooltip.
 
 ### Flux Internals of a Parent
 
@@ -330,7 +353,24 @@ The tooltip of a long label uses these parts of Flux:
 - The kit rule shows the tooltip of a cut label in both places. So a cut label in the flyout menu now shows its tooltip too.
 - `resources/js/components/cut-labels.js` puts `data-label-cut` on the `ui-tooltip` of a cut label. A rule in `resources/css/app.css` then shows the open tooltip, and only while it is open.
 
+The tooltip of an item with a `tooltip` argument uses these parts of Flux too:
+
+- The Flux sidebar item has a tooltip prop. Its text replaces the label in the tooltip. The kit passes the tooltip text to it.
+- The kit puts `data-navigation-tooltip` on the trigger of such an item or heading. The tooltip is the next element after the trigger. A rule in `resources/css/app.css` shows that open tooltip, in the open sidebar and in the flyout menu.
+- `ui-tooltip` puts the tooltip text in the `aria-describedby` of its trigger. So a screen reader reads the label as the name and the tooltip text as the description.
+
+In the top bar, `resources/views/partials/navigation/topbar/tooltip.blade.php` puts a part in a Flux tooltip. The part is an item, a dropdown trigger, a menu item, or the label of a submenu heading. The tooltip element has the `contents` class, so the bar and the menu keep their layout. The parts below make this work:
+
+- `ui-dropdown` takes its first button as the trigger and its last child as the menu. The tooltip around the trigger changes neither of them.
+- A click, or the move of the focus into the menu, closes the tooltip of the trigger. While the menu is open, Flux turns off pointer events on the rest of the page. So the tooltip stays closed until the menu closes.
+- `ui-menu` finds its items at any depth. So the arrow keys still move through a menu item in a tooltip.
+- Flux aligns the labels of a menu by `data-flux-menu-item-has-icon` on its direct children. So the tooltip of a menu item with an icon gets that attribute too.
+- A Flux submenu finds its heading only as a direct child of `ui-submenu`. So the tooltip of a submenu heading sits inside the heading, around its label.
+- The `gap` attribute of `ui-tooltip` sets the space between the trigger and the tooltip. The tooltip of a menu item and of a submenu heading uses 10 pixels, so it does not cover the menu or the submenu.
+
 The heading button of a parent sits in a `ui-tooltip`, and its label has `data-navigation-label`. Flux has neither, so this is a second difference from Flux. `ui-disclosure` takes its first button as the heading and its last child as the panel, so the wrapper does not change it. The test that compares a parent with the Flux group removes the wrapper and the attribute first.
+
+A parent with a tooltip differs from Flux in a third place. Its heading button has `data-navigation-tooltip`, and its tooltip and the heading of its flyout menu show the tooltip text. A parent without a tooltip has none of this, so the test compares a parent without a tooltip.
 
 Flux gives the trigger of a tooltip an `aria-describedby` that points to the tooltip. So a screen reader can read the label as the name and again as the description. Flux does the same for each sidebar item, so the kit keeps it.
 
@@ -358,8 +398,10 @@ The kit changes more files that an app often has its own copy of. After you pull
 
 1. Merge your copies of `resources/views/partials/navigation/sidebar/item.blade.php` and `resources/views/partials/navigation/sidebar/parent.blade.php`.
 2. Merge your copy of `resources/js/app.js`. It imports the default function of `resources/js/components/cut-labels.js` and calls it once in `start()`.
-3. Merge your copy of `resources/css/app.css`. It has one new rule for `ui-tooltip[data-label-cut]`.
+3. Merge your copy of `resources/css/app.css`. It has one new rule for `ui-tooltip[data-label-cut]` and for the tooltip after a trigger with `data-navigation-tooltip`.
 4. To let labels wrap, add `'wrap_labels' => true` to the navigation array of your `config/system.php`. Without the key, labels are cut and show a tooltip.
+5. Merge your copies of `resources/views/partials/navigation/topbar/item.blade.php` and `resources/views/partials/navigation/topbar/menu-item.blade.php`. The kit adds `resources/views/partials/navigation/topbar/tooltip.blade.php`, which both use.
+6. Keep your calls of `Item::make()`. The new `tooltip` argument comes last and is optional, so no call must change.
 
 ## Horizon
 

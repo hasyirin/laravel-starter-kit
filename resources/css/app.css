@@ -221,7 +221,8 @@ select:focus[data-flux-control] {
 
 /* The rule below uses Flux internals that a Flux update can change. docs/routing.md lists them. A closed tooltip must stay
 hidden, so the rule applies only while the tooltip is open. */
-ui-tooltip[data-label-cut] > [data-flux-tooltip-content]:popover-open {
+ui-tooltip[data-label-cut] > [data-flux-tooltip-content]:popover-open,
+[data-navigation-tooltip] + [data-flux-tooltip-content]:popover-open {
     display: block;
 }
 

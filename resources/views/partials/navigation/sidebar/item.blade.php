@@ -15,6 +15,8 @@
         :badge-color="$item->shownBadgeColor()"
         :wire:navigate="$item->hasRoute() && ! $item->disabled"
         :disabled="$item->disabled"
+        :tooltip="$item->tooltip"
+        :data-navigation-tooltip="$item->tooltip !== null"
         :class="Arr::toCssClasses([
             'disabled:cursor-default disabled:opacity-50',
             $wrappingRowClasses => $wrapLabels,

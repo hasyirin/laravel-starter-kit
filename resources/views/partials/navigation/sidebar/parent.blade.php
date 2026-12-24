@@ -15,6 +15,7 @@
                     $wrappingRowClasses => $wrapLabels,
                 ])
                 @if($open) data-open @endif
+                @if($item->tooltip !== null) data-navigation-tooltip @endif
             >
                 <div class="px-3">
                     @include('partials.navigation.icon', ['icon' => $item->icon, 'color' => $item->iconColor, 'variant' => 'outline', 'class' => 'size-4'])
@@ -39,7 +40,7 @@
                 </div>
             </button>
 
-            <flux:tooltip.content class="hidden cursor-default">{{ $item->label }}</flux:tooltip.content>
+            <flux:tooltip.content class="hidden cursor-default">{{ $item->tooltip ?? $item->label }}</flux:tooltip.content>
         </flux:tooltip>
 
         <div class="relative hidden min-w-0 ps-7 data-open:block" @if($open) data-open @endif>
@@ -103,7 +104,7 @@
         <flux:menu>
             <flux:menu.group>
                 <flux:menu.heading>
-                    {{ $item->label }}
+                    {{ $item->tooltip ?? $item->label }}
 
                     @if($item->badge !== null)
                         <flux:navlist.badge :color="$item->badgeColor" class="ms-2">{{ $item->badge }}</flux:navlist.badge>
@@ -126,6 +127,7 @@
                     $wrappingRowClasses => $wrapLabels,
                 ])
                 @if($open) data-open @endif
+                @if($item->tooltip !== null) data-navigation-tooltip @endif
             >
                 <div class="ps-3.5 pe-3.5">
                     <flux:icon.chevron-down class="hidden size-3! group-data-open/disclosure-button:block" />
@@ -145,7 +147,7 @@
                 @endif
             </button>
 
-            <flux:tooltip.content class="hidden cursor-default">{{ $item->label }}</flux:tooltip.content>
+            <flux:tooltip.content class="hidden cursor-default">{{ $item->tooltip ?? $item->label }}</flux:tooltip.content>
         </flux:tooltip>
 
         <div class="relative hidden min-w-0 ps-7 data-open:block" @if($open) data-open @endif>

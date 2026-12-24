@@ -9,8 +9,10 @@
 @if(filled($item->children) && ! $item->disabled)
     <flux:menu.submenu :icon="$item->fluxIcon('mini', 'me-2')">
         <x-slot:heading>
-            @if($badgeView)
-                <span class="flex flex-1 items-center">{{ $item->label }} {{ $badgeView }}</span>
+            @if($item->tooltip !== null || $badgeView)
+                @component('partials.navigation.topbar.tooltip', ['tooltip' => $item->tooltip, 'position' => 'top', 'gap' => 10])
+                    <span class="flex flex-1 items-center">{{ $item->label }} {{ $badgeView }}</span>
+                @endcomponent
             @else
                 {{ $item->label }}
             @endif
@@ -21,13 +23,15 @@
         @endforeach
     </flux:menu.submenu>
 @else
-    <flux:menu.item
-        :href="$item->disabled ? null : $item->href()"
-        :icon="$item->fluxIcon('mini', 'me-2')"
-        :suffix="$badgeView"
-        :wire:navigate="$item->hasRoute() && ! $item->disabled"
-        :disabled="$item->disabled"
-    >
-        {{ $item->label }}
-    </flux:menu.item>
+    @component('partials.navigation.topbar.tooltip', ['tooltip' => $item->tooltip, 'position' => 'right', 'gap' => 10, 'hasIcon' => $item->icon !== null])
+        <flux:menu.item
+            :href="$item->disabled ? null : $item->href()"
+            :icon="$item->fluxIcon('mini', 'me-2')"
+            :suffix="$badgeView"
+            :wire:navigate="$item->hasRoute() && ! $item->disabled"
+            :disabled="$item->disabled"
+        >
+            {{ $item->label }}
+        </flux:menu.item>
+    @endcomponent
 @endif

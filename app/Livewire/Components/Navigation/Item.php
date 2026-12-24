@@ -12,6 +12,8 @@ use Illuminate\Support\Collection;
 
 final class Item
 {
+    private const array COLORS = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
+
     /**
      * @var Collection<int, Item>
      */
@@ -22,6 +24,12 @@ final class Item
     public bool $disabled;
 
     public readonly string|int|null $badge;
+
+    public readonly ?string $badgeColor;
+
+    public readonly ?string $iconColor;
+
+    public readonly ?string $tooltip;
 
     /**
      * @param  array<string, mixed>  $parameters
@@ -40,6 +48,9 @@ final class Item
         string|int|null $badge = null,
         Arrayable|array $children = [],
         Closure|bool $disabled = false,
+        ?string $badgeColor = null,
+        ?string $iconColor = null,
+        ?string $tooltip = null,
     ) {
         $allChildren = collect($children)->ensure(self::class);
         $this->children = $allChildren->filter(fn (self $child): bool => $child->accessible)->values();
@@ -63,6 +74,9 @@ final class Item
         };
 
         $this->badge = empty($badge) ? null : $badge;
+        $this->badgeColor = in_array($badgeColor, self::COLORS, true) ? $badgeColor : null;
+        $this->iconColor = in_array($iconColor, self::COLORS, true) ? $iconColor : null;
+        $this->tooltip = blank($tooltip) ? null : $tooltip;
     }
 
     public function active(): bool
@@ -77,6 +91,53 @@ final class Item
 
         return request()->routeIs($this->active ?? $this->route)
             && collect($this->parameters)->every(fn (mixed $value, string $key): bool => request()->route($key) === $value);
+    }
+
+    public function total(): ?int
+    {
+        $total = $this->contributions()->sum(fn (array $contribution): int => $contribution['number']);
+
+        if ($total === 0) {
+            return null;
+        }
+
+        return $total;
+    }
+
+    public function totalColor(): ?string
+    {
+        $colors = $this->contributions()
+            ->map(fn (array $contribution): ?string => $contribution['color'])
+            ->unique();
+
+        if ($colors->count() !== 1) {
+            return null;
+        }
+
+        return $colors->first();
+    }
+
+    public function shownBadge(): string|int|null
+    {
+        return $this->badge ?? $this->total();
+    }
+
+    public function shownBadgeColor(): ?string
+    {
+        if ($this->badge !== null) {
+            return $this->badgeColor;
+        }
+
+        return $this->totalColor();
+    }
+
+    public function fluxIcon(string $variant, string $class): View|string|null
+    {
+        if ($this->icon === null || $this->iconColor === null) {
+            return $this->icon;
+        }
+
+        return view('partials.navigation.icon', ['icon' => $this->icon, 'color' => $this->iconColor, 'variant' => $variant, 'class' => $class]);
     }
 
     public function href(): ?string
@@ -106,8 +167,51 @@ final class Item
         string|int|null $badge = null,
         Arrayable|array $children = [],
         Closure|bool $disabled = false,
+        ?string $badgeColor = null,
+        ?string $iconColor = null,
+        ?string $tooltip = null,
     ): self {
-        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children, $disabled);
+        return new self($label, $icon, $route, $parameters, $active, $href, $accessible, $badge, $children, $disabled, $badgeColor, $iconColor, $tooltip);
+    }
+
+    /**
+     * @return Collection<int, array{number: int, color: ?string}>
+     */
+    private function contributions(): Collection
+    {
+        return $this->children
+            ->map(fn (self $child): ?array => $child->contribution())
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * @return array{number: int, color: ?string}|null
+     */
+    private function contribution(): ?array
+    {
+        if ($this->badge !== null && ! $this->countable()) {
+            return null;
+        }
+
+        if ($this->badge !== null) {
+            return ['number' => (int) $this->badge, 'color' => $this->badgeColor];
+        }
+
+        $total = $this->total();
+
+        if ($total === null) {
+            return null;
+        }
+
+        return ['number' => $total, 'color' => $this->totalColor()];
+    }
+
+    private function countable(): bool
+    {
+        $badge = (string) $this->badge;
+
+        return ctype_digit($badge) && strlen($badge) < 10 && (int) $badge > 0;
     }
 
     public function render(Style $style): View

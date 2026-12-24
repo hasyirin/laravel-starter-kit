@@ -59,6 +59,7 @@ return [
 
     'navigation' => [
         'app' => Style::Topbar,
+        'wrap_labels' => false,
     ],
 
     'app_home_route' => 'dashboard',

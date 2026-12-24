@@ -1,19 +1,27 @@
+@php
+    $wrapLabels = config()->boolean('system.navigation.wrap_labels', false);
+    $wrappingRowClasses = 'h-auto! min-h-8 py-1! in-data-flux-sidebar-on-mobile:min-h-10';
+    $wrappingLabelClasses = 'min-w-0 text-start whitespace-normal wrap-break-word';
+@endphp
+
 @if(filled($item->children) && ! $item->disabled)
-    <flux:sidebar.group expandable :expanded="$item->active()" :icon="$item->icon" :heading="$item->label">
-        @foreach($item->children as $child)
-            {{ $child->render($style) }}
-        @endforeach
-    </flux:sidebar.group>
+    @include('partials.navigation.sidebar.parent')
 @else
     <flux:sidebar.item
         :href="$item->disabled ? null : $item->href()"
         :current="$item->active()"
-        :icon="$item->icon"
-        :badge="$item->badge"
+        :icon="$item->fluxIcon('outline', 'size-4')"
+        :badge="$item->shownBadge()"
+        :badge-color="$item->shownBadgeColor()"
         :wire:navigate="$item->hasRoute() && ! $item->disabled"
         :disabled="$item->disabled"
-        class="disabled:cursor-default disabled:opacity-50"
+        :tooltip="$item->tooltip"
+        :data-navigation-tooltip="$item->tooltip !== null"
+        :class="Arr::toCssClasses([
+            'disabled:cursor-default disabled:opacity-50',
+            $wrappingRowClasses => $wrapLabels,
+        ])"
     >
-        {{ $item->label }}
+        <span data-navigation-label @class(['block', 'truncate' => ! $wrapLabels, $wrappingLabelClasses => $wrapLabels])>{{ $item->label }}</span>
     </flux:sidebar.item>
 @endif

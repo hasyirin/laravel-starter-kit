@@ -242,6 +242,167 @@ The kit changes files that an app often has its own copy of. After you pull, do 
    The text `auth/verify-email.description` now has the `:email` placeholder. An old copy of the email view shows ":email" as plain text. In your copy, pass the address: `__('auth/verify-email.description', ['email' => auth()->user()->email])`.
 3. Merge your copies of the views in `resources/views/partials/navigation`.
 
+### Badges and Colors
+
+An item has three arguments for its look. Each one is optional.
+
+- `badge` shows a number or a short text after the label. A badge of 0 or an empty text shows nothing.
+- `badgeColor` gives the badge a color.
+- `iconColor` gives the icon a color. The icon keeps the color on hover and on the current page.
+
+Each color is a string with a Flux color name: red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, or rose. An item can take the color from a model, such as `App\Domain\User\Enums\UserStatus::color()`. Any other name gives the default look. This includes gray, zinc, and Filament names such as danger. A state gives gray by default, so its color shows as the default look.
+
+The color arguments change nothing in an item that does not use them. After You Pull the Badges lists what else changes in an app that pulls the kit.
+
+In the sidebar and in the top bar, a badge is a small box, and a color changes the box. In a dropdown or a submenu of the top bar, a badge is small gray text at the right end. A color changes only the color of that text.
+
+```php
+Item::make(label: 'Requests', icon: 'inbox', iconColor: 'amber', children: [
+    Item::make(label: 'Leave', route: 'requests.leave', badge: $pendingLeave, badgeColor: 'red'),
+    Item::make(label: 'Claims', route: 'requests.claims', badge: $pendingClaims, badgeColor: 'red'),
+]),
+```
+
+### The Total of a Parent
+
+A parent is an item with children. It shows a badge by these rules:
+
+- A parent with its own badge always shows it, open or closed.
+- A closed parent without its own badge shows a total of its children. `Item::total()` gives the number.
+- An open parent without its own badge shows no badge, because its children show their own badges.
+- A disabled parent shows as one item. It shows its own badge, or else the total.
+- In the collapsed sidebar, the icon button of a parent shows no badge. The heading of its flyout menu shows the own badge, never the total. It shows the label, or the tooltip text of a parent that has one.
+
+`Item::shownBadge()` gives the badge that an item shows: its own badge, or else the total. `Item::shownBadgeColor()` gives the color of that badge.
+
+The total adds what each visible child shows while it is closed:
+
+- A child adds its badge if the badge is a whole number, such as 3 or "12". A text badge, such as "New", adds nothing.
+- A number of 10 digits or more adds nothing. So the total always stays a whole number.
+- A disabled child adds its badge too. A hidden child adds nothing.
+- A child with children adds its own badge if it has one. If that badge is a text, the child adds nothing.
+- A child with children and no own badge adds its own total, by the same rules. So no number counts twice.
+
+If no child adds a number, the parent shows no total. The total takes the color of the children that add a number, if they all have the same color. `Item::totalColor()` gives it. If the colors differ, the total is gray. The color of a nested total takes part in this check.
+
+The top bar hides the total of an open dropdown with `in-data-open:invisible`, so the other items do not move. A submenu in a dropdown keeps its total while it is open, because Flux does not mark an open submenu.
+
+### Long Labels
+
+In the sidebar, a label that is too long for its row is cut at the end. A hover or keyboard focus on a cut label then shows the full label in a tooltip. A label that fits shows no tooltip. This applies to items, to children, and to the headings of parents. In the collapsed sidebar, the tooltip of an item works as before.
+
+`resources/js/components/cut-labels.js` measures a label at each hover and each focus. So the tooltip also works for a parent that opens later, after a visit with `wire:navigate`, and when a badge shows or hides.
+
+A tap on a touch screen follows the link and shows no tooltip. If most users of an app have touch screens, turn on wrapping instead.
+
+To let long labels wrap onto more lines, set `system.navigation.wrap_labels` to true in `config/system.php`. The default is false.
+
+```php
+'navigation' => [
+    'wrap_labels' => true,
+],
+```
+
+With wrapping, a row with a long label grows, and its icon, badge, and chevron stay in the middle. A row of one line keeps its height, also on small screens and in the collapsed sidebar. A wrapped label is never cut, so it shows no tooltip, unless the item has its own tooltip. The switch applies to the sidebar of each area and to the drawer of the top bar on small screens.
+
+### Short Labels with a Tooltip
+
+An item can take a `tooltip` argument with its own text. Use it for a short label, such as a code that people know, when the full name helps.
+
+```php
+Item::make(label: 'PS-01', tooltip: 'Permohonan Permit Binaan Sementara', route: 'permits.temporary'),
+```
+
+The tooltip shows in these places:
+
+- In the open sidebar, a hover or keyboard focus always shows the tooltip, also when the label fits or wraps. This applies to items, children, disabled items, and the headings of parents.
+- In the collapsed sidebar, the tooltip of an item shows the tooltip text instead of the label. A parent opens its flyout menu, and the heading of that menu shows the tooltip text. The flyout button keeps the label as its name for screen readers. A child in the flyout menu shows its tooltip on hover.
+- In the top bar, a hover or keyboard focus shows the tooltip of an item, a dropdown parent, and a menu item.
+- The heading of a submenu shows its tooltip only on a hover over its label, not over its icon or chevron. Keyboard focus does not show it, so keyboard and screen reader users do not get it.
+
+The tooltip of a top bar item and of a dropdown parent shows below it. A menu item shows its tooltip at its right, outside the menu. A submenu heading shows its tooltip above the heading, so the tooltip does not cover the submenu. While it shows, it covers the item above the heading.
+
+A label that has a tooltip and is also cut shows only the tooltip text, not the full label. So put the words that people need into the tooltip.
+
+A touch screen has no hover, so people on a phone do not see the tooltip. If they need the full text, use a longer label and turn on `system.navigation.wrap_labels`.
+
+An item without a tooltip shows no tooltip of its own, as before. An empty text counts as no tooltip.
+
+### Flux Internals of a Parent
+
+In the sidebar, `resources/views/partials/navigation/sidebar/parent.blade.php` draws a parent, not the Flux sidebar group. It is a copy of parts of `vendor/livewire/flux/stubs/resources/views/flux/sidebar/group.blade.php`, with a badge added:
+
+- The expandable heading with an icon, and the expandable heading without an icon.
+- The flyout dropdown that the collapsed sidebar shows for a parent with an icon.
+- The classes and the `data-flux-sidebar-group` and `data-flux-sidebar-group-dropdown` attributes.
+
+The copy differs from Flux in one more place: the flyout button has an `aria-label` with the label. In the collapsed sidebar, the button shows only the icon, so without the label it has no name for screen readers.
+
+The partial also uses these parts of Flux:
+
+- `ui-disclosure` puts `data-open` on its button while it is open. The total badge hides by the named group of that button.
+- The partial prints `open` on `ui-disclosure`, and `data-open` on its button and its panel, when a child is the current page. So an open parent never shows its total before the script starts.
+- `ui-dropdown` puts `data-open` on its trigger. The flyout button and the top bar dropdown use it.
+
+The tooltip of a long label uses these parts of Flux:
+
+- `ui-tooltip` takes its first child as the trigger and its last child as the tooltip. It opens the tooltip as a popover on hover and on keyboard focus.
+- The tooltip is the element with `data-flux-tooltip-content`. The Flux sidebar item hides it with two classes:
+  - `not-in-data-flux-sidebar-collapsed-desktop:hidden` hides it outside the collapsed sidebar.
+  - `in-data-flux-sidebar-group-dropdown:hidden` hides it in the flyout menu of the collapsed sidebar.
+- The kit rule shows the tooltip of a cut label in both places. So a cut label in the flyout menu now shows its tooltip too.
+- `resources/js/components/cut-labels.js` puts `data-label-cut` on the `ui-tooltip` of a cut label. A rule in `resources/css/app.css` then shows the open tooltip, and only while it is open.
+
+The tooltip of an item with a `tooltip` argument uses these parts of Flux too:
+
+- The Flux sidebar item has a tooltip prop. Its text replaces the label in the tooltip. The kit passes the tooltip text to it.
+- The kit puts `data-navigation-tooltip` on the trigger of such an item or heading. The tooltip is the next element after the trigger. A rule in `resources/css/app.css` shows that open tooltip, in the open sidebar and in the flyout menu.
+- `ui-tooltip` puts the tooltip text in the `aria-describedby` of its trigger. So a screen reader reads the label as the name and the tooltip text as the description.
+
+In the top bar, `resources/views/partials/navigation/topbar/tooltip.blade.php` puts a part in a Flux tooltip. The part is an item, a dropdown trigger, a menu item, or the label of a submenu heading. The tooltip element has the `contents` class, so the bar and the menu keep their layout. The parts below make this work:
+
+- `ui-dropdown` takes its first button as the trigger and its last child as the menu. The tooltip around the trigger changes neither of them.
+- A click, or the move of the focus into the menu, closes the tooltip of the trigger. While the menu is open, Flux turns off pointer events on the rest of the page. So the tooltip stays closed until the menu closes.
+- `ui-menu` finds its items at any depth. So the arrow keys still move through a menu item in a tooltip.
+- Flux aligns the labels of a menu by `data-flux-menu-item-has-icon` on its direct children. So the tooltip of a menu item with an icon gets that attribute too.
+- A Flux submenu finds its heading only as a direct child of `ui-submenu`. So the tooltip of a submenu heading sits inside the heading, around its label.
+- The `gap` attribute of `ui-tooltip` sets the space between the trigger and the tooltip. The tooltip of a menu item and of a submenu heading uses 10 pixels, so it does not cover the menu or the submenu.
+
+The heading button of a parent sits in a `ui-tooltip`, and its label has `data-navigation-label`. Flux has neither, so this is a second difference from Flux. `ui-disclosure` takes its first button as the heading and its last child as the panel, so the wrapper does not change it. The test that compares a parent with the Flux group removes the wrapper and the attribute first.
+
+A parent with a tooltip differs from Flux in a third place. Its heading button has `data-navigation-tooltip`, and its tooltip and the heading of its flyout menu show the tooltip text. A parent without a tooltip has none of this, so the test compares a parent without a tooltip.
+
+Flux gives the trigger of a tooltip an `aria-describedby` that points to the tooltip. So a screen reader can read the label as the name and again as the description. Flux does the same for each sidebar item, so the kit keeps it.
+
+A Flux update does not change the copy. After you upgrade Flux, compare the Flux file with the partial, and copy each change in the markup or the classes.
+
+In the top bar, the total of a dropdown gets its class and `data-navigation-total` through the `badge:` attributes of the Flux navbar item. Flux also prints these attributes on the trigger button, because it renders the button before it takes them out for the badge.
+
+### After You Pull the Badges
+
+The kit changes files that an app often has its own copy of. After you pull, do these steps:
+
+1. Merge your copies of the views in `resources/views/partials/navigation`. The kit adds these views:
+   - `resources/views/partials/navigation/sidebar/parent.blade.php`
+   - `resources/views/partials/navigation/icon.blade.php`
+   - `resources/views/partials/navigation/topbar/badge.blade.php`
+2. Keep your calls of `Item::make()`. The new arguments come last and are optional, so no call must change.
+3. Check the menus of your top bar. A number badge in a dropdown or a submenu now shows as small gray text at the right end. Before, it showed as plain text right after the label.
+4. Check your parents in the sidebar and the top bar. Two things change without a change in your code:
+   - A closed parent without its own badge now shows the total of the number badges of its children.
+   - A parent with its own badge now shows it. Before, the kit did not show the badge of a parent.
+
+### After You Pull the Long Labels
+
+The kit changes more files that an app often has its own copy of. After you pull, do these steps:
+
+1. Merge your copies of `resources/views/partials/navigation/sidebar/item.blade.php` and `resources/views/partials/navigation/sidebar/parent.blade.php`.
+2. Merge your copy of `resources/js/app.js`. It imports the default function of `resources/js/components/cut-labels.js` and calls it once in `start()`.
+3. Merge your copy of `resources/css/app.css`. It has one new rule for `ui-tooltip[data-label-cut]` and for the tooltip after a trigger with `data-navigation-tooltip`.
+4. To let labels wrap, add `'wrap_labels' => true` to the navigation array of your `config/system.php`. Without the key, labels are cut and show a tooltip.
+5. Merge your copies of `resources/views/partials/navigation/topbar/item.blade.php` and `resources/views/partials/navigation/topbar/menu-item.blade.php`. The kit adds `resources/views/partials/navigation/topbar/tooltip.blade.php`, which both use.
+6. Keep your calls of `Item::make()`. The new `tooltip` argument comes last and is optional, so no call must change.
+
 ## Horizon
 
 The Horizon dashboard is at `/system/horizon`. Set `HORIZON_PATH` to move it. Horizon registers its own routes, so the middleware of the system area does not apply to them. Horizon checks `system.horizon.view` itself, except in the local environment, where everyone can open it.

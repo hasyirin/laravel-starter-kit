@@ -11,6 +11,7 @@ use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Actions\Management\ChangeUserProfile;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\Placement;
 use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
@@ -175,6 +176,23 @@ test('nobody can remove their own system-admin role or bypass-authorization', fu
 
     expect(fn (): ?Profile => ChangeUserProfile::make()->execute($this->actor, $this->actor, ...[$argument => []]))->toThrow(AuthorizationException::class)
         ->and($this->actor->profiles()->count())->toBe(1);
+})->with([
+    'bypass-authorization' => ['permissions', 'bypass-authorization'],
+    'system-admin' => ['roles', 'system-admin'],
+]);
+
+test('during an impersonation nobody can remove the system-admin role or bypass-authorization of the impersonator', function (string $argument, string $name): void {
+    grantPermissions($this->actor, 'bypass-authorization');
+    Profile::factory()->for($this->user)->withRoles('system-admin')->withPermissions('bypass-authorization')->create();
+    Impersonation::begin($this->user, signedInPage());
+
+    expect(fn (): ?Profile => ChangeUserProfile::make()->execute($this->actor, $this->user, ...[$argument => []]))->toThrow(AuthorizationException::class)
+        ->and($this->user->profiles()->count())->toBe(1);
+
+    $third = User::factory()->create();
+    Profile::factory()->for($third)->withRoles('system-admin')->withPermissions('bypass-authorization')->create();
+
+    expect(changeUserProfileSnapshot(ChangeUserProfile::make()->execute($this->actor, $third, ...[$argument => []]))[$argument])->toBeEmpty();
 })->with([
     'bypass-authorization' => ['permissions', 'bypass-authorization'],
     'system-admin' => ['roles', 'system-admin'],

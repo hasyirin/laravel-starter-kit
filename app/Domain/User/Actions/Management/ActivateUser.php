@@ -7,6 +7,7 @@ namespace App\Domain\User\Actions\Management;
 use App\Domain\Shared\Actor\Enums\Act;
 use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
 
 class ActivateUser
@@ -18,7 +19,7 @@ class ActivateUser
      */
     public function execute(User $actor, User $user): void
     {
-        throw_if($actor->is($user), AuthorizationException::class);
+        throw_if(Impersonation::targetsSelf($actor, $user), AuthorizationException::class);
 
         $bypassPermission = config()->string('system.permissions.bypass-authorization');
 

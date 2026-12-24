@@ -101,7 +101,7 @@ class UserDataTable extends DataTable
 
             DeleteAction::make()
                 ->through(DeleteOtherUser::class)
-                ->visible(fn (User $user): bool => $this->can('delete', $user) && ! $user->is(auth()->user())),
+                ->visible(fn (User $user): bool => $this->deletable($user)),
         ];
     }
 
@@ -122,6 +122,14 @@ class UserDataTable extends DataTable
             UserStatus::Deactivated => $query->whereNotNull('deactivated_at'),
             null => $query->whereKey([]),
         };
+    }
+
+    private function deletable(User $user): bool
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        return $this->can('delete', $user) && ! Impersonation::targetsSelf($actor, $user);
     }
 
     private function impersonatable(User $user): bool

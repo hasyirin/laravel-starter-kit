@@ -11,6 +11,7 @@ use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Support\PermissionTree;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\Components\Option;
 use App\Livewire\Forms\Internal\UserForm;
 use Illuminate\Database\Eloquent\Builder;
@@ -189,7 +190,11 @@ trait InteractsWithUserForm
 
     private function editingSelf(): bool
     {
-        return $this->form->user?->is($this->actor()) ?? false;
+        if (! $this->form->user instanceof User) {
+            return false;
+        }
+
+        return Impersonation::targetsSelf($this->actor(), $this->form->user);
     }
 
     private function actorBypasses(): bool

@@ -21,7 +21,7 @@ class DeleteOtherUser
     {
         $actor ??= auth()->user();
 
-        throw_if(! $actor instanceof User || $actor->is($user), AuthorizationException::class);
+        throw_if(! $actor instanceof User || Impersonation::targetsSelf($actor, $user), AuthorizationException::class);
 
         $bypassPermission = config()->string('system.permissions.bypass-authorization');
 

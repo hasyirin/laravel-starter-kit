@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
@@ -95,6 +96,26 @@ test('a user with the bypass-authorization permission can change their own roles
 
     expect($this->user->can('update', [$this->user, $type]))->toBeTrue();
 })->with(['roles', 'permissions']);
+
+test('during an impersonation a user cannot change the roles, permissions, status or two-factor of the impersonator', function (string $type): void {
+    $third = User::factory()->create();
+    grantPermissions($this->user, ['internal.controls.users.update', "internal.controls.users.update-{$type}"]);
+    Impersonation::begin($this->other, signedInPage());
+
+    expect($this->user->can('update', [$this->other, $type]))->toBeFalse()
+        ->and($this->user->can('update', [$this->user, $type]))->toBeFalse()
+        ->and($this->user->can('update', [$third, $type]))->toBeTrue()
+        ->and($this->user->can('update', $this->other))->toBeTrue();
+})->with(['roles', 'permissions', 'status', 'two-factor']);
+
+test('during an impersonation a user cannot delete the impersonator', function (): void {
+    $third = User::factory()->create();
+    grantPermissions($this->user, 'internal.controls.users.delete');
+    Impersonation::begin($this->other, signedInPage());
+
+    expect($this->user->can('delete', $this->other))->toBeFalse()
+        ->and($this->user->can('delete', $third))->toBeTrue();
+});
 
 test('a user cannot delete themselves from the user list', function (): void {
     grantPermissions($this->user, 'internal.controls.users.delete');

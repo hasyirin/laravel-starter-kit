@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\DataTables\Internal\User\PasskeyDataTable;
 use Filament\Actions\Testing\TestAction;
 use Laravel\Passkeys\Passkey;
@@ -64,6 +65,29 @@ test('revoke is hidden on your own page', function (): void {
     passkeyTable($this->actor)
         ->assertCanSeeTableRecords([$passkey])
         ->assertActionHidden(TestAction::make('revoke')->table($passkey));
+});
+
+test('during an impersonation revoke is hidden on the page of the impersonator, also with bypass', function (bool $bypass): void {
+    if ($bypass) {
+        grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
+    }
+
+    $impersonator = User::factory()->create();
+    $passkey = createPasskey($impersonator);
+    Impersonation::begin($impersonator, signedInPage());
+
+    passkeyTable($impersonator)
+        ->assertCanSeeTableRecords([$passkey])
+        ->assertActionHidden(TestAction::make('revoke')->table($passkey));
+})->with(['without bypass' => false, 'with bypass' => true]);
+
+test('during an impersonation revoke shows on the page of a third user', function (): void {
+    $passkey = createPasskey($this->subject);
+    Impersonation::begin(User::factory()->create(), signedInPage());
+
+    passkeyTable($this->subject)
+        ->assertCanSeeTableRecords([$passkey])
+        ->assertActionVisible(TestAction::make('revoke')->table($passkey));
 });
 
 test('revoke is hidden without update', function (): void {

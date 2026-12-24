@@ -6,6 +6,7 @@ namespace App\Livewire\Pages\Internal\Controls\Role\Concerns;
 
 use App\Domain\Shared\Permission\Support\PermissionTree;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\Forms\Internal\RoleForm;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -55,7 +56,7 @@ trait InteractsWithRoleForm
     public function lockedPermissions(): Collection
     {
         $role = $this->form->role;
-        $locked = $role !== null && $this->actor()->hasRole($role) && $role->checkPermissionTo($this->bypassPermission());
+        $locked = $role !== null && $role->checkPermissionTo($this->bypassPermission()) && Impersonation::selfHolds($this->actor(), $role);
 
         return collect($locked ? [$this->bypassPermission()] : []);
     }

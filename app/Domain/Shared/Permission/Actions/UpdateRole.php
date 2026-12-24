@@ -8,6 +8,7 @@ use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Support\RoleAuditLog;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Enums\ActivityEvent;
@@ -62,6 +63,6 @@ class UpdateRole
 
         throw_if(! $actorBypasses && ($granted || $new->contains($bypassPermission)), AuthorizationException::class);
 
-        throw_if($granted && $new->doesntContain($bypassPermission) && $actor->hasRole($role), AuthorizationException::class);
+        throw_if($granted && $new->doesntContain($bypassPermission) && Impersonation::selfHolds($actor, $role), AuthorizationException::class);
     }
 }

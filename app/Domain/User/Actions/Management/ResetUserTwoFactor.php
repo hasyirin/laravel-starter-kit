@@ -21,7 +21,7 @@ class ResetUserTwoFactor
      */
     public function execute(User $actor, User $user): bool
     {
-        throw_if($actor->is($user) || $user->is(Impersonation::personAtBrowser()), AuthorizationException::class);
+        throw_if(Impersonation::targetsSelf($actor, $user), AuthorizationException::class);
         throw_if($user->trashed(), AuthorizationException::class);
 
         $bypassPermission = config()->string('system.permissions.bypass-authorization');

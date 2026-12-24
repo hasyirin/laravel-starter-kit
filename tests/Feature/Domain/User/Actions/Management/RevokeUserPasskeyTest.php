@@ -6,8 +6,10 @@ use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Actions\Management\RevokeUserPasskey;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Passkeys\Passkey;
 
 function userPasskey(User $user): Passkey
@@ -38,6 +40,32 @@ test('an actor cannot revoke their own passkey here', function (): void {
 
     expect(fn () => RevokeUserPasskey::make()->execute($actor, $actor, $passkey->id))->toThrow(AuthorizationException::class);
     expect(Passkey::query()->find($passkey->id))->not->toBeNull();
+});
+
+test('during an impersonation the impersonated user cannot revoke a passkey of the impersonator', function (): void {
+    Notification::fake();
+    $impersonator = User::factory()->create();
+    $impersonated = User::factory()->create();
+    $passkey = userPasskey($impersonator);
+    Impersonation::begin($impersonator, signedInPage());
+    $this->actingAs($impersonated);
+
+    expect(fn () => RevokeUserPasskey::make()->execute($impersonated, $impersonator, $passkey->id))->toThrow(AuthorizationException::class);
+
+    Notification::assertNothingSent();
+    expect(Passkey::query()->find($passkey->id))->not->toBeNull();
+});
+
+test('during an impersonation the impersonated user revokes a passkey of a third user', function (): void {
+    $impersonated = User::factory()->create();
+    $user = User::factory()->create();
+    $passkey = userPasskey($user);
+    Impersonation::begin(User::factory()->create(), signedInPage());
+    $this->actingAs($impersonated);
+
+    RevokeUserPasskey::make()->execute($impersonated, $user, $passkey->id);
+
+    expect(Passkey::query()->find($passkey->id))->toBeNull();
 });
 
 test('a passkey of another user cannot be revoked', function (): void {

@@ -6,6 +6,7 @@ use App\Domain\Shared\Permission\Actions\UpdateRole;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Spatie\Activitylog\Models\Activity;
 
@@ -69,6 +70,45 @@ test('bypass-authorization cannot be removed from a role that you hold', functio
 
     expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']))->toThrow(AuthorizationException::class)
         ->and($this->role->fresh()?->hasPermissionTo($bypass))->toBeTrue();
+});
+
+test('during an impersonation bypass-authorization cannot be removed from a role that the impersonator holds', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    $impersonator = User::factory()->create();
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
+    grantRoles($impersonator, $this->role);
+    Impersonation::begin($impersonator, signedInPage());
+
+    expect(fn (): Role => UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']))->toThrow(AuthorizationException::class)
+        ->and($this->role->fresh()?->hasPermissionTo($bypass))->toBeTrue();
+});
+
+test('during an impersonation bypass-authorization can be removed from a role that neither user holds', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    $impersonator = User::factory()->create();
+    grantPermissions($this->actor, $bypass);
+    grantPermissions($impersonator, $bypass);
+    $this->role->givePermissionTo($bypass);
+    Impersonation::begin($impersonator, signedInPage());
+
+    UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']);
+
+    expect($this->role->fresh()?->hasPermissionTo($bypass))->toBeFalse();
+});
+
+test('an impersonator who no longer exists does not stop the removal of bypass-authorization', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    $impersonator = User::factory()->create();
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
+    grantRoles($impersonator, $this->role);
+    Impersonation::begin($impersonator, signedInPage());
+    $impersonator->delete();
+
+    UpdateRole::make()->execute($this->actor, $this->role, null, ['system.access']);
+
+    expect($this->role->fresh()?->hasPermissionTo($bypass))->toBeFalse();
 });
 
 test('bypass-authorization can be removed from another role with bypass', function (): void {

@@ -6,6 +6,7 @@ use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\DataTables\Internal\UserDataTable;
 use App\Livewire\Pages\Internal\Controls\User\ImpersonateModal;
 use Filament\Actions\Testing\TestAction;
@@ -57,6 +58,20 @@ test('the delete action is hidden on your own row', function (): void {
         ->assertActionVisible(TestAction::make('delete')->table($other))
         ->assertActionHidden(TestAction::make('delete')->table($this->actor));
 });
+
+test('during an impersonation the delete action is hidden on the row of the impersonator, also with bypass', function (bool $bypass): void {
+    if ($bypass) {
+        grantPermissions($this->actor, 'bypass-authorization');
+    }
+
+    $impersonator = User::factory()->create();
+    $third = User::factory()->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    Livewire::test(UserDataTable::class)
+        ->assertActionVisible(TestAction::make('delete')->table($third))
+        ->assertActionHidden(TestAction::make('delete')->table($impersonator));
+})->with(['without bypass' => false, 'with bypass' => true]);
 
 test('the delete action is hidden without the delete permission', function (): void {
     $other = User::factory()->create();

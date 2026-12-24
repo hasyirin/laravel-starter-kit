@@ -8,6 +8,7 @@ use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Domain\User\Support\Placement;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -50,7 +51,7 @@ class ChangeUserProfile
                 ->whereRelation('permissions', 'name', $this->bypassPermission())
                 ->pluck('name'));
 
-            $self = $actor->is($user);
+            $self = Impersonation::targetsSelf($actor, $user);
             $this->guardProtected($actorBypasses, $self, $newRoles, $currentRoles, $bypassRoles);
             $this->guardProtected($actorBypasses, $self, $newPermissions, $currentPermissions, collect([$this->bypassPermission()]));
 

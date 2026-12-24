@@ -36,7 +36,7 @@
                 @endif
 
                 @can('update', [$user, 'status'])
-                    @unless($user->is(auth()->user()))
+                    @unless(Impersonation::targetsSelf(auth()->user(), $user))
                         @if($user->status === UserStatus::Deactivated)
                             <flux:button
                                 icon="check-circle"
@@ -99,7 +99,7 @@
     @endif
 
     @can('update', [$user, 'status'])
-        @unless($user->is(auth()->user()))
+        @unless(Impersonation::targetsSelf(auth()->user(), $user))
             <livewire:pages.internal.controls.user.status-modal :$user />
         @endunless
     @endcan

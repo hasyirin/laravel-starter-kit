@@ -290,6 +290,34 @@ test('staff cannot deactivate themselves, also with bypass', function (bool $byp
     expect($this->actor->fresh()->status)->toBe(UserStatus::Active);
 })->with(['without bypass' => false, 'with bypass' => true]);
 
+test('during an impersonation staff cannot deactivate or activate the impersonator, and get no identity confirmation, also with bypass', function (bool $bypass): void {
+    if ($bypass) {
+        grantPermissions($this->actor, config()->string('system.permissions.bypass-authorization'));
+    }
+
+    $impersonator = User::factory()->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    Livewire::test(StatusModal::class, ['user' => $impersonator])->call('show')->assertForbidden();
+
+    Livewire::test(StatusModal::class, ['user' => $impersonator])
+        ->set('reason', 'Left the organization.')
+        ->call('deactivate')
+        ->assertForbidden()
+        ->assertNotDispatched('show');
+
+    $deactivated = User::factory()->deactivated()->create();
+    Impersonation::begin($deactivated, signedInPage());
+
+    Livewire::test(StatusModal::class, ['user' => $deactivated])
+        ->call('activate')
+        ->assertForbidden()
+        ->assertNotDispatched('show');
+
+    expect($impersonator->fresh()->status)->toBe(UserStatus::Active)
+        ->and($deactivated->fresh()->status)->toBe(UserStatus::Deactivated);
+})->with(['without bypass' => false, 'with bypass' => true]);
+
 test('staff without bypass cannot deactivate or activate a user with bypass', function (): void {
     $bypass = config()->string('system.permissions.bypass-authorization');
 

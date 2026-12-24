@@ -6,7 +6,7 @@
 
 @php
     $items = array_values(array_filter($items));
-    $home = $home === false ? null : ($home ?? route('home'));
+    $home = $home === false ? null : ($home ?? route(\App\Http\Enums\Area::current()->homeRoute()));
     $hiddenItems = count($items) > $max ? array_slice($items, 0, -2) : [];
     $shownItems = $hiddenItems === [] ? $items : array_slice($items, -2);
     $currentItem = array_pop($shownItems);

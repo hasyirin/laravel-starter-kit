@@ -8,10 +8,13 @@ use App\Domain\Shared\Organization\Models\Branch;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Permission\Models\Role;
+use App\Domain\User\Actions\Management\ResetUserTwoFactor;
 use App\Domain\User\Actions\Management\VerifyUserEmail;
 use App\Domain\User\Actions\Management\VerifyUserPhone;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\Concerns\CanBeDisabled;
+use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Pages\Internal\Controls\User\Concerns\InteractsWithUserForm;
 use App\Livewire\Pages\Shared\Page;
 use Flux\Flux;
@@ -23,6 +26,7 @@ use SensitiveParameter;
 class Show extends Page
 {
     use CanBeDisabled;
+    use ConfirmsIdentity;
     use InteractsWithUserForm;
 
     #[Locked]
@@ -158,6 +162,40 @@ class Show extends Page
         if (! is_string($phone) || ! VerifyUserPhone::make()->execute($actor, $this->user, $phone)) {
             Flux::toast(variant: 'warning', text: __('user/users.verify_phone.changed'));
         }
+    }
+
+    public function twoFactorResettable(): bool
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        return ! $this->isDisabled()
+            && ! $actor->is($this->user)
+            && ! $this->user->is(Impersonation::personAtBrowser())
+            && $actor->can('update', [$this->user, 'two-factor']);
+    }
+
+    public function resetTwoFactor(): void
+    {
+        $this->ensureEnabled();
+        abort_unless($this->twoFactorResettable(), 403);
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        if (! $this->identityConfirmed(__FUNCTION__)) {
+            return;
+        }
+
+        $this->dispatch('modal-close', name: 'reset-two-factor');
+
+        if (! ResetUserTwoFactor::make()->execute($actor, $this->user)) {
+            Flux::toast(variant: 'warning', text: __('user/users.two_factor.nothing'));
+
+            return;
+        }
+
+        Flux::toast(variant: 'success', text: __('user/users.two_factor.done'));
     }
 
     /**

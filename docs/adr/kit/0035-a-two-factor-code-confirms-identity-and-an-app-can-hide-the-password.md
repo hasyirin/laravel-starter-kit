@@ -18,7 +18,7 @@ The form shows the password first when it shows it. The two-factor code comes ne
 
 ## Consequences
 
-- A person who hid the password, has no passkey, and lost their authenticator cannot confirm. They cannot open the Security tab to turn off two-factor authentication. A staff action that resets two-factor authentication is the way out ([#106](https://github.com/hasyirin/laravel-starter-kit/issues/106)). Until it exists, the app must do the reset by hand.
+- A person who hid the password, has no passkey, and lost their authenticator cannot confirm. They cannot open the Security tab to turn off two-factor authentication. Staff with the permission for it reset the two-factor authentication of that user on the user page, after their own identity confirmation ([#106](https://github.com/hasyirin/laravel-starter-kit/issues/106)). Staff cannot reset their own there, so a reset always needs a second person. The reset ends no session, because the password does not change. The user gets an email.
 - A confirmation by a two-factor code sets Laravel's confirmation time, so the `password.confirm` middleware of Fortify accepts it.
 - The code check uses the two-factor provider of Fortify, which refuses a code that was already used. Wrong codes have their own limit of five a minute.
 - An action that needs one method keeps working. One method is a list with one entry.

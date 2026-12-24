@@ -10,16 +10,24 @@ use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Actions\Management\ActivateUser;
 use App\Domain\User\Actions\Management\DeactivateUser;
+use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
+use App\Domain\User\Notifications\TwoFactorWasReset;
+use App\Domain\User\Support\IdentityConfirmation;
+use App\Domain\User\Support\Impersonation;
+use App\Livewire\Auth\IdentityConfirmationForm;
+use App\Livewire\Auth\IdentityConfirmationModal;
 use App\Livewire\Components\Option;
 use App\Livewire\Pages\Internal\Controls\User\ImpersonateModal;
 use App\Livewire\Pages\Internal\Controls\User\Show;
 use App\Livewire\Pages\Internal\Controls\User\StatusModal;
 use App\Livewire\Pages\Internal\Controls\User\Tabs;
 use Carbon\CarbonImmutable;
+use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Js;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
@@ -60,6 +68,11 @@ function treeNames(array $node): array
         ->pluck('name')
         ->merge($childNames)
         ->all();
+}
+
+function twoFactorEntry(string $html): ?Element
+{
+    return HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('[data-test="two-factor"]');
 }
 
 function deactivationBanner(string $html): ?string
@@ -777,4 +790,232 @@ test('the page of a deactivated user has no impersonate button', function (): vo
         ->assertOk()
         ->assertDontSee('data-test="impersonate-button"', false)
         ->assertDontSeeLivewire(ImpersonateModal::class);
+});
+
+test('staff reset the two-factor authentication of a user after identity confirmation', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    Notification::fake();
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->withTwoFactor()->create();
+
+    Livewire::test(Show::class, ['user' => $user])
+        ->call('resetTwoFactor')
+        ->assertDispatched('modal-close', name: 'reset-two-factor')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/users.two_factor.done') && $params['dataset']['variant'] === 'success');
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+    Notification::assertSentTo($user, TwoFactorWasReset::class);
+});
+
+test('the reset asks for identity confirmation first and changes nothing before it', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    Notification::fake();
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $user = User::factory()->withTwoFactor()->create();
+    $page = Livewire::test(Show::class, ['user' => $user]);
+
+    $page->call('resetTwoFactor')
+        ->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $page->instance()->getId())
+        ->assertNotDispatched('modal-close')
+        ->assertNotDispatched('toast-show');
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+    Notification::assertNothingSent();
+});
+
+test('the reset runs after the identity confirmation with no second click', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $user = User::factory()->withTwoFactor()->create();
+    $page = Livewire::test(Show::class, ['user' => $user])->call('resetTwoFactor');
+
+    IdentityConfirmation::record(ConfirmationMethod::Password);
+
+    $page->dispatch(IdentityConfirmationForm::event(), host: $page->instance()->getId())
+        ->assertDispatched('modal-close', name: 'reset-two-factor')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/users.two_factor.done'));
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+});
+
+test('the reset needs update-two-factor', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->withTwoFactor()->create();
+
+    Livewire::test(Show::class, ['user' => $user])
+        ->call('resetTwoFactor')
+        ->assertForbidden();
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+test('staff cannot reset their own two-factor authentication, also with bypass', function (bool $bypass): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+
+    if ($bypass) {
+        grantPermissions($this->actor, 'bypass-authorization');
+    }
+
+    $this->actor->forceFill([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $page = Livewire::test(Show::class, ['user' => $this->actor]);
+
+    expect(twoFactorEntry($page->html())?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"')
+        ->call('resetTwoFactor')
+        ->assertForbidden()
+        ->assertNotDispatched('show');
+
+    expect($this->actor->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+})->with(['without bypass' => false, 'with bypass' => true]);
+
+test('the reset of a user with bypass-authorization needs bypass', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->withTwoFactor()->create();
+    grantPermissions($user, 'bypass-authorization');
+
+    Livewire::test(Show::class, ['user' => $user])
+        ->call('resetTwoFactor')
+        ->assertForbidden();
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+test('the reset of a user without two-factor authentication shows a warning', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    Notification::fake();
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+
+    Livewire::test(Show::class, ['user' => $this->subject])
+        ->call('resetTwoFactor')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/users.two_factor.nothing') && $params['dataset']['variant'] === 'warning');
+
+    Notification::assertNothingSent();
+});
+
+test('the details show enabled two-factor authentication with a reset link', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+
+    $page = Livewire::test(Show::class, ['user' => User::factory()->withTwoFactor()->create()]);
+    $entry = twoFactorEntry($page->html());
+
+    expect($entry?->textContent)->toContain(__('user/users.two_factor.enabled'))
+        ->not->toContain(__('user/users.two_factor.not_enabled'))
+        ->and($entry?->querySelector('[data-test="reset-two-factor-button"]'))->not->toBeNull();
+    $page->assertSeeHtml('wire:click="resetTwoFactor"');
+});
+
+test('the details show two-factor authentication that is not enabled without a reset link', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+
+    $page = Livewire::test(Show::class, ['user' => $this->subject]);
+    $entry = twoFactorEntry($page->html());
+
+    expect($entry?->textContent)->toContain(__('user/users.two_factor.not_enabled'))
+        ->and($entry?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"');
+});
+
+test('the details leave out two-factor authentication when two-factor authentication is off', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $user = User::factory()->withTwoFactor()->create();
+    $this->disableFeature(Feature::TwoFactorAuthentication);
+
+    $page = Livewire::test(Show::class, ['user' => $user]);
+
+    expect(twoFactorEntry($page->html()))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"');
+});
+
+test('the reset link is hidden without update-two-factor', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+
+    $page = Livewire::test(Show::class, ['user' => User::factory()->withTwoFactor()->create()]);
+    $entry = twoFactorEntry($page->html());
+
+    expect($entry?->textContent)->toContain(__('user/users.two_factor.enabled'))
+        ->and($entry?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"');
+});
+
+test('an impersonator cannot reset their own two-factor authentication through the impersonated user', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $impersonator = User::factory()->withTwoFactor()->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    $page = Livewire::test(Show::class, ['user' => $impersonator]);
+
+    expect(twoFactorEntry($page->html())?->textContent)->toContain(__('user/users.two_factor.enabled'))
+        ->and(twoFactorEntry($page->html())?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"')
+        ->call('resetTwoFactor')
+        ->assertForbidden()
+        ->assertNotDispatched('show');
+
+    expect($impersonator->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+test('during an impersonation the page of the impersonated user has no reset, also with bypass', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor', 'bypass-authorization');
+    $this->actor->forceFill([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    Impersonation::begin(User::factory()->create(), signedInPage());
+
+    $page = Livewire::test(Show::class, ['user' => $this->actor]);
+
+    expect(twoFactorEntry($page->html())?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"')
+        ->call('resetTwoFactor')
+        ->assertForbidden()
+        ->assertNotDispatched('show');
+
+    expect($this->actor->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+test('during an impersonation staff reset the two-factor authentication of a third user', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    Impersonation::begin(User::factory()->create(), signedInPage());
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->withTwoFactor()->create();
+
+    Livewire::test(Show::class, ['user' => $user])
+        ->assertSeeHtml('wire:click="resetTwoFactor"')
+        ->call('resetTwoFactor')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === __('user/users.two_factor.done'));
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+});
+
+test('a disabled page does not reset two-factor authentication', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $user = User::factory()->withTwoFactor()->create();
+
+    $page = Livewire::test(Show::class, ['user' => $user, 'disabled' => true]);
+
+    expect(twoFactorEntry($page->html())?->querySelector('[data-test="reset-two-factor-button"]'))->toBeNull();
+    $page->assertDontSeeHtml('wire:click="resetTwoFactor"')
+        ->call('resetTwoFactor')
+        ->assertForbidden();
+
+    expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
 });

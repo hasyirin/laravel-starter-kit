@@ -78,6 +78,7 @@ The roles that `RoleSeeder` and the seeders that extend it create, and the permi
 | `internal.controls.users.update-roles`           | ✓                    |
 | `internal.controls.users.update-sessions`        | ✓                    |
 | `internal.controls.users.update-status`          | ✓                    |
+| `internal.controls.users.update-two-factor`      | ✓                    |
 | `internal.controls.users.delete`                 | ✓                    |
 | `internal.controls.users.impersonate`            | ✓                    |
 | `internal.controls.users.view-audit-log`         | ✓                    |

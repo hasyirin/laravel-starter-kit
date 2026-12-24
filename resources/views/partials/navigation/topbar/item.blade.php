@@ -1,6 +1,25 @@
+@use('Illuminate\View\ComponentAttributeBag')
+
+@php
+    $totalAttributes = new ComponentAttributeBag();
+
+    if ($item->badge === null && $item->total() !== null) {
+        $totalAttributes = new ComponentAttributeBag(['badge:class' => 'ms-2 in-data-open:invisible', 'badge:data-navigation-total' => true]);
+    }
+@endphp
+
 @if(filled($item->children) && ! $item->disabled)
     <flux:dropdown>
-        <flux:navbar.item :icon="$item->icon" icon:trailing="chevron-down" :current="$item->active()">{{ $item->label }}</flux:navbar.item>
+        <flux:navbar.item
+            :attributes="$totalAttributes"
+            :icon="$item->fluxIcon('outline', 'size-5')"
+            icon:trailing="chevron-down"
+            :current="$item->active()"
+            :badge="$item->shownBadge()"
+            :badge-color="$item->shownBadgeColor()"
+        >
+            {{ $item->label }}
+        </flux:navbar.item>
 
         <flux:menu>
             @foreach($item->children as $child)
@@ -12,8 +31,9 @@
     <flux:navbar.item
         :href="$item->disabled ? null : $item->href()"
         :current="$item->active()"
-        :icon="$item->icon"
-        :badge="$item->badge"
+        :icon="$item->fluxIcon('outline', 'size-5')"
+        :badge="$item->shownBadge()"
+        :badge-color="$item->shownBadgeColor()"
         :wire:navigate="$item->hasRoute() && ! $item->disabled"
         :disabled="$item->disabled"
         class="disabled:cursor-default disabled:opacity-50"

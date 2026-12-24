@@ -1,15 +1,12 @@
 @if(filled($item->children) && ! $item->disabled)
-    <flux:sidebar.group expandable :expanded="$item->active()" :icon="$item->icon" :heading="$item->label">
-        @foreach($item->children as $child)
-            {{ $child->render($style) }}
-        @endforeach
-    </flux:sidebar.group>
+    @include('partials.navigation.sidebar.parent')
 @else
     <flux:sidebar.item
         :href="$item->disabled ? null : $item->href()"
         :current="$item->active()"
-        :icon="$item->icon"
-        :badge="$item->badge"
+        :icon="$item->fluxIcon('outline', 'size-4')"
+        :badge="$item->shownBadge()"
+        :badge-color="$item->shownBadgeColor()"
         :wire:navigate="$item->hasRoute() && ! $item->disabled"
         :disabled="$item->disabled"
         class="disabled:cursor-default disabled:opacity-50"

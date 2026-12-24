@@ -355,3 +355,319 @@ test('an item with one enabled child renders its children', function (Style $sty
     'in the sidebar' => [Style::Sidebar, '[data-flux-sidebar-group] [data-flux-sidebar-item][href="https://example.com/sales"]'],
     'in the top bar' => [Style::Topbar, '[data-flux-dropdown] [data-flux-menu-item][href="https://example.com/sales"]'],
 ]);
+
+test('an item totals the whole-number badges of its visible children', function (array $children, ?int $total): void {
+    $item = Item::make(label: 'Reports', children: $children);
+
+    expect($item->total())->toBe($total);
+})->with([
+    'numbers' => [fn (): array => [Item::make(label: 'Sales', badge: 3), Item::make(label: 'Payroll', badge: 2)], 5],
+    'digit text' => [fn (): array => [Item::make(label: 'Sales', badge: '4'), Item::make(label: 'Payroll', badge: 5)], 9],
+    'nine digits' => [fn (): array => [Item::make(label: 'Sales', badge: '999999999'), Item::make(label: 'Payroll', badge: 1)], 1000000000],
+    'ten or more digits add nothing' => [fn (): array => [Item::make(label: 'Sales', badge: '1000000000'), Item::make(label: 'Leave', badge: 1000000000), Item::make(label: 'Claims', badge: str_repeat('9', 20)), Item::make(label: 'Payroll', badge: 2)], 2],
+    'other text adds nothing' => [fn (): array => [Item::make(label: 'Sales', badge: 'New'), Item::make(label: 'Payroll', badge: '1.5'), Item::make(label: 'Leave', badge: 2)], 2],
+    'a negative number adds nothing' => [fn (): array => [Item::make(label: 'Sales', badge: -3), Item::make(label: 'Payroll', badge: 2)], 2],
+    'a hidden child adds nothing' => [fn (): array => [Item::make(label: 'Sales', accessible: false, badge: 7), Item::make(label: 'Payroll', badge: 2)], 2],
+    'a disabled child adds its badge' => [fn (): array => [Item::make(label: 'Sales', badge: 3, disabled: true), Item::make(label: 'Payroll', badge: 1)], 4],
+    'no badges' => [fn (): array => [Item::make(label: 'Sales'), Item::make(label: 'Payroll')], null],
+    'only text' => [fn (): array => [Item::make(label: 'Sales', badge: 'New')], null],
+    'a zero sum' => [fn (): array => [Item::make(label: 'Sales', badge: '00')], null],
+    'a nested own badge replaces its total' => [fn (): array => [
+        Item::make(label: 'Finance', badge: 4, children: [Item::make(label: 'Payroll', badge: 10)]),
+        Item::make(label: 'Sales', badge: 1),
+    ], 5],
+    'a nested total' => [fn (): array => [
+        Item::make(label: 'Finance', children: [Item::make(label: 'Payroll', badge: 3), Item::make(label: 'Leave', badge: 2)]),
+        Item::make(label: 'Sales', badge: 1),
+    ], 6],
+    'a nested text badge hides its total' => [fn (): array => [
+        Item::make(label: 'Finance', badge: 'New', children: [Item::make(label: 'Payroll', badge: 3)]),
+        Item::make(label: 'Sales', badge: 2),
+    ], 2],
+]);
+
+test('an item total takes the color that all counted children share', function (array $children, ?string $color): void {
+    $item = Item::make(label: 'Reports', children: $children);
+
+    expect($item->totalColor())->toBe($color);
+})->with([
+    'the same color' => [fn (): array => [Item::make(label: 'Sales', badge: 3, badgeColor: 'red'), Item::make(label: 'Payroll', badge: '2', badgeColor: 'red')], 'red'],
+    'mixed colors' => [fn (): array => [Item::make(label: 'Sales', badge: 3, badgeColor: 'red'), Item::make(label: 'Payroll', badge: 2, badgeColor: 'blue')], null],
+    'a color and none' => [fn (): array => [Item::make(label: 'Sales', badge: 3, badgeColor: 'red'), Item::make(label: 'Payroll', badge: 2)], null],
+    'no colors' => [fn (): array => [Item::make(label: 'Sales', badge: 3), Item::make(label: 'Payroll', badge: 2)], null],
+    'a text badge does not take part' => [fn (): array => [Item::make(label: 'Sales', badge: 3, badgeColor: 'red'), Item::make(label: 'Payroll', badge: 'New', badgeColor: 'blue')], 'red'],
+    'a zero badge does not take part' => [fn (): array => [Item::make(label: 'Sales', badge: 3, badgeColor: 'red'), Item::make(label: 'Payroll', badge: '00', badgeColor: 'blue')], 'red'],
+    'nothing counts' => [fn (): array => [Item::make(label: 'Sales', badge: 'New', badgeColor: 'red')], null],
+    'a nested total of the same color' => [fn (): array => [
+        Item::make(label: 'Finance', children: [Item::make(label: 'Payroll', badge: 3, badgeColor: 'red')]),
+        Item::make(label: 'Sales', badge: 1, badgeColor: 'red'),
+    ], 'red'],
+    'a nested total of mixed colors' => [fn (): array => [
+        Item::make(label: 'Finance', children: [Item::make(label: 'Payroll', badge: 3, badgeColor: 'red'), Item::make(label: 'Leave', badge: 2, badgeColor: 'blue')]),
+        Item::make(label: 'Sales', badge: 1, badgeColor: 'red'),
+    ], null],
+    'a nested own badge uses its own color' => [fn (): array => [
+        Item::make(label: 'Finance', badge: 4, children: [Item::make(label: 'Payroll', badge: 3, badgeColor: 'red')], badgeColor: 'blue'),
+        Item::make(label: 'Sales', badge: 1, badgeColor: 'blue'),
+    ], 'blue'],
+]);
+
+test('a badge has its color', function (Style $style, string $selector): void {
+    $item = Item::make(label: 'Inbox', href: 'https://example.com/inbox', badge: 3, badgeColor: 'red');
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    expect($document->querySelector($selector)?->classList->contains('text-red-700'))->toBeTrue();
+})->with([
+    'in the sidebar' => [Style::Sidebar, '[data-flux-sidebar-item] [data-flux-navlist-badge]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-navbar-items] > span'],
+]);
+
+test('an icon has its color everywhere it shows', function (Style $style, Item $item, string $selector, string $size): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    $icon = $document->querySelector($selector);
+    expect($icon?->localName)->toBe('svg')
+        ->and($icon->classList->contains('text-red-500'))->toBeTrue()
+        ->and($icon->classList->contains($size))->toBeTrue()
+        ->and($icon->hasAttribute('data-flux-menu-item-icon'))->toBeFalse();
+})->with([
+    'a sidebar item' => [Style::Sidebar, fn (): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: 'red'), '[data-flux-sidebar-item] svg', 'size-4'],
+    'a sidebar heading' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], iconColor: 'red'), '[data-flux-sidebar-group] > button > div > svg', 'size-4'],
+    'a sidebar flyout button' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], iconColor: 'red'), '[data-flux-sidebar-group-dropdown] > button > div > svg', 'size-4'],
+    'a top bar item' => [Style::Topbar, fn (): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: 'red'), '[data-flux-navbar-items] svg', 'size-5'],
+    'a top bar menu item' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales', iconColor: 'red')]), '[data-flux-menu-item] svg', 'me-2'],
+    'a top bar submenu' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Finance', icon: 'inbox', children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')], iconColor: 'red')]), '[data-flux-menu-submenu] > [data-flux-menu-item] svg', 'me-2'],
+]);
+
+test('an icon without a color keeps the look of Flux', function (Style $style, Item $item, string $selector, string $flux): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    expect($document->querySelector($selector)?->getAttribute('class'))->toContain($flux);
+})->with([
+    'a sidebar item' => [Style::Sidebar, fn (): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox'), '[data-flux-sidebar-item] svg', '[[data-flux-sidebar-item]:hover_&]:text-current!'],
+    'a top bar menu item' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales')]), '[data-flux-menu-item] svg[data-flux-menu-item-icon]', 'me-2'],
+]);
+
+test('a parent without a badge renders the same markup as a Flux group', function (?string $icon): void {
+    $children = [Item::make(label: 'Sales', href: 'https://example.com/sales'), Item::make(label: 'Payroll', href: 'https://example.com/payroll')];
+    $item = Item::make(label: 'Reports', icon: $icon, children: $children);
+    $normalize = fn (string $html): string => trim((string) preg_replace_callback(
+        '/class="([^"]*)"/',
+        fn (array $match): string => 'class="'.collect(preg_split('/\s+/', trim($match[1])))->sort()->implode(' ').'"',
+        (string) preg_replace(['/>\s+/', '/\s+</', '/\s+>/', '/\s+/'], ['>', '<', '>', ' '], $html),
+    ));
+
+    $kit = str_replace(' aria-label="Reports"', '', (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]));
+    $flux = (string) $this->blade(<<<'BLADE'
+        <flux:sidebar.group expandable :expanded="false" :icon="$icon" heading="Reports">
+            @foreach($children as $child)
+                {{ $child->render($style) }}
+            @endforeach
+        </flux:sidebar.group>
+        BLADE, ['icon' => $icon, 'children' => $children, 'style' => Style::Sidebar]);
+
+    expect($normalize($kit))->toBe($normalize($flux));
+})->with([
+    'with an icon' => 'chart-bar',
+    'without an icon' => null,
+]);
+
+test('a parent with its own badge shows it and no total', function (Style $style, string $selector): void {
+    $item = Item::make(label: 'Reports', icon: 'chart-bar', badge: 9, children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3)], badgeColor: 'blue');
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    $badge = $document->querySelector($selector);
+    expect($badge?->textContent)->toBe('9')
+        ->and($badge->classList->contains('text-blue-800'))->toBeTrue()
+        ->and($document->querySelector('[data-navigation-total]'))->toBeNull();
+})->with([
+    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > button [data-flux-navlist-badge]'],
+    'in the sidebar flyout heading' => [Style::Sidebar, '[data-flux-sidebar-group-dropdown] [data-flux-menu-heading] [data-flux-navlist-badge]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-navbar-items] > span'],
+]);
+
+test('a parent without its own badge shows the total of its children only while closed', function (Style $style, string $selector, string $hidden): void {
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, badgeColor: 'red'),
+        Item::make(label: 'Payroll', href: 'https://example.com/payroll', badge: '2', badgeColor: 'red'),
+    ]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    $total = $document->querySelector($selector);
+    expect($total?->textContent)->toBe('5')
+        ->and($total->hasAttribute('data-navigation-total'))->toBeTrue()
+        ->and($total->classList->contains('text-red-700'))->toBeTrue()
+        ->and($total->classList->contains($hidden))->toBeTrue();
+})->with([
+    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > button [data-flux-navlist-badge]', 'group-data-open/disclosure-button:hidden'],
+    'in the top bar' => [Style::Topbar, '[data-flux-navbar-items] > span', 'in-data-open:invisible'],
+]);
+
+test('the flyout of a parent shows its badge only inside a menu, and never the total in its heading', function (): void {
+    $item = Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3)]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    $badge = $document->querySelector('[data-flux-sidebar-group-dropdown] > button [data-flux-navlist-badge]');
+    expect($badge?->textContent)->toBe('3')
+        ->and($badge->classList->contains('hidden'))->toBeTrue()
+        ->and($badge->classList->contains('in-data-flux-menu:block'))->toBeTrue()
+        ->and($badge->classList->contains('group-data-open/disclosure-button:hidden'))->toBeTrue()
+        ->and(trim($document->querySelector('[data-flux-sidebar-group-dropdown] [data-flux-menu-heading]')?->textContent ?? ''))->toBe('Reports');
+});
+
+test('an active parent is open before the script runs', function (): void {
+    request()->setRouteResolver(fn () => resolve(Router::class)->getRoutes()->getByName('settings'));
+    $item = Item::make(label: 'Reports', children: [Item::make(label: 'Sales', route: 'settings')]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    expect($document->querySelector('ui-disclosure[open][data-flux-sidebar-group] > button[data-open]'))->not->toBeNull()
+        ->and($document->querySelector('[data-flux-sidebar-group] > button + div[data-open]'))->not->toBeNull();
+});
+
+test('a parent escapes its label in the heading and in the flyout heading', function (?string $icon): void {
+    $item = Item::make(label: '<b>Reports</b>', icon: $icon, children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    expect($html)->not->toContain('<b>Reports</b>')
+        ->and($document->querySelector('b'))->toBeNull()
+        ->and($document->querySelector('[data-flux-sidebar-group] > button')?->textContent)->toContain('<b>Reports</b>');
+})->with([
+    'with an icon' => 'chart-bar',
+    'without an icon' => null,
+]);
+
+test('a disabled parent shows its own badge or else the total', function (Style $style, string $selector, ?int $badge, string $shown): void {
+    $item = Item::make(label: 'Reports', badge: $badge, children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, disabled: true),
+    ]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]), LIBXML_NOERROR);
+
+    expect($document->querySelector($selector)?->textContent)->toBe($shown);
+})->with([
+    'in the sidebar' => [Style::Sidebar, '[data-flux-sidebar-item][disabled] [data-flux-navlist-badge]'],
+    'in the top bar' => [Style::Topbar, '[data-flux-navbar-items][disabled] > span'],
+])->with([
+    'own badge' => [9, '9'],
+    'total' => [null, '3'],
+]);
+
+test('a menu item shows its badge as small text in its color', function (?string $color, string $class): void {
+    $item = Item::make(label: 'Reports', children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, badgeColor: $color)]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]), LIBXML_NOERROR);
+
+    $badge = $document->querySelector('[data-flux-menu-item] > span.ms-auto');
+    expect(trim($badge?->textContent ?? ''))->toBe('3')
+        ->and($badge->classList->contains('text-xs'))->toBeTrue()
+        ->and($badge->classList->contains($class))->toBeTrue();
+})->with([
+    'with a color' => ['red', 'text-red-700'],
+    'without a color' => [null, 'text-zinc-400'],
+]);
+
+test('a submenu shows its own badge or else the total before its chevron', function (?int $badge, string $shown): void {
+    $item = Item::make(label: 'Reports', children: [
+        Item::make(label: '<b>Finance</b>', badge: $badge, children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll', badge: 3)]),
+    ]);
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $heading = $document->querySelector('[data-flux-menu-submenu] > [data-flux-menu-item] > span.flex-1');
+    expect($heading?->textContent ?? '')->toContain('<b>Finance</b>')
+        ->and(trim($heading->querySelector('span.ms-auto')?->textContent ?? ''))->toBe($shown)
+        ->and($heading->nextElementSibling?->localName)->toBe('svg')
+        ->and($html)->not->toContain('<b>Finance</b>');
+})->with([
+    'own badge' => [9, '9'],
+    'total' => [null, '3'],
+]);
+
+test('an icon with a color drops the hover color of Flux in the sidebar', function (): void {
+    $item = Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: 'red');
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-flux-sidebar-item] svg')?->getAttribute('class'))->not->toContain('[[data-flux-sidebar-item]:hover_&]:text-current!');
+});
+
+test('an unknown color name renders the same markup as no color', function (Style $style, Closure $make, string $color): void {
+    $render = fn (?string $name): string => (string) $this->blade('{{ $item->render($style) }}', ['item' => $make($name), 'style' => $style]);
+
+    expect($render($color))->toBe($render(null));
+})->with([
+    'sidebar icons' => [Style::Sidebar, fn (?string $color): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [
+        Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales', iconColor: $color),
+    ], iconColor: $color)],
+    'top bar icons' => [Style::Topbar, fn (?string $color): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [
+        Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales', iconColor: $color),
+        Item::make(label: 'Finance', icon: 'banknotes', children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')], iconColor: $color),
+    ], iconColor: $color)],
+    'a top bar item icon' => [Style::Topbar, fn (?string $color): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: $color)],
+    'sidebar badges' => [Style::Sidebar, fn (?string $color): Item => Item::make(label: 'Reports', icon: 'chart-bar', badge: 9, children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, badgeColor: $color),
+    ], badgeColor: $color)],
+    'a sidebar total' => [Style::Sidebar, fn (?string $color): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, badgeColor: $color),
+    ])],
+    'top bar badges' => [Style::Topbar, fn (?string $color): Item => Item::make(label: 'Reports', children: [
+        Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3, badgeColor: $color),
+        Item::make(label: 'Finance', badge: 4, children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')], badgeColor: $color),
+    ])],
+    'a top bar item badge' => [Style::Topbar, fn (?string $color): Item => Item::make(label: 'Inbox', href: 'https://example.com/inbox', badge: 3, badgeColor: $color)],
+])->with(['gray', 'zinc', 'danger', 'banana']);
+
+test('a badge with HTML is escaped', function (Style $style, Item $item): void {
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => $style]);
+
+    expect($html)->not->toContain('<i>x</i>')
+        ->and(substr_count($html, '&lt;i&gt;x&lt;/i&gt;'))->toBeGreaterThan(0);
+})->with([
+    'in the sidebar heading and flyout' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', badge: '<i>x</i>', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')])],
+    'in a top bar item' => [Style::Topbar, fn (): Item => Item::make(label: 'Inbox', href: 'https://example.com/inbox', badge: '<i>x</i>')],
+    'in a top bar menu item' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: '<i>x</i>')])],
+    'in a top bar submenu' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Finance', badge: '<i>x</i>', children: [Item::make(label: 'Payroll', href: 'https://example.com/payroll')])])],
+]);
+
+test('the flyout button of a parent has its label as its name', function (): void {
+    $item = Item::make(label: '<b>Reports</b>', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    expect($document->querySelector('[data-flux-sidebar-group-dropdown] > button')?->getAttribute('aria-label'))->toBe('<b>Reports</b>')
+        ->and($html)->toContain('aria-label="&lt;b&gt;Reports&lt;/b&gt;"');
+});
+
+test('a top bar parent without a total puts no total attributes on its trigger', function (Item $item): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Topbar]), LIBXML_NOERROR);
+
+    $trigger = $document->querySelector('[data-flux-navbar-items]');
+    expect($trigger?->hasAttribute('badge:class'))->toBeFalse()
+        ->and($trigger->hasAttribute('badge:data-navigation-total'))->toBeFalse()
+        ->and($trigger->hasAttribute('data-navigation-total'))->toBeFalse();
+})->with([
+    'no badge' => fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]),
+    'own badge' => fn (): Item => Item::make(label: 'Reports', badge: 9, children: [Item::make(label: 'Sales', href: 'https://example.com/sales', badge: 3)]),
+]);
+
+test('an item keeps only Flux color names', function (string $color, ?string $kept): void {
+    $item = Item::make(label: 'Inbox', badgeColor: $color, iconColor: $color);
+
+    expect($item->badgeColor)->toBe($kept)
+        ->and($item->iconColor)->toBe($kept);
+})->with([
+    'a Flux name' => ['amber', 'amber'],
+    'gray' => ['gray', null],
+    'zinc' => ['zinc', null],
+    'a Filament name' => ['danger', null],
+    'an unknown name' => ['banana', null],
+]);

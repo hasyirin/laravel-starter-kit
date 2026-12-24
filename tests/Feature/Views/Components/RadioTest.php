@@ -48,3 +48,23 @@ test('the default variant leaves out the icon of an option and shows an HTML lab
         ->and($document->querySelector('[data-test="team-icon"]'))->toBeNull()
         ->and($document->querySelector('ui-radio[value="solo"]'))->not->toBeNull();
 });
+
+test('compact cards are Flux cards at the height of an input, with a label and an icon but no description, also for a radio in the slot', function (): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-radio label="Plan" variant="compact-cards" input-class="max-w-md" :options="$options"><flux:radio value="custom" label="Custom" description="Hidden too" /></x-radio>', ['options' => [
+        Option::make('pro')->label('Pro')->description('Unlimited projects')->icon(new HtmlString('<svg data-test="star"></svg>')),
+    ]]), LIBXML_NOERROR);
+
+    $group = $document->querySelector('ui-radio-group[data-flux-radio-group-cards]');
+    $cards = iterator_to_array($group?->querySelectorAll('ui-radio[data-flux-radio-cards]') ?? []);
+
+    expect($group?->getAttribute('class'))->toContain('max-w-md')
+        ->and(array_map(fn (Element $card): array => [
+            $card->getAttribute('value'),
+            trim($card->querySelector('[data-flux-heading]')?->textContent ?? ''),
+            str_contains((string) $card->getAttribute('class'), 'min-h-10'),
+            str_contains((string) $card->getAttribute('class'), '[&_[data-flux-subheading]]:hidden'),
+            $card->querySelector('[data-flux-radio-indicator]') instanceof Element,
+        ], $cards))
+        ->toBe([['pro', 'Pro', true, true, true], ['custom', 'Custom', true, true, true]])
+        ->and($cards[0]->querySelector('[data-test="star"]'))->not->toBeNull();
+});

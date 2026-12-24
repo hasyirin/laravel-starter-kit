@@ -219,6 +219,12 @@ select:focus[data-flux-control] {
     display: none !important;
 }
 
+/* The rule below uses Flux internals that a Flux update can change. docs/routing.md lists them. A closed tooltip must stay
+hidden, so the rule applies only while the tooltip is open. */
+ui-tooltip[data-label-cut] > [data-flux-tooltip-content]:popover-open {
+    display: block;
+}
+
 /* The card rules below use Flux internals that a Flux update can change. docs/components/card.md lists them. */
 
 /* Folded parts stay in the DOM, so a header with no part shown below it takes the padding Flux gives a last header. The kit

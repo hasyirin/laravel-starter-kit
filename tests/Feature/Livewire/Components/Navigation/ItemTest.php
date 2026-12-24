@@ -433,7 +433,7 @@ test('an icon has its color everywhere it shows', function (Style $style, Item $
         ->and($icon->hasAttribute('data-flux-menu-item-icon'))->toBeFalse();
 })->with([
     'a sidebar item' => [Style::Sidebar, fn (): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: 'red'), '[data-flux-sidebar-item] svg', 'size-4'],
-    'a sidebar heading' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], iconColor: 'red'), '[data-flux-sidebar-group] > button > div > svg', 'size-4'],
+    'a sidebar heading' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], iconColor: 'red'), '[data-flux-sidebar-group] > ui-tooltip > button > div > svg', 'size-4'],
     'a sidebar flyout button' => [Style::Sidebar, fn (): Item => Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')], iconColor: 'red'), '[data-flux-sidebar-group-dropdown] > button > div > svg', 'size-4'],
     'a top bar item' => [Style::Topbar, fn (): Item => Item::make(label: 'Inbox', icon: 'inbox', href: 'https://example.com/inbox', iconColor: 'red'), '[data-flux-navbar-items] svg', 'size-5'],
     'a top bar menu item' => [Style::Topbar, fn (): Item => Item::make(label: 'Reports', children: [Item::make(label: 'Sales', icon: 'inbox', href: 'https://example.com/sales', iconColor: 'red')]), '[data-flux-menu-item] svg', 'me-2'],
@@ -450,6 +450,7 @@ test('an icon without a color keeps the look of Flux', function (Style $style, I
 ]);
 
 test('a parent without a badge renders the same markup as a Flux group', function (?string $icon): void {
+    config(['system.navigation.wrap_labels' => false]);
     $children = [Item::make(label: 'Sales', href: 'https://example.com/sales'), Item::make(label: 'Payroll', href: 'https://example.com/payroll')];
     $item = Item::make(label: 'Reports', icon: $icon, children: $children);
     $normalize = fn (string $html): string => trim((string) preg_replace_callback(
@@ -458,7 +459,11 @@ test('a parent without a badge renders the same markup as a Flux group', functio
         (string) preg_replace(['/>\s+/', '/\s+</', '/\s+>/', '/\s+/'], ['>', '<', '>', ' '], $html),
     ));
 
-    $kit = str_replace(' aria-label="Reports"', '', (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]));
+    $kit = HTMLDocument::createFromString(str_replace(' aria-label="Reports"', '', (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar])), LIBXML_NOERROR);
+    $tooltip = $kit->querySelector('[data-flux-sidebar-group] > ui-tooltip');
+    $heading = $tooltip?->firstElementChild;
+    $heading?->querySelector('[data-navigation-label]')?->removeAttribute('data-navigation-label');
+    $tooltip?->replaceWith($heading);
     $flux = (string) $this->blade(<<<'BLADE'
         <flux:sidebar.group expandable :expanded="false" :icon="$icon" heading="Reports">
             @foreach($children as $child)
@@ -467,7 +472,8 @@ test('a parent without a badge renders the same markup as a Flux group', functio
         </flux:sidebar.group>
         BLADE, ['icon' => $icon, 'children' => $children, 'style' => Style::Sidebar]);
 
-    expect($normalize($kit))->toBe($normalize($flux));
+    expect($heading)->not->toBeNull()
+        ->and($normalize($kit->body->innerHTML))->toBe($normalize(HTMLDocument::createFromString($flux, LIBXML_NOERROR)->body->innerHTML));
 })->with([
     'with an icon' => 'chart-bar',
     'without an icon' => null,
@@ -483,7 +489,7 @@ test('a parent with its own badge shows it and no total', function (Style $style
         ->and($badge->classList->contains('text-blue-800'))->toBeTrue()
         ->and($document->querySelector('[data-navigation-total]'))->toBeNull();
 })->with([
-    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > button [data-flux-navlist-badge]'],
+    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > ui-tooltip > button [data-flux-navlist-badge]'],
     'in the sidebar flyout heading' => [Style::Sidebar, '[data-flux-sidebar-group-dropdown] [data-flux-menu-heading] [data-flux-navlist-badge]'],
     'in the top bar' => [Style::Topbar, '[data-flux-navbar-items] > span'],
 ]);
@@ -502,7 +508,7 @@ test('a parent without its own badge shows the total of its children only while 
         ->and($total->classList->contains('text-red-700'))->toBeTrue()
         ->and($total->classList->contains($hidden))->toBeTrue();
 })->with([
-    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > button [data-flux-navlist-badge]', 'group-data-open/disclosure-button:hidden'],
+    'in the sidebar heading' => [Style::Sidebar, '[data-flux-sidebar-group] > ui-tooltip > button [data-flux-navlist-badge]', 'group-data-open/disclosure-button:hidden'],
     'in the top bar' => [Style::Topbar, '[data-flux-navbar-items] > span', 'in-data-open:invisible'],
 ]);
 
@@ -525,11 +531,11 @@ test('an active parent is open before the script runs', function (): void {
 
     $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
 
-    expect($document->querySelector('ui-disclosure[open][data-flux-sidebar-group] > button[data-open]'))->not->toBeNull()
-        ->and($document->querySelector('[data-flux-sidebar-group] > button + div[data-open]'))->not->toBeNull();
+    expect($document->querySelector('ui-disclosure[open][data-flux-sidebar-group] > ui-tooltip > button[data-open]'))->not->toBeNull()
+        ->and($document->querySelector('[data-flux-sidebar-group] > ui-tooltip + div[data-open]'))->not->toBeNull();
 });
 
-test('a parent escapes its label in the heading and in the flyout heading', function (?string $icon): void {
+test('a parent escapes its label in the heading, its tooltip, and the flyout heading', function (?string $icon): void {
     $item = Item::make(label: '<b>Reports</b>', icon: $icon, children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
 
     $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]);
@@ -537,7 +543,8 @@ test('a parent escapes its label in the heading and in the flyout heading', func
     $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
     expect($html)->not->toContain('<b>Reports</b>')
         ->and($document->querySelector('b'))->toBeNull()
-        ->and($document->querySelector('[data-flux-sidebar-group] > button')?->textContent)->toContain('<b>Reports</b>');
+        ->and($document->querySelector('[data-flux-sidebar-group] > ui-tooltip > button')?->textContent)->toContain('<b>Reports</b>')
+        ->and(trim($document->querySelector('[data-flux-sidebar-group] > ui-tooltip > [data-flux-tooltip-content]')?->textContent ?? ''))->toBe('<b>Reports</b>');
 })->with([
     'with an icon' => 'chart-bar',
     'without an icon' => null,
@@ -671,3 +678,75 @@ test('an item keeps only Flux color names', function (string $color, ?string $ke
     'a Filament name' => ['danger', null],
     'an unknown name' => ['banana', null],
 ]);
+
+test('a label sits in a marked span that truncates by default', function (string $selector): void {
+    config(['system.navigation.wrap_labels' => false]);
+    $item = Item::make(label: 'Reports', icon: 'chart-bar', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    $label = $document->querySelector($selector);
+    expect(trim($label?->textContent ?? ''))->not->toBeEmpty()
+        ->and($label->classList->contains('truncate'))->toBeTrue()
+        ->and($label->classList->contains('whitespace-normal'))->toBeFalse()
+        ->and($label->closest('button, a')?->classList->contains('h-auto!'))->toBeFalse();
+})->with([
+    'a leaf' => '[data-flux-sidebar-item] [data-navigation-label]',
+    'a heading' => '[data-flux-sidebar-group] > ui-tooltip > button [data-navigation-label]',
+]);
+
+test('a parent heading has a hidden tooltip with its label', function (?string $icon): void {
+    $item = Item::make(label: 'Reports', icon: $icon, children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    $tooltip = $document->querySelector('ui-disclosure[data-flux-sidebar-group] > ui-tooltip');
+    $content = $tooltip?->lastElementChild;
+    expect($tooltip?->firstElementChild?->localName)->toBe('button')
+        ->and($document->querySelector('ui-disclosure[data-flux-sidebar-group] button'))->toBe($tooltip->firstElementChild)
+        ->and($document->querySelector('ui-disclosure[data-flux-sidebar-group]')?->lastElementChild?->querySelector('[data-flux-sidebar-item]'))->not->toBeNull()
+        ->and($content?->hasAttribute('data-flux-tooltip-content'))->toBeTrue()
+        ->and($content->classList->contains('hidden'))->toBeTrue()
+        ->and(trim($content->textContent))->toBe('Reports');
+})->with([
+    'with an icon' => 'chart-bar',
+    'without an icon' => null,
+]);
+
+test('a label wraps and its row grows when the app turns on wrapping', function (string $selector): void {
+    config(['system.navigation.wrap_labels' => true]);
+    $item = Item::make(label: 'Reports', children: [Item::make(label: 'Sales', href: 'https://example.com/sales')]);
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    $label = $document->querySelector($selector);
+    $row = $label?->closest('button, a');
+    expect($label?->classList->contains('truncate'))->toBeFalse()
+        ->and($label->classList->contains('whitespace-normal'))->toBeTrue()
+        ->and($label->classList->contains('wrap-break-word'))->toBeTrue()
+        ->and($label->classList->contains('text-start'))->toBeTrue()
+        ->and(collect(['h-auto!', 'min-h-8', 'py-1!', 'in-data-flux-sidebar-on-mobile:min-h-10'])->every(fn (string $class): bool => $row?->classList->contains($class) ?? false))->toBeTrue();
+})->with([
+    'a leaf' => '[data-flux-sidebar-item] [data-navigation-label]',
+    'a heading' => '[data-flux-sidebar-group] > ui-tooltip > button [data-navigation-label]',
+]);
+
+test('labels truncate when the app config has no wrapping key', function (): void {
+    config(['system.navigation' => ['app' => Style::Sidebar]]);
+    $item = Item::make(label: 'Sales', href: 'https://example.com/sales');
+
+    $document = HTMLDocument::createFromString((string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-navigation-label]')?->classList->contains('truncate'))->toBeTrue();
+});
+
+test('a leaf escapes its label in its tooltip', function (): void {
+    $item = Item::make(label: '<b>Sales</b>', href: 'https://example.com/sales');
+
+    $html = (string) $this->blade('{{ $item->render($style) }}', ['item' => $item, 'style' => Style::Sidebar]);
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    expect($html)->not->toContain('<b>Sales</b>')
+        ->and($document->querySelector('b'))->toBeNull()
+        ->and(trim($document->querySelector('[data-flux-sidebar-item] + [data-flux-tooltip-content]')?->textContent ?? ''))->toBe('<b>Sales</b>');
+});

@@ -287,6 +287,24 @@ If no child adds a number, the parent shows no total. The total takes the color 
 
 The top bar hides the total of an open dropdown with `in-data-open:invisible`, so the other items do not move. A submenu in a dropdown keeps its total while it is open, because Flux does not mark an open submenu.
 
+### Long Labels
+
+In the sidebar, a label that is too long for its row is cut at the end. A hover or keyboard focus on a cut label then shows the full label in a tooltip. A label that fits shows no tooltip. This applies to items, to children, and to the headings of parents. In the collapsed sidebar, the tooltip of an item works as before.
+
+`resources/js/components/cut-labels.js` measures a label at each hover and each focus. So the tooltip also works for a parent that opens later, after a visit with `wire:navigate`, and when a badge shows or hides.
+
+A tap on a touch screen follows the link and shows no tooltip. If most users of an app have touch screens, turn on wrapping instead.
+
+To let long labels wrap onto more lines, set `system.navigation.wrap_labels` to true in `config/system.php`. The default is false.
+
+```php
+'navigation' => [
+    'wrap_labels' => true,
+],
+```
+
+With wrapping, a row with a long label grows, and its icon, badge, and chevron stay in the middle. A row of one line keeps its height, also on small screens and in the collapsed sidebar. A wrapped label is never cut, so it shows no tooltip. The switch applies to the sidebar of each area and to the drawer of the top bar on small screens.
+
 ### Flux Internals of a Parent
 
 In the sidebar, `resources/views/partials/navigation/sidebar/parent.blade.php` draws a parent, not the Flux sidebar group. It is a copy of parts of `vendor/livewire/flux/stubs/resources/views/flux/sidebar/group.blade.php`, with a badge added:
@@ -302,6 +320,19 @@ The partial also uses these parts of Flux:
 - `ui-disclosure` puts `data-open` on its button while it is open. The total badge hides by the named group of that button.
 - The partial prints `open` on `ui-disclosure`, and `data-open` on its button and its panel, when a child is the current page. So an open parent never shows its total before the script starts.
 - `ui-dropdown` puts `data-open` on its trigger. The flyout button and the top bar dropdown use it.
+
+The tooltip of a long label uses these parts of Flux:
+
+- `ui-tooltip` takes its first child as the trigger and its last child as the tooltip. It opens the tooltip as a popover on hover and on keyboard focus.
+- The tooltip is the element with `data-flux-tooltip-content`. The Flux sidebar item hides it with two classes:
+  - `not-in-data-flux-sidebar-collapsed-desktop:hidden` hides it outside the collapsed sidebar.
+  - `in-data-flux-sidebar-group-dropdown:hidden` hides it in the flyout menu of the collapsed sidebar.
+- The kit rule shows the tooltip of a cut label in both places. So a cut label in the flyout menu now shows its tooltip too.
+- `resources/js/components/cut-labels.js` puts `data-label-cut` on the `ui-tooltip` of a cut label. A rule in `resources/css/app.css` then shows the open tooltip, and only while it is open.
+
+The heading button of a parent sits in a `ui-tooltip`, and its label has `data-navigation-label`. Flux has neither, so this is a second difference from Flux. `ui-disclosure` takes its first button as the heading and its last child as the panel, so the wrapper does not change it. The test that compares a parent with the Flux group removes the wrapper and the attribute first.
+
+Flux gives the trigger of a tooltip an `aria-describedby` that points to the tooltip. So a screen reader can read the label as the name and again as the description. Flux does the same for each sidebar item, so the kit keeps it.
 
 A Flux update does not change the copy. After you upgrade Flux, compare the Flux file with the partial, and copy each change in the markup or the classes.
 
@@ -320,6 +351,15 @@ The kit changes files that an app often has its own copy of. After you pull, do 
 4. Check your parents in the sidebar and the top bar. Two things change without a change in your code:
    - A closed parent without its own badge now shows the total of the number badges of its children.
    - A parent with its own badge now shows it. Before, the kit did not show the badge of a parent.
+
+### After You Pull the Long Labels
+
+The kit changes more files that an app often has its own copy of. After you pull, do these steps:
+
+1. Merge your copies of `resources/views/partials/navigation/sidebar/item.blade.php` and `resources/views/partials/navigation/sidebar/parent.blade.php`.
+2. Merge your copy of `resources/js/app.js`. It imports the default function of `resources/js/components/cut-labels.js` and calls it once in `start()`.
+3. Merge your copy of `resources/css/app.css`. It has one new rule for `ui-tooltip[data-label-cut]`.
+4. To let labels wrap, add `'wrap_labels' => true` to the navigation array of your `config/system.php`. Without the key, labels are cut and show a tooltip.
 
 ## Horizon
 

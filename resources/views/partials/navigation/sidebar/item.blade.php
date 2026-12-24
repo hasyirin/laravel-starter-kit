@@ -1,3 +1,9 @@
+@php
+    $wrapLabels = config()->boolean('system.navigation.wrap_labels', false);
+    $wrappingRowClasses = 'h-auto! min-h-8 py-1! in-data-flux-sidebar-on-mobile:min-h-10';
+    $wrappingLabelClasses = 'min-w-0 text-start whitespace-normal wrap-break-word';
+@endphp
+
 @if(filled($item->children) && ! $item->disabled)
     @include('partials.navigation.sidebar.parent')
 @else
@@ -9,8 +15,11 @@
         :badge-color="$item->shownBadgeColor()"
         :wire:navigate="$item->hasRoute() && ! $item->disabled"
         :disabled="$item->disabled"
-        class="disabled:cursor-default disabled:opacity-50"
+        :class="Arr::toCssClasses([
+            'disabled:cursor-default disabled:opacity-50',
+            $wrappingRowClasses => $wrapLabels,
+        ])"
     >
-        {{ $item->label }}
+        <span data-navigation-label @class(['block', 'truncate' => ! $wrapLabels, $wrappingLabelClasses => $wrapLabels])>{{ $item->label }}</span>
     </flux:sidebar.item>
 @endif

@@ -7,28 +7,40 @@
 
 @if($item->icon)
     <ui-disclosure class="group/disclosure in-data-flux-sidebar-collapsed-desktop:hidden" @if($open) open @endif data-flux-sidebar-group>
-        <button
-            type="button"
-            class="group/disclosure-button my-px flex h-8 w-full min-w-0 items-center rounded-lg border-1 border-transparent text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 in-data-flux-sidebar-on-mobile:h-10 dark:text-white/80 dark:hover:bg-white/[7%] dark:hover:text-white"
-            @if($open) data-open @endif
-        >
-            <div class="px-3">
-                @include('partials.navigation.icon', ['icon' => $item->icon, 'color' => $item->iconColor, 'variant' => 'outline', 'class' => 'size-4'])
-            </div>
+        <flux:tooltip position="right" class="block min-w-0">
+            <button
+                type="button"
+                @class([
+                    'group/disclosure-button my-px flex h-8 w-full min-w-0 items-center rounded-lg border-1 border-transparent text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 in-data-flux-sidebar-on-mobile:h-10 dark:text-white/80 dark:hover:bg-white/[7%] dark:hover:text-white',
+                    $wrappingRowClasses => $wrapLabels,
+                ])
+                @if($open) data-open @endif
+            >
+                <div class="px-3">
+                    @include('partials.navigation.icon', ['icon' => $item->icon, 'color' => $item->iconColor, 'variant' => 'outline', 'class' => 'size-4'])
+                </div>
 
-            <span class="flex-1 truncate text-left text-sm font-medium rtl:text-right">{{ $item->label }}</span>
+                <span
+                    data-navigation-label
+                    @class(['flex-1 text-left text-sm font-medium rtl:text-right', 'truncate' => ! $wrapLabels, $wrappingLabelClasses => $wrapLabels])
+                >
+                    {{ $item->label }}
+                </span>
 
-            @if($badge !== null)
-                <flux:navlist.badge :color="$item->shownBadgeColor()" :data-navigation-total="$showingTotal" :class="trim('ms-3 '.$badgeClasses)">
-                    {{ $badge }}
-                </flux:navlist.badge>
-            @endif
+                @if($badge !== null)
+                    <flux:navlist.badge :color="$item->shownBadgeColor()" :data-navigation-total="$showingTotal" :class="trim('ms-3 '.$badgeClasses)">
+                        {{ $badge }}
+                    </flux:navlist.badge>
+                @endif
 
-            <div class="ps-3 pe-2.5">
-                <flux:icon.chevron-down class="hidden size-3! group-data-open/disclosure-button:block" />
-                <flux:icon.chevron-right class="block size-3! group-data-open/disclosure-button:hidden rtl:rotate-180" />
-            </div>
-        </button>
+                <div class="ps-3 pe-2.5">
+                    <flux:icon.chevron-down class="hidden size-3! group-data-open/disclosure-button:block" />
+                    <flux:icon.chevron-right class="block size-3! group-data-open/disclosure-button:hidden rtl:rotate-180" />
+                </div>
+            </button>
+
+            <flux:tooltip.content class="hidden cursor-default">{{ $item->label }}</flux:tooltip.content>
+        </flux:tooltip>
 
         <div class="relative hidden min-w-0 ps-7 data-open:block" @if($open) data-open @endif>
             <div class="absolute inset-y-[3px] start-0 ms-5 w-px bg-zinc-200 dark:bg-white/30"></div>
@@ -106,26 +118,35 @@
     </flux:dropdown>
 @else
     <ui-disclosure class="group/disclosure in-data-flux-sidebar-collapsed-desktop:hidden" @if($open) open @endif data-flux-sidebar-group>
-        <button
-            type="button"
-            class="group/disclosure-button my-px flex h-8 w-full min-w-0 items-center rounded-lg border-1 border-transparent text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 in-data-flux-sidebar-on-mobile:h-10 dark:text-white/80 dark:hover:bg-white/[7%] dark:hover:text-white"
-            @if($open) data-open @endif
-        >
-            <div class="ps-3.5 pe-3.5">
-                <flux:icon.chevron-down class="hidden size-3! group-data-open/disclosure-button:block" />
-                <flux:icon.chevron-right class="block size-3! group-data-open/disclosure-button:hidden rtl:rotate-180" />
-            </div>
-
-            <span class="truncate text-sm font-medium">{{ $item->label }}</span>
-
-            @if($badge !== null)
-                <div class="ms-auto ps-3 pe-1.5">
-                    <flux:navlist.badge :color="$item->shownBadgeColor()" :data-navigation-total="$showingTotal" :class="$badgeClasses">
-                        {{ $badge }}
-                    </flux:navlist.badge>
+        <flux:tooltip position="right" class="block min-w-0">
+            <button
+                type="button"
+                @class([
+                    'group/disclosure-button my-px flex h-8 w-full min-w-0 items-center rounded-lg border-1 border-transparent text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 in-data-flux-sidebar-on-mobile:h-10 dark:text-white/80 dark:hover:bg-white/[7%] dark:hover:text-white',
+                    $wrappingRowClasses => $wrapLabels,
+                ])
+                @if($open) data-open @endif
+            >
+                <div class="ps-3.5 pe-3.5">
+                    <flux:icon.chevron-down class="hidden size-3! group-data-open/disclosure-button:block" />
+                    <flux:icon.chevron-right class="block size-3! group-data-open/disclosure-button:hidden rtl:rotate-180" />
                 </div>
-            @endif
-        </button>
+
+                <span data-navigation-label @class(['text-sm font-medium', 'truncate' => ! $wrapLabels, $wrappingLabelClasses => $wrapLabels])>
+                    {{ $item->label }}
+                </span>
+
+                @if($badge !== null)
+                    <div class="ms-auto ps-3 pe-1.5">
+                        <flux:navlist.badge :color="$item->shownBadgeColor()" :data-navigation-total="$showingTotal" :class="$badgeClasses">
+                            {{ $badge }}
+                        </flux:navlist.badge>
+                    </div>
+                @endif
+            </button>
+
+            <flux:tooltip.content class="hidden cursor-default">{{ $item->label }}</flux:tooltip.content>
+        </flux:tooltip>
 
         <div class="relative hidden min-w-0 ps-7 data-open:block" @if($open) data-open @endif>
             <div class="absolute inset-y-[3px] start-0 ms-5 w-px bg-zinc-200 dark:bg-white/30"></div>

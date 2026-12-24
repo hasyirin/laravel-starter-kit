@@ -1,4 +1,4 @@
-// Flux keeps the focus on an element inside its control, so the control never gets a blur event, and wire:model.blur never fires.
+// Flux keeps the focus on an element inside its control, so the control never gets a blur event, and wire:model.blur and wire:model.live.blur never fire.
 // Send one when the focus leaves the control. A click inside the control can move the focus to no element, so the click counts as inside.
 export default function blurOnLeave() {
     let pressed = null;

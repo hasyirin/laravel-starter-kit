@@ -107,8 +107,8 @@ test('saving keeps the service that the API client itself is linked to', functio
         ->assertHasNoErrors();
 });
 
-test('a service that the app no longer declares still shows, and saving is refused until the system administrator clears it', function (): void {
-    config(['system.api.services' => []]);
+test('a linked service that cannot be linked still shows, and saving is refused until the system administrator clears it', function (array $services): void {
+    config(['system.api.services' => $services]);
     $this->apiClient->update(['service' => 'billing']);
 
     Livewire::test(Show::class, ['apiClient' => $this->apiClient])
@@ -123,7 +123,10 @@ test('a service that the app no longer declares still shows, and saving is refus
         ->assertHasNoErrors();
 
     expect($this->apiClient->fresh()->only('enabled', 'service'))->toBe(['enabled' => false, 'service' => null]);
-});
+})->with([
+    'the app no longer declares it' => [[]],
+    'the app marks it as not linkable' => [['billing' => ['base_url' => 'https://billing.test', 'linkable' => false]]],
+]);
 
 test('the form is read-only without update', function (): void {
     revokePermissions($this->actor, 'system.api-clients.update');

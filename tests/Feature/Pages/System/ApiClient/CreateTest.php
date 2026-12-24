@@ -279,6 +279,20 @@ test('the service must be a service that the app declares', function (): void {
         ->assertHasErrors(['form.service' => 'in']);
 });
 
+test('a service that is not linkable is not offered and is refused', function (): void {
+    config(['system.api.services' => [
+        'billing' => ['base_url' => 'https://billing.test'],
+        'maps' => ['base_url' => 'https://maps.test', 'linkable' => false],
+    ]]);
+
+    apiClientCreate()
+        ->assertSeeHtml('value="billing"')
+        ->assertDontSeeHtml('value="maps"')
+        ->set('form.service', 'maps')
+        ->call('save')
+        ->assertHasErrors(['form.service' => 'in']);
+});
+
 test('the service must not be linked to another API client that is not deleted', function (): void {
     config(['system.api.services' => ['billing' => ['base_url' => 'https://billing.test'], 'maps' => ['base_url' => 'https://maps.test']]]);
     ApiClient::factory()->create(['service' => 'billing']);
@@ -322,4 +336,10 @@ test('the service field shows only when the app declares a service', function ()
     config(['system.api.services' => ['billing' => ['base_url' => 'https://billing.test']]]);
 
     Livewire::test(Create::class)->assertSeeHtml('wire:model="form.service"');
+});
+
+test('the service field does not show when no service is linkable', function (): void {
+    config(['system.api.services' => ['maps' => ['base_url' => 'https://maps.test', 'linkable' => false]]]);
+
+    Livewire::test(Create::class)->assertDontSeeHtml('wire:model="form.service"');
 });

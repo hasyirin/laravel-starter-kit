@@ -8,7 +8,9 @@ use App\Domain\User\Actions\Management\ActivateUser;
 use App\Domain\User\Actions\Management\DeactivateUser;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 
 test('activating a user clears the deactivation', function (): void {
@@ -52,6 +54,30 @@ test('a user cannot activate themselves', function (): void {
 
     expect(fn () => ActivateUser::make()->execute($user, $user))->toThrow(AuthorizationException::class);
     expect($user->fresh()->status)->toBe(UserStatus::Deactivated);
+});
+
+test('during an impersonation the impersonated user cannot activate the impersonator', function (): void {
+    Notification::fake();
+    $impersonator = User::factory()->deactivated()->create();
+    $impersonated = User::factory()->create();
+    Impersonation::begin($impersonator, signedInPage());
+    $this->actingAs($impersonated);
+
+    expect(fn () => ActivateUser::make()->execute($impersonated, $impersonator))->toThrow(AuthorizationException::class);
+
+    Notification::assertNothingSent();
+    expect($impersonator->fresh()->status)->toBe(UserStatus::Deactivated);
+});
+
+test('during an impersonation the impersonated user activates a third user', function (): void {
+    $impersonated = User::factory()->create();
+    $user = User::factory()->deactivated()->create();
+    Impersonation::begin(User::factory()->create(), signedInPage());
+    $this->actingAs($impersonated);
+
+    ActivateUser::make()->execute($impersonated, $user);
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
 test('a user without bypass-authorization cannot activate a user who has it', function (): void {

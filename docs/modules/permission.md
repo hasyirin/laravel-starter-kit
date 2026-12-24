@@ -147,6 +147,9 @@ The names of the tests in `tests/Feature/Domain/Shared/Permission`. A failing te
 - a role with bypass-authorization cannot be changed without bypass
 - bypass-authorization cannot be added without bypass
 - bypass-authorization cannot be removed from a role that you hold
+- during an impersonation bypass-authorization cannot be removed from a role that the impersonator holds
+- during an impersonation bypass-authorization can be removed from a role that neither user holds
+- an impersonator who no longer exists does not stop the removal of bypass-authorization
 - bypass-authorization can be removed from another role with bypass
 
 ### HasFrozenRoles

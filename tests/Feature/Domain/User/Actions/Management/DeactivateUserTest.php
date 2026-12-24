@@ -12,7 +12,9 @@ use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 
 test('deactivating a user records the time, the reason and the actor', function (): void {
@@ -104,6 +106,39 @@ test('a user cannot deactivate themselves', function (): void {
 
     expect(fn () => DeactivateUser::make()->execute($user, $user, 'Reason.'))->toThrow(AuthorizationException::class);
     expect($user->fresh()->deactivated_at)->toBeNull();
+});
+
+test('during an impersonation the impersonated user cannot deactivate the impersonator', function (): void {
+    Notification::fake();
+    $impersonator = User::factory()->create();
+    $impersonated = User::factory()->create();
+    UserSession::factory()->forUser($impersonator)->create();
+    Impersonation::begin($impersonator, signedInPage());
+    $this->actingAs($impersonated);
+
+    expect(fn () => DeactivateUser::make()->execute($impersonated, $impersonator, 'Reason.'))->toThrow(AuthorizationException::class);
+
+    Notification::assertNothingSent();
+    expect($impersonator->fresh()->deactivated_at)->toBeNull()
+        ->and(UserSession::query()->where('user_id', $impersonator->id)->count())->toBe(1);
+});
+
+test('during an impersonation the impersonated user deactivates a third user, and stays the actor', function (): void {
+    $impersonator = User::factory()->create();
+    $impersonated = User::factory()->create();
+    $user = User::factory()->create();
+    Impersonation::begin($impersonator, signedInPage());
+    $this->actingAs($impersonated);
+
+    DeactivateUser::make()->execute($impersonated, $user, 'Reason.');
+
+    $user = $user->fresh();
+    $entry = Activity::query()->whereMorphedTo('subject', $user)->where('event', 'updated')->sole();
+
+    expect($user->status)->toBe(UserStatus::Deactivated)
+        ->and($user->action(Act::Deactivate)?->actor_id)->toBe($impersonated->id)
+        ->and($entry->causer?->is($impersonated))->toBeTrue()
+        ->and($entry->getProperty('impersonator_id'))->toBe($impersonator->id);
 });
 
 test('a user without bypass-authorization cannot deactivate a user who has it', function (): void {

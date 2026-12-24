@@ -302,6 +302,67 @@ test('your own roles and permissions are read-only without bypass', function ():
         ->and($component->instance()->editable('permissions'))->toBeFalse();
 });
 
+test('during an impersonation the roles and permissions of the impersonator are read-only, and the other fields still save', function (): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-roles', 'internal.controls.users.update-permissions');
+    Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
+    Role::query()->create(['name' => 'viewer', 'guard_name' => 'web']);
+    $impersonator = User::factory()->create();
+    grantRoles($impersonator, 'editor');
+    Impersonation::begin($impersonator, signedInPage());
+
+    $component = Livewire::test(Show::class, ['user' => $impersonator]);
+
+    expect(roleOptionStates($component))->toBe(['editor' => true, 'viewer' => true])
+        ->and($component->instance()->editable('permissions'))->toBeFalse();
+
+    $component->set('form.name', 'Renamed')
+        ->set('form.roles', ['editor', 'viewer'])
+        ->set('form.permissions', ['internal.access'])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $impersonator = $impersonator->fresh();
+    expect($impersonator->name)->toBe('Renamed')
+        ->and($impersonator->profile->getRoleNames()->all())->toBe(['editor'])
+        ->and($impersonator->profile->getPermissionNames()->all())->toBe([]);
+});
+
+test('during an impersonation the bypass role and the direct bypass-authorization of the impersonator are locked with bypass', function (): void {
+    $this->seed(SystemAdminRoleSeeder::class);
+    grantPermissions($this->actor, 'bypass-authorization');
+    $impersonator = User::factory()->create();
+    Profile::factory()->for($impersonator)->withRoles('system-admin')->withPermissions('bypass-authorization')->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    $component = Livewire::test(Show::class, ['user' => $impersonator]);
+
+    expect(roleOptionStates($component))->toBe(['system-admin' => true])
+        ->and($component->instance()->lockedPermissions->all())->toBe(['bypass-authorization']);
+
+    $component->set('form.roles', [])->call('save')->assertForbidden();
+
+    expect($impersonator->fresh()->profile->getRoleNames()->all())->toBe(['system-admin']);
+});
+
+test('during an impersonation with bypass the impersonator gets a new role, and their bypass role stays locked', function (): void {
+    $this->seed(SystemAdminRoleSeeder::class);
+    grantPermissions($this->actor, 'bypass-authorization');
+    Role::query()->create(['name' => 'editor', 'guard_name' => 'web']);
+    $impersonator = User::factory()->create();
+    Profile::factory()->for($impersonator)->withRoles('system-admin')->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    $component = Livewire::test(Show::class, ['user' => $impersonator]);
+
+    expect(roleOptionStates($component))->toBe(['editor' => false, 'system-admin' => true]);
+
+    $component->set('form.roles', ['editor', 'system-admin'])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($impersonator->fresh()->profile->getRoleNames()->sort()->values()->all())->toBe(['editor', 'system-admin']);
+});
+
 test('your own bypass role is locked', function (): void {
     $this->seed(SystemAdminRoleSeeder::class);
     grantPermissions($this->actor, 'bypass-authorization');
@@ -783,6 +844,32 @@ test('your own page has no deactivate button, also with bypass', function (bool 
         ->assertDontSeeLivewire(StatusModal::class);
 })->with(['without bypass' => false, 'with bypass' => true]);
 
+test('during an impersonation the page of the impersonator has no status buttons, also with bypass', function (bool $bypass, bool $deactivated): void {
+    grantPermissions($this->actor, 'internal.controls.users.update-status');
+
+    if ($bypass) {
+        grantPermissions($this->actor, 'bypass-authorization');
+    }
+
+    $impersonator = $deactivated ? User::factory()->deactivated()->create() : User::factory()->create();
+    $third = User::factory()->create();
+    Impersonation::begin($impersonator, signedInPage());
+
+    $this->get(route('internal.controls.users.show', $impersonator))
+        ->assertOk()
+        ->assertDontSee('data-test="deactivate-button"', false)
+        ->assertDontSee('data-test="activate-button"', false)
+        ->assertDontSeeLivewire(StatusModal::class);
+
+    $this->get(route('internal.controls.users.show', $third))
+        ->assertSee('data-test="deactivate-button"', false)
+        ->assertSeeLivewire(StatusModal::class);
+})->with([
+    'without bypass' => [false, false],
+    'with bypass' => [true, false],
+    'deactivated, with bypass' => [true, true],
+]);
+
 test('the page of a deactivated user has no impersonate button', function (): void {
     grantPermissions($this->actor, 'internal.controls.users.impersonate');
 
@@ -950,9 +1037,14 @@ test('the reset link is hidden without update-two-factor', function (): void {
     $page->assertDontSeeHtml('wire:click="resetTwoFactor"');
 });
 
-test('an impersonator cannot reset their own two-factor authentication through the impersonated user', function (): void {
+test('an impersonator cannot reset their own two-factor authentication through the impersonated user, also with bypass', function (bool $bypass): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
     grantPermissions($this->actor, 'internal.controls.users.update-two-factor');
+
+    if ($bypass) {
+        grantPermissions($this->actor, 'bypass-authorization');
+    }
+
     $impersonator = User::factory()->withTwoFactor()->create();
     Impersonation::begin($impersonator, signedInPage());
 
@@ -966,7 +1058,7 @@ test('an impersonator cannot reset their own two-factor authentication through t
         ->assertNotDispatched('show');
 
     expect($impersonator->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
-});
+})->with(['without bypass' => false, 'with bypass' => true]);
 
 test('during an impersonation the page of the impersonated user has no reset, also with bypass', function (): void {
     $this->skipUnlessFeature(Feature::TwoFactorAuthentication);

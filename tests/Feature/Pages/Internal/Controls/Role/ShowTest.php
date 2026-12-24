@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\Pages\Internal\Controls\Role\Show;
 use App\Livewire\Pages\Internal\Controls\Role\Tabs;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -145,6 +146,54 @@ test('bypass-authorization is locked on a role that you hold', function (): void
     grantRoles($this->actor, $this->role);
 
     expect(Livewire::test(Show::class, ['role' => $this->role])->instance()->lockedPermissions->all())->toBe([$bypass]);
+});
+
+test('during an impersonation bypass-authorization is locked on a role that the impersonator holds, and stays', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
+    $impersonator = User::factory()->create();
+    grantRoles($impersonator, $this->role);
+    Impersonation::begin($impersonator, signedInPage());
+
+    $page = Livewire::test(Show::class, ['role' => $this->role]);
+
+    expect($page->instance()->lockedPermissions->all())->toBe([$bypass]);
+
+    $page->set('form.permissions', ['system.access'])
+        ->call('save')
+        ->assertForbidden();
+
+    expect($this->role->fresh()->hasPermissionTo($bypass))->toBeTrue();
+});
+
+test('during an impersonation bypass-authorization stays editable on a role that neither user holds', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
+    Impersonation::begin(User::factory()->create(), signedInPage());
+
+    $page = Livewire::test(Show::class, ['role' => $this->role]);
+
+    expect($page->instance()->lockedPermissions->all())->toBe([]);
+
+    $page->set('form.permissions', ['system.access'])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->role->fresh()->hasPermissionTo($bypass))->toBeFalse();
+});
+
+test('the page opens when the impersonator no longer exists', function (): void {
+    $bypass = config()->string('system.permissions.bypass-authorization');
+    grantPermissions($this->actor, $bypass);
+    $this->role->givePermissionTo($bypass);
+    $impersonator = User::factory()->create();
+    grantRoles($impersonator, $this->role);
+    Impersonation::begin($impersonator, signedInPage());
+    $impersonator->delete();
+
+    expect(Livewire::test(Show::class, ['role' => $this->role])->assertOk()->instance()->lockedPermissions->all())->toBe([]);
 });
 
 test('the breadcrumbs lead back to the roles', function (): void {

@@ -9,7 +9,9 @@ use App\Domain\User\Enums\SignInEvent;
 use App\Domain\User\Models\SignInEntry;
 use App\Domain\User\Models\User;
 use App\Domain\User\Models\UserSession;
+use App\Domain\User\Support\Impersonation;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -21,6 +23,33 @@ test('an actor cannot delete themselves', function (): void {
 
     expect(fn () => DeleteOtherUser::make()->execute($actor, $actor))->toThrow(AuthorizationException::class);
     expect($actor->fresh()->trashed())->toBeFalse();
+});
+
+test('during an impersonation the impersonated user cannot delete the impersonator', function (): void {
+    Notification::fake();
+    $impersonator = User::factory()->create();
+    $impersonated = User::factory()->create();
+    UserSession::factory()->forUser($impersonator)->create();
+    Impersonation::begin($impersonator, signedInPage());
+    $this->actingAs($impersonated);
+
+    expect(fn () => DeleteOtherUser::make()->execute($impersonator, $impersonated))->toThrow(AuthorizationException::class);
+    expect(fn () => DeleteOtherUser::make()->execute($impersonator))->toThrow(AuthorizationException::class);
+
+    Notification::assertNothingSent();
+    expect($impersonator->fresh()->trashed())->toBeFalse()
+        ->and(UserSession::query()->where('user_id', $impersonator->id)->count())->toBe(1);
+});
+
+test('during an impersonation the impersonated user deletes a third user', function (): void {
+    $impersonated = User::factory()->create();
+    $user = User::factory()->create();
+    Impersonation::begin(User::factory()->create(), signedInPage());
+    $this->actingAs($impersonated);
+
+    DeleteOtherUser::make()->execute($user, $impersonated);
+
+    expect($user->fresh()->trashed())->toBeTrue();
 });
 
 test('an actor without bypass cannot delete a bypass holder', function (): void {

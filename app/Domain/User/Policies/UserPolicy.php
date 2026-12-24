@@ -37,14 +37,14 @@ class UserPolicy extends Policy
         return match ($type) {
             // Only bypass-authorization, which passes in Gate::before, lets a user change their own roles and permissions.
             // It also passes for their own status and two-factor authentication, but DeactivateUser, ActivateUser, and ResetUserTwoFactor refuse self for every actor.
-            'roles', 'permissions', 'status', 'two-factor' => ! $user->is($model) && $this->hasTypedPermission($user, 'update', $type),
+            'roles', 'permissions', 'status', 'two-factor' => ! Impersonation::targetsSelf($user, $model) && $this->hasTypedPermission($user, 'update', $type),
             default => $this->hasTypedPermission($user, 'update', $type),
         };
     }
 
     public function delete(User $user, User $model): bool
     {
-        if ($user->is($model) || ! $this->hasPermission($user, 'delete')) {
+        if (Impersonation::targetsSelf($user, $model) || ! $this->hasPermission($user, 'delete')) {
             return false;
         }
 

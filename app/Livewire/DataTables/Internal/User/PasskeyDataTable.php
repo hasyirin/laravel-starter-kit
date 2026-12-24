@@ -6,6 +6,7 @@ namespace App\Livewire\DataTables\Internal\User;
 
 use App\Domain\User\Actions\Management\RevokeUserPasskey;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\DataTables\PasskeyDataTable as DataTable;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
@@ -69,6 +70,6 @@ class PasskeyDataTable extends DataTable
 
     private function revocable(): bool
     {
-        return $this->can('update', $this->user) && ! $this->actor()->is($this->user);
+        return $this->can('update', $this->user) && ! Impersonation::targetsSelf($this->actor(), $this->user);
     }
 }

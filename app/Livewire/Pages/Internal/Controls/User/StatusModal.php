@@ -7,6 +7,7 @@ namespace App\Livewire\Pages\Internal\Controls\User;
 use App\Domain\User\Actions\Management\ActivateUser;
 use App\Domain\User\Actions\Management\DeactivateUser;
 use App\Domain\User\Models\User;
+use App\Domain\User\Support\Impersonation;
 use App\Livewire\Concerns\ConfirmsIdentity;
 use App\Livewire\Modal;
 use Flux\Flux;
@@ -86,7 +87,7 @@ class StatusModal extends Modal
 
         $this->authorize('update', [$this->user, 'status']);
 
-        abort_if($actor->is($this->user), 403);
+        abort_if(Impersonation::targetsSelf($actor, $this->user), 403);
 
         return $actor;
     }

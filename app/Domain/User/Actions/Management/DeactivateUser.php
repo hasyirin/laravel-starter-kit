@@ -20,7 +20,7 @@ class DeactivateUser
      */
     public function execute(User $actor, User $user, string $reason): void
     {
-        throw_if($actor->is($user), AuthorizationException::class);
+        throw_if(Impersonation::targetsSelf($actor, $user), AuthorizationException::class);
 
         $bypassPermission = config()->string('system.permissions.bypass-authorization');
 

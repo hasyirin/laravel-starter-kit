@@ -170,8 +170,7 @@ class Show extends Page
         $actor = auth()->user();
 
         return ! $this->isDisabled()
-            && ! $actor->is($this->user)
-            && ! $this->user->is(Impersonation::personAtBrowser())
+            && ! Impersonation::targetsSelf($actor, $this->user)
             && $actor->can('update', [$this->user, 'two-factor']);
     }
 

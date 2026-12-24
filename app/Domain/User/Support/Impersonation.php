@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\User\Support;
 
+use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
 
@@ -28,6 +29,26 @@ class Impersonation
     public static function forbids(User $impersonator, User $user): bool
     {
         return $impersonator->is($user) || $user->trashed() || $user->status === UserStatus::Deactivated || self::active();
+    }
+
+    public static function targetsSelf(User $actor, User $user): bool
+    {
+        if ($actor->is($user)) {
+            return true;
+        }
+
+        $impersonatorId = self::impersonatorId();
+
+        return $impersonatorId !== null && $user->getKey() === $impersonatorId;
+    }
+
+    public static function selfHolds(User $actor, Role $role): bool
+    {
+        if ($actor->hasRole($role)) {
+            return true;
+        }
+
+        return self::impersonator()?->hasRole($role) ?? false;
     }
 
     public static function impersonatorId(): ?int

@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Fixtures\Models\Badge;
 use Tests\Fixtures\Models\Charge;
+use Tests\Fixtures\Models\Dossier;
+use Tests\Fixtures\Models\Ticket;
 
 beforeEach(function (): void {
     Schema::create('charges', function (Blueprint $table): void {
@@ -24,8 +26,38 @@ beforeEach(function (): void {
         $table->softDeletesTz();
     });
 
-    Relation::morphMap(['charge' => Charge::class]);
+    Schema::create('dossiers', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('code')->nullable();
+        $table->timestampsTz();
+        $table->softDeletesTz();
+    });
+
+    Relation::morphMap(['charge' => Charge::class, 'dossier' => Dossier::class, 'ticket' => Ticket::class]);
 });
+
+/**
+ * @param  array<string, mixed>  $old
+ * @param  array<string, mixed>  $new
+ */
+function labelledChangeEntry(string $type, array $old, array $new): Activity
+{
+    return new Activity([
+        'subject_type' => $type,
+        'subject_id' => 1,
+        'event' => 'updated',
+        'attribute_changes' => ['attributes' => $new, 'old' => $old],
+    ]);
+}
+
+/**
+ * @param  array<string, mixed>  $new
+ */
+function labelledNewValue(string $type, array $new): string
+{
+    return AuditLog::changes(labelledChangeEntry($type, [], $new))->sole()['new'];
+}
 
 function billableChangeEntry(int $billableId): Activity
 {
@@ -191,3 +223,126 @@ test('a changed list of rows that are empty, plain lists, or start with no value
     'plain lists' => [[[1, 2], [3, 4]], '[[1,2],[3,4]]'],
     'a row that starts with no value' => [[['address' => null, 'description' => 'HQ']], '[{"address":null,"description":"HQ"}]'],
 ]);
+
+test('an event is named by its model first, then by the audit log, then by its description', function (string $event, string $label): void {
+    $entry = new Activity(['subject_type' => 'dossier', 'event' => $event, 'description' => 'Did something']);
+
+    expect(AuditLog::eventLabel($entry))->toBe($label);
+})->with([
+    'an event that the model names over a generic one' => ['created', 'Opened'],
+    'an event that only the model names' => ['sealed', 'Sealed'],
+    'a generic event' => ['updated', 'Updated'],
+    'an event that nobody names' => ['stamped', 'Did something'],
+]);
+
+test('the events of a type are the generic events with the events of its model over them', function (): void {
+    expect(AuditLog::events('dossier'))->toBe([
+        'created' => 'Opened',
+        'updated' => 'Updated',
+        'deleted' => 'Deleted',
+        'restored' => 'Restored',
+        'sealed' => 'Sealed',
+    ])
+        ->and(AuditLog::events())->toBe(['created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted', 'restored' => 'Restored']);
+});
+
+test('an event that the model names keeps its name after the record is gone', function (): void {
+    $dossier = Dossier::query()->create(['name' => 'Case file']);
+    activity()->performedOn($dossier)->event('sealed')->log('sealed');
+    $dossier->forceDelete();
+
+    $entry = Activity::query()->where('event', 'sealed')->sole();
+
+    expect(AuditLog::eventLabel($entry))->toBe('Sealed');
+});
+
+test('an entry of a type that is not in the morph map gets the default labels', function (): void {
+    $entry = new Activity([
+        'subject_type' => 'removed_type',
+        'subject_id' => 1,
+        'event' => 'created',
+        'attribute_changes' => ['attributes' => ['code' => 'A-1', 'serial_no' => 'X'], 'old' => []],
+    ]);
+
+    expect(AuditLog::eventLabel($entry))->toBe('Created')
+        ->and(AuditLog::fieldLabels($entry)->all())->toBe(['Code', 'Serial No'])
+        ->and(AuditLog::changes($entry)->all())->toBe([
+            ['field' => 'Code', 'old' => '', 'new' => 'A-1'],
+            ['field' => 'Serial No', 'old' => '', 'new' => 'X'],
+        ])
+        ->and($entry->relationLoaded('subject'))->toBeFalse();
+});
+
+test('a field is named by its model as given first, then by the language files, then by its column', function (): void {
+    expect(AuditLog::fieldLabel('code', new Dossier))->toBe('reference')
+        ->and(AuditLog::fieldLabel('name', new Dossier))->toBe('Name')
+        ->and(AuditLog::fieldLabel('serial_no', new Dossier))->toBe('Serial No')
+        ->and(AuditLog::fieldLabel('code'))->toBe('Code');
+});
+
+test('the changed fields of an entry are named by its model', function (): void {
+    $entry = labelledChangeEntry('dossier', ['code' => 'B-2'], ['code' => 'A-1']);
+
+    expect(AuditLog::fieldLabels($entry)->all())->toBe(['reference'])
+        ->and(AuditLog::changes($entry)->sole()['field'])->toBe('reference');
+});
+
+test('a value is named by its model first, then by its enum, then shows as stored', function (): void {
+    $changes = AuditLog::changes(labelledChangeEntry('dossier', ['code' => null, 'status' => 'published'], ['code' => 'A-1', 'status' => 'draft']));
+
+    expect($changes->all())->toBe([
+        ['field' => 'reference', 'old' => '', 'new' => 'Alpha one'],
+        ['field' => 'Status', 'old' => 'Published', 'new' => 'Not yet sent'],
+    ])
+        ->and(labelledNewValue('dossier', ['code' => 'B-2']))->toBe('B-2');
+});
+
+test('a field cast to an enum shows the label of its case', function (string $field, int|string $value, string $label): void {
+    expect(labelledNewValue('dossier', [$field => $value]))->toBe($label);
+})->with([
+    'a string case' => ['status', 'in_review', 'In Review'],
+    'an int case' => ['urgency', 2, 'Urgent'],
+    'an int case stored as a string' => ['urgency', '2', 'Urgent'],
+    'an HTML label' => ['plan', 'team', 'Team plan'],
+    'an HTML label with an entity' => ['result', 'refused', 'Refused & logged'],
+    'a value that no case has' => ['status', 'archived', 'archived'],
+    'an enum without labels' => ['folder', 'photos', 'photos'],
+]);
+
+test('a field cast to a state shows the label of the stored state', function (string $value, string $label): void {
+    expect(labelledNewValue('ticket', ['state' => $value]))->toBe($label);
+})->with([
+    'a state with the default label' => ['in_review', 'In Review'],
+    'a state with its own label' => ['rejected', 'Turned Down'],
+    'a name that no state has' => ['lost', 'lost'],
+]);
+
+test('a search finds the entries of a model by the name that the model gives an event', function (): void {
+    $sealed = Activity::query()->create(['subject_type' => 'dossier', 'subject_id' => 1, 'event' => 'sealed', 'description' => 'dossier sealed']);
+    $opened = Activity::query()->create(['subject_type' => 'dossier', 'subject_id' => 1, 'event' => 'created', 'description' => 'dossier created']);
+    Activity::query()->create(['subject_type' => 'charge', 'subject_id' => 1, 'event' => 'sealed', 'description' => 'charge sealed']);
+    Activity::query()->create(['subject_type' => 'charge', 'subject_id' => 1, 'event' => 'created', 'description' => 'charge created']);
+
+    $sealedQuery = Activity::query();
+    AuditLog::search($sealedQuery, 'Seal');
+    $openedQuery = Activity::query();
+    AuditLog::search($openedQuery, 'opened');
+
+    expect($sealedQuery->pluck('id')->all())->toBe([$sealed->id])
+        ->and($openedQuery->pluck('id')->all())->toBe([$opened->id]);
+});
+
+test('a search by the event name of a model passes the term, the type and the events as bindings', function (): void {
+    $queries = collect();
+    DB::listen(fn (QueryExecuted $query) => $queries->push($query));
+    $query = Activity::query();
+
+    AuditLog::search($query, 'seal');
+    $query->get();
+
+    $search = $queries->sole();
+
+    expect($search->sql)->not->toContain('seal')
+        ->and($search->sql)->not->toContain('dossier')
+        ->and($search->bindings)->toContain('%seal%', 'dossier', 'sealed');
+});

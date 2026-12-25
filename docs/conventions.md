@@ -41,6 +41,62 @@ The audit log records changes to every column, but not to the columns in `$hidde
 
 An update audits only the columns that the model held or wrote. See [kit ADR-0022](adr/kit/0022-an-update-audits-only-the-columns-that-the-model-held-or-wrote.md).
 
+## Audit Log Labels
+
+The audit log names records, events, fields, and values. A model can change these names.
+
+`auditLabel()` names one record. By default, it takes the `label`, `name`, `title`, or `email` of the record. `auditNameColumn()` is the column that the record filters search. By default, it is `name` when that column is fillable.
+
+To name events, fields, and values, implement `App\Domain\Shared\Common\Contracts\Models\HasAuditLabels`:
+
+```php
+use App\Domain\Shared\Common\Contracts\Models\HasAuditLabels;
+use App\Domain\Shared\Common\Models\Model;
+
+class Permit extends Model implements HasAuditLabels
+{
+    public function auditEvents(): array
+    {
+        return ['approved' => (string) __('permit.events.approved')];
+    }
+
+    public function auditFieldLabel(string $field): ?string
+    {
+        return $field === 'code' ? (string) __('permit.reference') : null;
+    }
+
+    public function auditValueLabel(string $field, #[\SensitiveParameter] mixed $value): ?string
+    {
+        return $field === 'code' && $value === 'TMP' ? (string) __('permit.temporary') : null;
+    }
+}
+```
+
+A `null` result keeps the name of the kit. An event that `auditEvents()` does not list also keeps it. `auditValueLabel()` gets the stored value, and never `null`.
+
+The audit log calls these methods on a new instance of the model class. So they also work for a deleted record. They cannot read the record. See [kit ADR-0036](adr/kit/0036-a-model-names-its-audit-entries-from-its-class-not-from-a-record.md). The methods must not fail, because a failure breaks the page of the audit log.
+
+The audit log uses the first name that it finds, in this order:
+
+- Event: the name from the model, then `common/audit.events` for `created`, `updated`, `deleted`, and `restored`, then the description of the entry.
+- Field: the name from the model, then `common/inputs`, then `attributes` of `lang/en/validation.php`, then the headline of the key.
+- Value: the name from the model, then the label of the enum or the state. Then come yes or no, the name of the related record, a date, a date and time, the plain value, a list of rows with one line for each row, and JSON.
+
+The log shows a field name from the model as you write it. So start it with a capital letter.
+
+A field with a backed enum cast shows the `label()` of the case. A state field shows the label of the state. An unknown value, or an enum without `label()`, shows the stored value. A list of plain values shows the added and removed items as stored, without labels.
+
+The search finds entries by the event names of a model. It finds a field or a value only as it is stored, not by its name. The event filter of a table does not offer these events by itself. Override `events()` on the table, and pass the morph alias to `AuditLog::events()`:
+
+```php
+protected function events(): array
+{
+    return AuditLog::events('permit');
+}
+```
+
+When you pull the audit labels into an app, enum and state fields show labels instead of stored values. The labels need no change in the app. If a subclass of the audit log table already has a method `events()`, rename it.
+
 ## Strict Models
 
 `EloquentServiceProvider` turns on strict models outside production. These three things then throw an exception:

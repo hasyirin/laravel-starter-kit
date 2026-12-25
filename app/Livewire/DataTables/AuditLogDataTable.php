@@ -54,6 +54,16 @@ abstract class AuditLogDataTable extends DataTable
     }
 
     /**
+     * An app overrides this on a table for the records of one model, to add the events that the model names.
+     *
+     * @return array<string, string>
+     */
+    protected function events()
+    {
+        return AuditLog::events();
+    }
+
+    /**
      * @return array<int, Column>
      */
     protected function columns(): array
@@ -103,7 +113,7 @@ abstract class AuditLogDataTable extends DataTable
         return collect([
             SelectFilter::make('event')
                 ->label((string) __('common/audit.event'))
-                ->options(fn (): array => AuditLog::events())
+                ->options(fn (): array => $this->events())
                 ->multiple(),
             $this->showsCauser() ? $this->causerFilter() : null,
             $this->showsSubject() ? $this->subjectFilter() : null,

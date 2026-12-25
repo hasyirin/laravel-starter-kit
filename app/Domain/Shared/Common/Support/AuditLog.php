@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Shared\Common\Support;
 
 use App\Domain\Shared\Api\Models\ApiClient;
+use App\Domain\Shared\Common\Contracts\Models\HasAuditLabels;
+use App\Domain\Shared\Common\States\State;
 use App\Domain\User\Models\User;
 use App\Domain\User\Support\Preferences;
+use BackedEnum;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +22,7 @@ use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use ReflectionMethod;
 use ReflectionNamedType;
+use SensitiveParameter;
 use Spatie\Activitylog\Enums\ActivityEvent;
 use Spatie\Activitylog\Models\Activity;
 
@@ -53,19 +58,28 @@ class AuditLog
     {
         $term = str($search)->trim()->lower()->value();
 
-        $events = collect(self::events())
-            ->filter(fn (string $label): bool => str($label)->lower()->contains($term))
-            ->keys();
+        $events = self::eventsMatching(self::events(), $term);
 
         $types = collect(Relation::morphMap())
             ->keys()
             ->filter(fn (string $type): bool => str(self::typeLabel($type))->lower()->contains($term));
 
-        $query->where(fn (Builder $query): Builder => $query
-            ->whereIn('event', $events)
-            ->orWhereIn('subject_type', $types)
-            ->orWhereHasMorph('causer', [User::class, ApiClient::class], fn (Builder $causer): Builder => $causer->whereLike('name', "%$term%"))
-            ->orWhereLike(new Expression('CAST(attribute_changes AS TEXT)'), "%$term%"));
+        $modelEvents = collect(Relation::morphMap())
+            ->filter(fn (string $class): bool => is_subclass_of($class, HasAuditLabels::class))
+            ->map(fn (string $class, string $type): Collection => self::eventsMatching(self::modelEvents($type), $term))
+            ->filter(fn (Collection $events): bool => $events->isNotEmpty());
+
+        $query->where(function (Builder $query) use ($events, $types, $term, $modelEvents): void {
+            $query
+                ->whereIn('event', $events)
+                ->orWhereIn('subject_type', $types)
+                ->orWhereHasMorph('causer', [User::class, ApiClient::class], fn (Builder $causer): Builder => $causer->whereLike('name', "%$term%"))
+                ->orWhereLike(new Expression('CAST(attribute_changes AS TEXT)'), "%$term%");
+
+            $modelEvents->each(fn (Collection $events, string $type): Builder => $query->orWhere(fn (Builder $query): Builder => $query
+                ->where('subject_type', $type)
+                ->whereIn('event', $events)));
+        });
     }
 
     /**
@@ -253,16 +267,17 @@ class AuditLog
     /**
      * @return array<string, string>
      */
-    public static function events(): array
+    public static function events(?string $type = null): array
     {
         return collect(ActivityEvent::cases())
             ->mapWithKeys(fn (ActivityEvent $event): array => [$event->value => (string) __("common/audit.events.$event->value")])
+            ->replace(self::modelEvents($type))
             ->all();
     }
 
     public static function eventLabel(Activity $entry): string
     {
-        return self::events()[$entry->event ?? ''] ?? $entry->description;
+        return self::events($entry->subject_type)[$entry->event ?? ''] ?? $entry->description;
     }
 
     public static function typeLabel(string $type): string
@@ -314,8 +329,14 @@ class AuditLog
             ->implode(' · ');
     }
 
-    public static function fieldLabel(string $field): string
+    public static function fieldLabel(string $field, ?Model $model = null): string
     {
+        $label = $model instanceof HasAuditLabels ? $model->auditFieldLabel($field) : null;
+
+        if ($label !== null) {
+            return $label;
+        }
+
         $key = collect(["common/inputs.$field", "validation.attributes.$field"])->first(fn (string $key): bool => trans()->has($key));
 
         if ($key === null) {
@@ -331,8 +352,9 @@ class AuditLog
     public static function fieldLabels(Activity $entry): Collection
     {
         [$old, $new] = self::changeSets($entry);
+        $model = self::subjectModel($entry);
 
-        return self::fieldsOf($old, $new)->map(fn (string $field): string => self::fieldLabel($field));
+        return self::fieldsOf($old, $new)->map(fn (string $field): string => self::fieldLabel($field, $model));
     }
 
     /**
@@ -372,7 +394,7 @@ class AuditLog
         $values = $entry->getProperty($property);
 
         return collect(is_array($values) ? $values : [])
-            ->mapWithKeys(fn (mixed $value, int|string $key): array => [
+            ->mapWithKeys(fn (#[SensitiveParameter] mixed $value, int|string $key): array => [
                 self::fieldLabel((string) $key) => is_scalar($value) ? (string) $value : (string) json_encode($value),
             ]);
     }
@@ -395,7 +417,7 @@ class AuditLog
      * @param  array<array-key, mixed>  $new
      * @return Collection<int, string>
      */
-    private static function fieldsOf(array $old, array $new): Collection
+    private static function fieldsOf(#[SensitiveParameter] array $old, #[SensitiveParameter] array $new): Collection
     {
         return collect($new)
             ->union($old)
@@ -406,14 +428,14 @@ class AuditLog
     /**
      * @return array{field: string, old: string, new: string}
      */
-    private static function change(?Model $model, string $field, mixed $old, mixed $new): array
+    private static function change(?Model $model, string $field, #[SensitiveParameter] mixed $old, #[SensitiveParameter] mixed $new): array
     {
         if (self::isList($old) && self::isList($new)) {
             $old = collect($old);
             $new = collect($new);
 
             return [
-                'field' => self::fieldLabel($field),
+                'field' => self::fieldLabel($field, $model),
                 'old' => $old->diff($new)->implode(', '),
                 'new' => $new->diff($old)->implode(', '),
             ];
@@ -422,7 +444,7 @@ class AuditLog
         $names = self::relatedNames($model, $field, [$old, $new]);
 
         return [
-            'field' => self::fieldLabel($field),
+            'field' => self::fieldLabel($field, $model),
             'old' => self::format($model, $field, $old, $names),
             'new' => self::format($model, $field, $new, $names),
         ];
@@ -431,9 +453,9 @@ class AuditLog
     /**
      * @phpstan-assert-if-true list<scalar>|null $value
      */
-    private static function isList(mixed $value): bool
+    private static function isList(#[SensitiveParameter] mixed $value): bool
     {
-        return $value === null || (is_array($value) && array_is_list($value) && collect($value)->every(fn (mixed $item): bool => is_scalar($item)));
+        return $value === null || (is_array($value) && array_is_list($value) && collect($value)->every(fn (#[SensitiveParameter] mixed $item): bool => is_scalar($item)));
     }
 
     /**
@@ -476,6 +498,31 @@ class AuditLog
         return self::modelOf($entry->subject_type);
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private static function modelEvents(?string $type): array
+    {
+        $model = self::modelOf($type);
+
+        if (! $model instanceof HasAuditLabels) {
+            return [];
+        }
+
+        return $model->auditEvents();
+    }
+
+    /**
+     * @param  array<string, string>  $events
+     * @return Collection<int, string>
+     */
+    private static function eventsMatching(array $events, string $term): Collection
+    {
+        return collect($events)
+            ->filter(fn (string $label): bool => str($label)->lower()->contains($term))
+            ->keys();
+    }
+
     private static function recordName(?Model $record): ?string
     {
         if (! $record instanceof Model) {
@@ -495,7 +542,7 @@ class AuditLog
      * @param  list<mixed>  $ids
      * @return array<array-key, string>|null
      */
-    private static function relatedNames(?Model $model, string $field, array $ids): ?array
+    private static function relatedNames(?Model $model, string $field, #[SensitiveParameter] array $ids): ?array
     {
         $relation = self::belongsTo($model, $field);
 
@@ -508,7 +555,7 @@ class AuditLog
         }
 
         $keys = collect($ids)
-            ->filter(fn (mixed $id): bool => is_int($id) || is_string($id))
+            ->filter(fn (#[SensitiveParameter] mixed $id): bool => is_int($id) || is_string($id))
             ->values();
 
         return $relation->getQuery()
@@ -567,10 +614,21 @@ class AuditLog
     /**
      * @param  array<array-key, string>|null  $names
      */
-    private static function format(?Model $model, string $field, mixed $value, ?array $names): string
+    private static function format(?Model $model, string $field, #[SensitiveParameter] mixed $value, ?array $names): string
     {
+        if ($value === null) {
+            return '';
+        }
+
+        $label = self::valueLabel($model, $field, $value)
+            ?? self::enumLabel($model, $field, $value)
+            ?? self::stateLabel($model, $field, $value);
+
+        if ($label !== null) {
+            return $label;
+        }
+
         return match (true) {
-            $value === null => '',
             is_bool($value) => (string) __($value ? 'common/audit.yes' : 'common/audit.no'),
             $names !== null && (is_int($value) || is_string($value)) => $names[(string) $value] ?? '#'.$value,
             is_string($value) && self::isDate($model, $field) => (string) Preferences::current()->calendarDate(CarbonImmutable::parse($value)),
@@ -581,32 +639,93 @@ class AuditLog
         };
     }
 
+    private static function valueLabel(?Model $model, string $field, #[SensitiveParameter] mixed $value): ?string
+    {
+        if (! $model instanceof HasAuditLabels) {
+            return null;
+        }
+
+        return $model->auditValueLabel($field, $value);
+    }
+
+    private static function enumLabel(?Model $model, string $field, #[SensitiveParameter] mixed $value): ?string
+    {
+        $cast = self::castOf($model, $field);
+
+        if ($cast === null || ! is_a($cast, BackedEnum::class, true) || (! is_int($value) && ! is_string($value))) {
+            return null;
+        }
+
+        $case = collect($cast::cases())->first(fn (BackedEnum $case): bool => (string) $case->value === (string) $value);
+
+        if (! $case instanceof BackedEnum || ! method_exists($case, 'label')) {
+            return null;
+        }
+
+        $label = $case->label();
+
+        if (! $label instanceof Htmlable && ! is_string($label)) {
+            return null;
+        }
+
+        return self::plainLabel($label);
+    }
+
+    private static function stateLabel(?Model $model, string $field, #[SensitiveParameter] mixed $value): ?string
+    {
+        $cast = self::castOf($model, $field);
+
+        if ($cast === null || ! is_subclass_of($cast, State::class) || ! is_string($value)) {
+            return null;
+        }
+
+        $label = $cast::options()->get($value);
+
+        if ($label === null) {
+            return null;
+        }
+
+        return self::plainLabel($label);
+    }
+
+    private static function castOf(?Model $model, string $field): ?string
+    {
+        $cast = $model?->getCasts()[$field] ?? null;
+
+        return is_string($cast) ? $cast : null;
+    }
+
+    private static function plainLabel(Htmlable|string $label): string
+    {
+        return $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml()), ENT_QUOTES | ENT_HTML5) : $label;
+    }
+
     /**
      * @phpstan-assert-if-true non-empty-list<array<array-key, scalar|null>> $value
      */
-    private static function isRowList(mixed $value): bool
+    private static function isRowList(#[SensitiveParameter] mixed $value): bool
     {
         if (! is_array($value) || $value === [] || ! array_is_list($value)) {
             return false;
         }
 
-        return collect($value)->every(fn (mixed $row): bool => is_array($row)
+        return collect($value)->every(fn (#[SensitiveParameter] mixed $row): bool => is_array($row)
             && $row !== []
             && ! array_is_list($row)
             && collect($row)->first() !== null
-            && collect($row)->every(fn (mixed $item): bool => $item === null || is_scalar($item)));
+            && collect($row)->every(fn (#[SensitiveParameter] mixed $item): bool => $item === null || is_scalar($item)));
     }
 
     /**
      * @param  list<array<array-key, scalar|null>>  $rows
      */
-    private static function rowLines(array $rows): string
+    private static function rowLines(#[SensitiveParameter] array $rows): string
     {
         return collect($rows)
-            ->map(function (array $row): string {
+            ->map(function (#[SensitiveParameter] array $row): string {
                 $values = collect($row)
-                    ->reject(fn (mixed $value): bool => $value === null || $value === '')
-                    ->map(fn (mixed $value): string => match ($value) {
+                    ->reject(fn (#[SensitiveParameter] mixed $value): bool => $value === null || $value === '')
+                    ->map(fn (#[SensitiveParameter] mixed $value): string => match ($value) {
                         true => (string) __('common/audit.yes'),
                         false => (string) __('common/audit.no'),
                         default => (string) $value,

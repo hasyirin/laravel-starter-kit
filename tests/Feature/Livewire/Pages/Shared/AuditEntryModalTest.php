@@ -3,11 +3,25 @@
 declare(strict_types=1);
 
 use App\Domain\User\Models\User;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\Fixtures\Livewire\DescribedAuditEntryModal;
 use Tests\Fixtures\Livewire\PlainAuditEntryModal;
+use Tests\Fixtures\Models\Dossier;
 
 beforeEach(function (): void {
+    Schema::create('dossiers', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('code')->nullable();
+        $table->timestampsTz();
+        $table->softDeletesTz();
+    });
+
+    Relation::morphMap(['dossier' => Dossier::class]);
+
     $this->actingAs(User::factory()->create());
     $this->entry = activity()->event('reminded')->withProperties(['count' => 3])->log('reminded');
 });
@@ -36,4 +50,15 @@ test('an entry with changed fields shows its changes, not the description', func
         ->assertSee('Beta')
         ->assertDontSee('Sent')
         ->assertDontSee('No fields changed.');
+});
+
+test('an entry shows the name that its model gives the event', function (): void {
+    $user = User::factory()->create(['name' => 'Ada Lovelace']);
+    $this->actingAs($user);
+    $entry = activity()->performedOn(Dossier::query()->create(['name' => 'Case file']))->event('sealed')->log('closed for good');
+
+    Livewire::test(PlainAuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSeeInOrder(['Dossier Case file', 'Sealed', 'Ada Lovelace'])
+        ->assertDontSee('closed for good');
 });

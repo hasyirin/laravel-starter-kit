@@ -22,6 +22,7 @@ return [
         ],
         'tabs' => [
             'profile' => 'Profil',
+            'profile_dot' => 'Belum lengkap',
             'display_name' => 'Nama paparan',
             'notes' => 'Nota',
             'note' => 'Nota',

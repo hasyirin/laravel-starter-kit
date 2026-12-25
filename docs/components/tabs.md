@@ -55,7 +55,7 @@ Each tab is a link. A plain click calls `InteractsWithTabs::switchTab()` on the 
 
 The tab set keeps its tab in the URL, under the key from `queryTabAs()`. The default is `tab`. A switch changes only this key and keeps all other query parameters, such as the search of a table. Each switch adds a step to the browser history, so Back opens the tab before.
 
-The default tab is the first tab that is visible and not disabled. Its key stays out of the URL, so the page keeps a clean URL. For the default tab, the `$tab` property holds an empty string. To read the current tab in code, use `$this->currentTab`. It gives the `Tab`, also for the default tab.
+The default tab is the tab that opens without a key in the URL. See [The Default Tab](#the-default-tab). Its key stays out of the URL, so the page keeps a clean URL. For the default tab, the `$tab` property holds an empty string. To read the current tab in code, use `$this->currentTab`. It gives the `Tab`, also for the default tab.
 
 If the page has more than one set, or if `tab` already means something on the page, give the tab set another key:
 
@@ -86,6 +86,32 @@ protected function rendersWithoutTabs(): bool
     @endif
 </div>
 ```
+
+### The Default Tab
+
+`defaultTab()` names the default tab by its slug. Without it, the default tab is the first tab that is visible and not disabled. The same applies when the named tab is hidden, disabled, or unknown.
+
+For example, a workflow page opens the step that needs action:
+
+```php
+protected function defaultTab(): ?string
+{
+    return $this->project->hasPlan() ? 'members' : 'billing';
+}
+```
+
+A tab in the URL wins over `defaultTab()`. A clean link opens the default tab of that moment.
+
+The kit calls `defaultTab()` on each request, more than once. So keep it cheap.
+
+The kit does not refresh the page by itself. The app does that, for example after a save. When the default changes, a user on the default tab moves to the new default, and the URL stays clean. A user on another tab stays there.
+
+A user can have unsaved input when the default moves. A load-fresh tab then loses the input. A tab with `keepAlive()` keeps it, and the input is there when the user comes back. So give a step with a form `keepAlive()`. See [Load Fresh and Keep Alive](#load-fresh-and-keep-alive).
+
+`keepAlive()` has two limits:
+
+- A browser reload loses the input.
+- A step that becomes hidden or disabled loses the input too. So leave a finished step available.
 
 ## Bars
 
@@ -192,9 +218,21 @@ Hiding or disabling a tab only decides what the tab set shows. It does not prote
 
 Content that must send the user away when it opens throws a redirect response in `mount()`, for example with `abort(to_route('password.confirm'))`. `ConfirmsIdentity::ensureIdentityConfirmed()` does this for the Security tab of the settings page. See [Identity Confirmation](../identity-confirmation.md). Do not use `$this->redirect()` there. After a tab click, the content mounts inside an update, and Livewire does not run the redirect of such a component. A thrown response works on the page load and after a tab click, and it also stops the render.
 
-## Label, Icon, Badge, and Tooltip
+## Label, Icon, Badge, Dot, and Tooltip
 
 `label()` is the text of a tab. Without it, the tab shows its slug. `icon()` takes the name of a [Flux icon](https://fluxui.dev/components/icon). `badge()` adds a small badge after the label, and `badgeColor()` takes a [Flux badge](https://fluxui.dev/components/badge) color.
+
+`dot()` adds a small dot after the label, to mark a tab. It takes a label and a color:
+
+```php
+Tab::make('documents')->dot((string) __('projects.tabs.documents_missing'), 'red'),
+```
+
+The label is the text of the dot for screen readers. A blank label shows no dot. The label can be a Closure.
+
+The color is `red`, `orange`, `amber`, `yellow`, `lime`, `green`, `emerald`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`, `purple`, `fuchsia`, `pink`, or `rose`. Without a color, or with an unknown color, the dot is gray.
+
+A tab can show a badge and a dot together. A dot has no tooltip of its own. In the underline, `segmented`, and `pills` bars, the dot of the open tab has a ring. So the dot stays visible on the accent color.
 
 `tooltip()` shows a tooltip on the tab. `always` shows on every tab state. `disabled` shows only while the tab is disabled, so it can tell the user why. A disabled tab without `disabled` text shows the `always` text. The Billing tab in the examples is disabled and has a tooltip.
 
@@ -220,7 +258,7 @@ Tab::make('tasks')
 
 ## Nested Tab Sets
 
-A tab set inside the content of a tab is a Livewire component of its own. It uses the trait with its own key from `queryTabAs()`. It needs nothing else: a deep link such as `?tab=settings&tab-settings=notes` opens both levels. The inner set also reads its key when it mounts later, after a switch of the outer set.
+A tab set inside the content of a tab is a Livewire component of its own. It uses the trait with its own key from `queryTabAs()`. It needs nothing else: a deep link such as `?tab=settings&tab-settings=notes` opens both levels. The inner set also reads its key when it mounts later, after a switch of the outer set. The outer tab does not collect the dots of the inner set.
 
 When the user leaves the outer tab, the inner key stays in the URL. So when the user comes back, the inner set opens the tab that the user had.
 
@@ -250,6 +288,7 @@ One component holds one tab set. A second set on the same level needs its own co
 | `icon()`        | A Flux icon name, or a Closure.                                                                     |
 | `badge()`       | A badge after the label: a string, an int, or a Closure.                                            |
 | `badgeColor()`  | The color of the badge.                                                                             |
+| `dot()`         | A dot after the label: a label for screen readers, and a color.                                     |
 | `tooltip()`     | A tooltip: `always`, and `disabled` for a disabled tab. Each takes a Closure too.                   |
 | `hidden()`      | Takes the tab out of the bar. A bool or a Closure. The default is `true`.                           |
 | `visible()`     | The opposite of `hidden()`. The last call wins. The default is `true`.                              |
@@ -266,6 +305,7 @@ One component holds one tab set. A second set on the same level needs its own co
 | `tabs()`               | Required. Returns the tabs of the set.                                                              |
 | `queryTabAs()`         | The URL key. The default is `tab`.                                                                  |
 | `rendersWithoutTabs()` | `true` mounts the set without a tab when no tab is available, instead of answering 404. The default is `false`. |
+| `defaultTab()`         | The slug of the default tab, or `null`. The default is `null`.                                      |
 | `switchTab()`          | Opens a tab by its slug. It ignores a tab that cannot open.                                         |
 | `$tab`                 | The slug of the current tab, or an empty string for the default tab.                                |
 | `$this->currentTab`    | The current `Tab`.                                                                                  |

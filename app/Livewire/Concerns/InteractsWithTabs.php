@@ -20,6 +20,9 @@ trait InteractsWithTabs
     #[Locked]
     public array $visitedTabs = [];
 
+    #[Locked]
+    public string $defaultTabSlug = '';
+
     private ?string $tabBeforeUpdate = null;
 
     /**
@@ -54,14 +57,15 @@ trait InteractsWithTabs
     public function mountInteractsWithTabs(): void
     {
         $availableTabs = $this->availableTabs();
+        $tab = $this->findTab($availableTabs, $this->tab) ?? $this->resolveDefaultTab($availableTabs);
 
-        if ($availableTabs === []) {
+        if ($tab === null) {
             abort_unless($this->rendersWithoutTabs(), 404);
 
             return;
         }
 
-        $this->selectTab($availableTabs, $this->findTab($availableTabs, $this->tab) ?? $availableTabs[0]);
+        $this->selectTab($availableTabs, $tab);
     }
 
     public function updatingInteractsWithTabs(string $property): void
@@ -120,6 +124,7 @@ trait InteractsWithTabs
 
         $availableSlugs = collect($tabState['available'])->map(fn (Tab $tab): string => $tab->slug());
         $this->visitedTabs = array_values(collect($this->visitedTabs)->intersect($availableSlugs)->all());
+        $this->defaultTabSlug = $this->resolveDefaultTab($tabState['available'])?->slug() ?? '';
 
         $view->with([
             'tabs' => $tabState['visible'],
@@ -140,6 +145,11 @@ trait InteractsWithTabs
     protected function rendersWithoutTabs(): bool
     {
         return false;
+    }
+
+    protected function defaultTab(): ?string
+    {
+        return null;
     }
 
     /**
@@ -175,7 +185,7 @@ trait InteractsWithTabs
         }
 
         ['visible' => $visibleTabs, 'available' => $availableTabs] = $this->partitionTabs();
-        $defaultTab = $availableTabs[0] ?? null;
+        $defaultTab = $this->resolveDefaultTab($availableTabs);
         $currentTab = $this->resolveTab($availableTabs, $this->tab) ?? $defaultTab;
         $pageUrl = Livewire::originalUrl();
         $pageQuery = $this->pageQueryString();
@@ -220,7 +230,7 @@ trait InteractsWithTabs
      */
     private function storedSlug(array $availableTabs, Tab $tab): string
     {
-        return $tab->slug() === ($availableTabs[0] ?? null)?->slug() ? '' : $tab->slug();
+        return $tab->slug() === $this->resolveDefaultTab($availableTabs)?->slug() ? '' : $tab->slug();
     }
 
     /**
@@ -228,7 +238,15 @@ trait InteractsWithTabs
      */
     private function resolveTab(array $availableTabs, string $slug): ?Tab
     {
-        return $slug === '' ? $availableTabs[0] ?? null : $this->findTab($availableTabs, $slug);
+        return $slug === '' ? $this->resolveDefaultTab($availableTabs) : $this->findTab($availableTabs, $slug);
+    }
+
+    /**
+     * @param  list<Tab>  $availableTabs
+     */
+    private function resolveDefaultTab(array $availableTabs): ?Tab
+    {
+        return $this->findTab($availableTabs, $this->defaultTab() ?? '') ?? $availableTabs[0] ?? null;
     }
 
     /**

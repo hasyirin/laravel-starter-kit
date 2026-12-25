@@ -68,7 +68,7 @@ A validation message names its field, for example "The department field is requi
 
 A form gives its own name only for a key that means another thing in another form, such as `type`. A Livewire form does this in `validationAttributes()`.
 
-The audit log uses the names in `attributes` as labels for the fields of a change. Each column that the audit log records needs a name there in every language. If a column means nothing to a reader, leave it out of the log with `auditExcludedColumns()` of the model. `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a field name is missing.
+The audit log uses the names in `attributes` as labels for the fields of a change. Each column that the audit log records needs a name there, or from `auditFieldLabel()` of the model, in every language. If a column means nothing to a reader, leave it out of the log with `auditExcludedColumns()` of the model. `tests/Feature/Lang/AuditFieldNamesTest.php` fails if a field name is missing.
 
 ## Name the Models in the Audit Log
 

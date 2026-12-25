@@ -28,7 +28,7 @@ class AuditLogDataTable extends DataTable
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     protected function query(): Builder
     {

@@ -29,6 +29,16 @@ abstract class AuditEntryModal extends Modal
         return null;
     }
 
+    /**
+     * An app overrides this to show the letter data and images of a printed manual letter.
+     *
+     * @return bool
+     */
+    protected function showsLetter()
+    {
+        return false;
+    }
+
     public function mount(): void
     {
         $this->authorizeLog();
@@ -50,6 +60,7 @@ abstract class AuditEntryModal extends Modal
     {
         return view('livewire.pages.shared.audit-entry-modal', [
             'description' => $this->entry instanceof Activity ? $this->descriptionWithoutChanges($this->entry) : null,
+            'showsLetter' => $this->showsLetter(),
         ]);
     }
 }

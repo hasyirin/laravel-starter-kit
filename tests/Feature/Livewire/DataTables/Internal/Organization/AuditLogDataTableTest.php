@@ -71,3 +71,16 @@ test('the modal refuses an entry of another organization', function (): void {
         ->call('show', $entry->id)
         ->assertNotFound();
 });
+
+test('the list and the modal show a change by a causer type that the app removed', function (): void {
+    $entry = Activity::query()->whereMorphedTo('subject', $this->department)->firstOrFail();
+    $entry->update(['causer_type' => 'gone_causer', 'causer_id' => 7]);
+
+    Livewire::test(AuditLogDataTable::class, ['record' => $this->organization])
+        ->assertCanSeeTableRecords([$entry])
+        ->assertTableColumnStateSet('causer_name', null, $entry);
+
+    Livewire::test(AuditEntryModal::class, ['record' => $this->organization])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true);
+});

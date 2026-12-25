@@ -29,7 +29,7 @@
                     @endforeach
                 </div>
 
-                @if($entry instanceof AuditEntry && $entry->event === 'printed-manual-letter')
+                @if($showsLetter && $entry instanceof AuditEntry && $entry->event === 'printed-manual-letter')
                     <div class="space-y-2">
                         <flux:heading>{{ __('common/audit.letter.type') }}</flux:heading>
 

@@ -63,3 +63,16 @@ test('the modal refuses an entry of another API client', function (): void {
         ->call('show', $entry->id)
         ->assertNotFound();
 });
+
+test('the list and the modal show a change by a causer type that the app removed', function (): void {
+    $entry = Activity::query()->whereMorphedTo('subject', $this->apiToken)->firstOrFail();
+    $entry->update(['causer_type' => 'gone_causer', 'causer_id' => 7]);
+
+    Livewire::test(AuditLogDataTable::class, ['apiClient' => $this->apiClient])
+        ->assertCanSeeTableRecords([$entry])
+        ->assertTableColumnStateSet('causer_name', null, $entry);
+
+    Livewire::test(AuditEntryModal::class, ['apiClient' => $this->apiClient])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true);
+});

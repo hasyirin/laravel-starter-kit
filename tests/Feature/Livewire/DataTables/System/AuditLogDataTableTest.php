@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Common\Support\AuditLog;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
@@ -291,4 +292,69 @@ test('the modal shows the letter data, extra values, print details and images of
         ->assertSeeHtml('Annual &lt;b&gt;Notice&lt;/b&gt;')
         ->assertSee('stamp.png')
         ->assertSeeHtml(route('media.show', $entry->getFirstMedia()));
+});
+
+test('an entry on a type and by a causer that the app removed shows the type and id, and no causer', function (): void {
+    $entry = AuditEntry::query()->create([
+        'log_name' => 'default',
+        'description' => 'updated',
+        'event' => 'updated',
+        'subject_type' => 'gone_model',
+        'subject_id' => 5,
+        'causer_type' => 'gone_causer',
+        'causer_id' => 7,
+    ]);
+    $known = changeAs($this->ada, fn () => $this->sam->update(['name' => 'Sam Renamed']));
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditLogDataTable::class)
+        ->assertCanSeeTableRecords([$entry, $known])
+        ->assertTableColumnStateSet('subject_label', 'Gone Model #5', $entry)
+        ->assertTableColumnStateSet('causer_name', null, $entry)
+        ->assertTableColumnStateSet('causer_name', 'Ada Lovelace', $known)
+        ->filterTable('causer', ['type' => 'gone_causer'])
+        ->assertCanSeeTableRecords([$entry])
+        ->assertCanNotSeeTableRecords([$known]);
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSet('showing', true)
+        ->assertSee('Gone Model #5');
+});
+
+test('the modal still shows an entry on a type that the app removed on the next request', function (): void {
+    $entry = AuditEntry::query()->create([
+        'log_name' => 'default',
+        'description' => 'updated',
+        'event' => 'updated',
+        'subject_type' => 'gone_model',
+        'subject_id' => 5,
+        'causer_type' => 'gone_causer',
+        'causer_id' => 7,
+    ]);
+    $this->actingAs($this->viewer);
+    $queries = collect();
+    DB::listen(fn (QueryExecuted $query) => $queries->push($query->sql));
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->call('$refresh')
+        ->assertOk()
+        ->assertSee('Gone Model #5');
+
+    expect($queries->filter(fn (string $sql): bool => str_contains($sql, '""')))->toBeEmpty();
+});
+
+test('the modal still shows the letter of a printed manual letter on the next request', function (): void {
+    $entry = activity()->event('printed-manual-letter')->withProperties([
+        'type' => 'notice',
+        'extra' => ['remark' => 'Handle with care'],
+    ])->log('printed');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSee('Handle with care')
+        ->call('$refresh')
+        ->assertSee('Handle with care');
 });

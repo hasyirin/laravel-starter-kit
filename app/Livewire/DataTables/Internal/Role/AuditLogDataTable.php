@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\DataTables\Internal\Role;
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Livewire\DataTables\AuditLogDataTable as DataTable;
 use App\Livewire\Pages\Internal\Controls\Role\AuditEntryModal;
@@ -25,11 +26,11 @@ class AuditLogDataTable extends DataTable
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     protected function query(): Builder
     {
-        return Activity::query()->with(['causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed()])->whereMorphedTo('subject', $this->role)->latest('id');
+        return AuditEntry::query()->with(['causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed()])->whereMorphedTo('subject', $this->role)->latest('id');
     }
 
     protected function modal(): string

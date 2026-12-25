@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\User\Support;
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\User\Enums\AuditDirection;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
@@ -14,7 +15,7 @@ use Spatie\Activitylog\Models\Activity;
 class UserAuditLog
 {
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     public static function query(User $user, AuditDirection $direction): Builder
     {
@@ -27,11 +28,11 @@ class UserAuditLog
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     private static function involving(User $user, bool $by, bool $on): Builder
     {
-        return Activity::query()
+        return AuditEntry::query()
             ->with(['causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed(), 'subject' => fn (MorphTo $subject): MorphTo => $subject->morphWith([Profile::class => ['user']])])
             ->where(function (Builder $query) use ($user, $by, $on): void {
                 if ($by) {

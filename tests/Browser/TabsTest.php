@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Tests\Fixtures\Livewire\Tabs\DefaultTabHost;
+use Tests\Fixtures\Livewire\Tabs\DottedTabsPage;
+use Tests\Fixtures\Livewire\Tabs\ManualTabsPage;
 use Tests\Fixtures\Livewire\Tabs\TabsPage;
 
 const TABS_PAGE = '/docs/components/tabs';
@@ -338,4 +341,116 @@ test('a failed switch gives the mark back to the current tab', function (): void
             && tab('tab', 'notes').getAttribute('aria-selected') === 'false'
             && shown('tab', 'owner');
         SCRIPT)))->toBeTrue();
+});
+
+test('back to a step whose tab became the default opens that tab, and the next back leaves the step', function (): void {
+    Route::livewire('/browser/default-tabs/{defaultSlug}', DefaultTabHost::class)->middleware('web');
+
+    $page = visit('/browser/default-tabs/notes');
+
+    expect($page->script(tabsScript(<<<'SCRIPT'
+        window.samePage = true;
+        window.startIndex = navigation.currentEntry.index;
+        const opened = shown('tab', 'notes') && location.search === '';
+
+        tab('tab', 'owner').click();
+        await until(() => shown('tab', 'owner') && location.search === '?tab=owner');
+        tab('tab', 'documents').click();
+        await until(() => shown('tab', 'documents') && location.search === '?tab=documents');
+        await Livewire.find(rootOf('tab').getAttribute('wire:id')).$set('defaultSlug', 'owner');
+
+        return { opened, search: location.search, steps: navigation.currentEntry.index - window.startIndex };
+        SCRIPT)))->toBe(['opened' => true, 'search' => '?tab=documents', 'steps' => 2]);
+
+    $page->back();
+
+    expect($page->script(tabsScript(<<<'SCRIPT'
+        await until(() => shown('tab', 'owner') && ! shown('tab', 'documents'));
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        return { owner: shown('tab', 'owner'), search: location.search, steps: navigation.currentEntry.index - window.startIndex };
+        SCRIPT)))->toBe(['owner' => true, 'search' => '', 'steps' => 1]);
+
+    $page->back();
+
+    expect($page->script(tabsScript(<<<'SCRIPT'
+        await until(() => navigation.currentEntry.index === window.startIndex);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        return { owner: shown('tab', 'owner'), search: location.search, steps: navigation.currentEntry.index - window.startIndex, samePage: window.samePage === true };
+        SCRIPT)))->toBe(['owner' => true, 'search' => '', 'steps' => 0, 'samePage' => true]);
+});
+
+test('a kept-alive default tab hides and keeps its unsaved input when the default moves away', function (string $defaultSlug, string $setUp, string $move): void {
+    Route::livewire('/browser/default-tabs/{defaultSlug}', DefaultTabHost::class)->middleware('web');
+
+    $page = visit("/browser/default-tabs/{$defaultSlug}");
+
+    expect($page->script(tabsScript(<<<SCRIPT
+        const host = () => Livewire.find(rootOf('tab').getAttribute('wire:id'));
+        {$setUp}
+        await until(() => shown('tab', 'documents'));
+        panel('tab', 'documents').querySelector('input').value = 'unsaved value';
+
+        {$move}
+        const moved = await until(() => shown('tab', 'owner') && ! shown('tab', 'documents'));
+
+        tab('tab', 'documents').click();
+        await until(() => shown('tab', 'documents') && ! shown('tab', 'owner'));
+
+        return { moved, value: panel('tab', 'documents').querySelector('input').value };
+        SCRIPT)))->toBe(['moved' => true, 'value' => 'unsaved value']);
+})->with([
+    'named default' => ['documents', '', 'await host().$set("defaultSlug", "owner");'],
+    'first available tab' => ['missing', 'await host().$set("hiddenTabs", ["owner"]);', 'await host().$set("hiddenTabs", []);'],
+]);
+
+test('a visited kept-alive tab that becomes the default shows in place of the old default', function (): void {
+    Route::livewire('/browser/default-tabs/{defaultSlug}', DefaultTabHost::class)->middleware('web');
+
+    $page = visit('/browser/default-tabs/notes');
+
+    expect($page->script(tabsScript(<<<'SCRIPT'
+        tab('tab', 'documents').click();
+        await until(() => shown('tab', 'documents'));
+        tab('tab', 'notes').click();
+        await until(() => shown('tab', 'notes') && ! shown('tab', 'documents'));
+
+        await Livewire.find(rootOf('tab').getAttribute('wire:id')).$set('defaultSlug', 'documents');
+
+        return { moved: await until(() => shown('tab', 'documents') && ! shown('tab', 'notes')), search: location.search };
+        SCRIPT)))->toBe(['moved' => true, 'search' => '']);
+});
+
+test('only the dot of the open tab has a ring', function (): void {
+    Route::livewire('/browser/dotted-tabs', DottedTabsPage::class)->middleware('web');
+
+    $page = visit('/browser/dotted-tabs');
+
+    expect($page->script(tabsScript(<<<'SCRIPT'
+        const ringed = () => ['owner', 'notes'].filter((slug) => / 0px 0px 0px 2px/.test(getComputedStyle(tab('tab', slug).querySelector('[data-tab-dot]')).boxShadow));
+        const atOpen = ringed();
+
+        tab('tab', 'notes').click();
+        await until(() => shown('tab', 'notes'));
+
+        return { atOpen, afterClick: ringed() };
+        SCRIPT)))->toBe(['atOpen' => ['owner'], 'afterClick' => ['notes']]);
+});
+
+test('a tab set without the trait shows only the default panel on an empty tab and only the chosen panel after a change', function (): void {
+    Route::livewire('/browser/manual-tabs', ManualTabsPage::class)->middleware('web');
+
+    $page = visit('/browser/manual-tabs');
+
+    expect($page->script(browserScript(<<<'SCRIPT'
+        const shownPanels = () => [...document.querySelectorAll('[data-tab-panel]')].filter((panel) => panel.checkVisibility()).map((panel) => panel.dataset.tabPanel);
+        await tick();
+        const atOpen = shownPanels();
+
+        await Livewire.find(document.querySelector('[data-tab-content]').closest('[wire\\:id]').getAttribute('wire:id')).$set('tab', 'owner');
+        await until(() => shownPanels().length === 1 && shownPanels()[0] === 'owner');
+
+        return { atOpen, afterChange: shownPanels() };
+        SCRIPT)))->toBe(['atOpen' => ['documents'], 'afterChange' => ['owner']]);
 });

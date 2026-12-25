@@ -33,6 +33,13 @@ final class Tab
     /**
      * @var (Closure(): ?string)|string|null
      */
+    private Closure|string|null $dot = null;
+
+    private ?string $dotColor = null;
+
+    /**
+     * @var (Closure(): ?string)|string|null
+     */
     private Closure|string|null $tooltipAlways = null;
 
     /**
@@ -128,6 +135,17 @@ final class Tab
     public function badgeColor(?string $badgeColor): self
     {
         $this->badgeColor = $badgeColor;
+
+        return $this;
+    }
+
+    /**
+     * @param  (Closure(): ?string)|string|null  $label
+     */
+    public function dot(Closure|string|null $label, ?string $color = null): self
+    {
+        $this->dot = $label;
+        $this->dotColor = $color;
 
         return $this;
     }
@@ -252,6 +270,18 @@ final class Tab
     public function resolvedBadgeColor(): ?string
     {
         return $this->badgeColor;
+    }
+
+    public function resolvedDot(): ?string
+    {
+        $dot = value($this->dot);
+
+        return blank($dot) ? null : $dot;
+    }
+
+    public function resolvedDotColor(): ?string
+    {
+        return $this->dotColor;
     }
 
     public function resolvedTooltip(bool $disabled): ?string

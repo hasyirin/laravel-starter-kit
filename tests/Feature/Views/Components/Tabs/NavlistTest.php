@@ -105,3 +105,50 @@ test('no tab in a navlist uses wire:navigate', function (): void {
 test('a navlist without tabs renders nothing', function (): void {
     expect(trim((string) $this->blade('<x-tabs.navlist :tabs="[]" :current-tab="null" />')))->toBeEmpty();
 });
+
+test('a navlist shows a dot with its color and its text on the tab that has one', function (): void {
+    $tabs = [
+        Tab::make('notes')->label('Notes')->dot('Needs action', 'red'),
+        Tab::make('profile')->label('Profile'),
+    ];
+
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs.navlist :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $tabs]), LIBXML_NOERROR);
+
+    $dot = $document->querySelector('[data-tab="notes"] [data-tab-dot]');
+
+    expect($document->querySelectorAll('[data-tab-dot]')->length)->toBe(1)
+        ->and($dot?->getAttribute('aria-hidden'))->toBe('true')
+        ->and($dot?->classList->contains('bg-red-600'))->toBeTrue()
+        ->and($dot?->classList->contains('dark:bg-red-400'))->toBeTrue()
+        ->and($document->querySelector('[data-tab="notes"] .sr-only')?->textContent)->toBe('Needs action')
+        ->and((string) str($document->querySelector('[data-tab="notes"]')?->textContent)->squish())->toBe('Notes Needs action')
+        ->and($document->querySelector('[data-tab="profile"] .sr-only'))->toBeNull();
+});
+
+test('a navlist shows the dot of a tab before its badge', function (): void {
+    $tabs = [Tab::make('notes')->label('Notes')->badge('3')->dot('Needs action', 'red')];
+
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs.navlist :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $tabs]), LIBXML_NOERROR);
+
+    expect($document->querySelectorAll('[data-tab="notes"] [data-tab-dot]')->length)->toBe(1)
+        ->and((string) str($document->querySelector('[data-tab="notes"]')?->textContent)->squish())->toBe('Notes Needs action 3');
+});
+
+test('a navlist shows a gray dot when the color is missing or unknown', function (?string $color): void {
+    $tabs = [Tab::make('notes')->dot('Needs action', $color)];
+
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs.navlist :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $tabs]), LIBXML_NOERROR);
+
+    $dot = $document->querySelector('[data-tab-dot]');
+
+    expect($dot?->classList->contains('bg-zinc-500'))->toBeTrue()
+        ->and($dot?->classList->contains('dark:bg-zinc-400'))->toBeTrue();
+})->with([null, 'magenta']);
+
+test('a navlist escapes the text of a dot', function (): void {
+    $tabs = [Tab::make('notes')->dot('<b>Needs action</b>')];
+
+    expect((string) $this->blade('<x-tabs.navlist :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $tabs]))
+        ->toContain('&lt;b&gt;Needs action&lt;/b&gt;')
+        ->not->toContain('<b>Needs action</b>');
+});

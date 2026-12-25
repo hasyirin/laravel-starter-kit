@@ -153,3 +153,20 @@ test('a tab slug cannot be a JSON value that Livewire decodes from the URL', fun
 test('a tab slug can hold digits next to other characters', function (string $slug): void {
     expect(Tab::make($slug)->slug())->toBe($slug);
 })->with(['step-2', '2fa']);
+
+test('a dot label resolves from a string or a closure', function (): void {
+    expect(Tab::make('a')->dot('Needs action')->resolvedDot())->toBe('Needs action')
+        ->and(Tab::make('a')->dot(fn (): string => 'Overdue')->resolvedDot())->toBe('Overdue');
+});
+
+test('a null or blank label gives no dot', function (): void {
+    expect(Tab::make('a')->resolvedDot())->toBeNull()
+        ->and(Tab::make('a')->dot(null)->resolvedDot())->toBeNull()
+        ->and(Tab::make('a')->dot('  ')->resolvedDot())->toBeNull()
+        ->and(Tab::make('a')->dot(fn (): string => '')->resolvedDot())->toBeNull();
+});
+
+test('a tab stores the dot color it is given', function (): void {
+    expect(Tab::make('a')->dot('Needs action', 'red')->resolvedDotColor())->toBe('red')
+        ->and(Tab::make('a')->dot('Needs action')->resolvedDotColor())->toBeNull();
+});

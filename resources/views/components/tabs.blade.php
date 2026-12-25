@@ -39,6 +39,8 @@
                 >
                     {{ $tab->resolvedLabel() }}
 
+                    @include('partials.tabs.dot', ['tab' => $tab, 'class' => '[[data-tab][data-selected]_&]:ring-2 [[data-tab][data-selected]_&]:ring-white dark:[[data-tab][data-selected]_&]:ring-neutral-900'])
+
                     @if($badge !== null && $badge !== '')
                         <flux:badge size="sm" :color="$tab->resolvedBadgeColor()">{{ $badge }}</flux:badge>
                     @endif

@@ -49,7 +49,7 @@ test('a kept-alive panel keeps its instance', function (): void {
 
     expect(contentChildId($component, 'documents'))->toBe($firstId)
         ->and($panel?->getAttribute('style'))->toBe('display: none')
-        ->and($panel?->getAttribute('x-show'))->toBe("\$wire.tab === 'documents'")
+        ->and($panel?->getAttribute('x-show'))->toBe("(\$wire.tab || (\$wire.\$get('defaultTabSlug') ?? '')) === 'documents'")
         ->and(contentDocument($component)->querySelector('[data-tab-panel="notes"]')?->hasAttribute('style'))->toBeFalse();
 
     $component->call('switchTab', 'documents');
@@ -62,7 +62,7 @@ test('a kept-alive default panel also shows while the tab is empty', function ()
     $component = Livewire::test(TabsHost::class, ['hiddenTabs' => ['owner']]);
 
     expect(contentDocument($component)->querySelector('[data-tab-panel="documents"]')?->getAttribute('x-show'))
-        ->toBe("\$wire.tab === 'documents' || \$wire.tab === ''");
+        ->toBe("(\$wire.tab || (\$wire.\$get('defaultTabSlug') ?? 'documents')) === 'documents'");
 });
 
 test('a load-fresh panel hides at once when a kept-alive panel is opened', function (): void {
@@ -71,12 +71,12 @@ test('a load-fresh panel hides at once when a kept-alive panel is opened', funct
         ->call('switchTab', 'notes');
 
     expect(contentDocument($component)->querySelector('[data-tab-panel="notes"]')?->getAttribute('x-show'))
-        ->toBe("! ['documents'].includes(\$wire.tab)");
+        ->toBe("! ['documents'].includes((\$wire.tab || (\$wire.\$get('defaultTabSlug') ?? '')))");
 
     $component->call('switchTab', 'owner');
 
     expect(contentDocument($component)->querySelector('[data-tab-panel="owner"]')?->getAttribute('x-show'))
-        ->toBe("! ['documents'].includes(\$wire.tab)")
+        ->toBe("! ['documents'].includes((\$wire.tab || (\$wire.\$get('defaultTabSlug') ?? 'owner')))")
         ->and(contentDocument(Livewire::test(TabsHost::class))->querySelector('[data-tab-panel="owner"]')?->hasAttribute('x-show'))->toBeFalse();
 });
 

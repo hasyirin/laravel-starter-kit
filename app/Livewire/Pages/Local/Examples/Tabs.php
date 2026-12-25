@@ -58,6 +58,7 @@ class Tabs extends Component
             Tab::make('profile')
                 ->label((string) __('docs.examples.tabs.profile'))
                 ->icon('user')
+                ->dot((string) __('docs.examples.tabs.profile_dot'), 'red')
                 ->content(TabPanel::class)
                 ->params(['label' => __('docs.examples.tabs.display_name')])
                 ->keepAlive(),

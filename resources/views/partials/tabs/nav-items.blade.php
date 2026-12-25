@@ -24,6 +24,8 @@
         data-tab="{{ $tab->slug() }}"
     >
         {{ $tab->resolvedLabel() }}
+
+        @include('partials.tabs.dot', ['tab' => $tab, 'class' => 'ms-1 inline-block align-middle'])
     </x-dynamic-component>
     @if($tooltip)
         </flux:tooltip>

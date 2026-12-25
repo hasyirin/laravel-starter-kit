@@ -8,8 +8,9 @@
 @php
     $keptAliveValues = collect($panels)
         ->filter(fn (App\Livewire\Components\Tab $tab): bool => $tab->keptAlive())
-        ->flatMap(fn (App\Livewire\Components\Tab $tab): array => $tab->default() ? [$tab->slug(), ''] : [$tab->slug()])
-        ->map(fn (string $value): string => Js::from($value)->toHtml());
+        ->map(fn (App\Livewire\Components\Tab $tab): string => Js::from($tab->slug())->toHtml());
+    $defaultSlug = collect($panels)->first(fn (App\Livewire\Components\Tab $tab): bool => $tab->default())?->slug() ?? '';
+    $shownSlug = "(\$wire.tab || (\$wire.\$get('defaultTabSlug') ?? ".Js::from($defaultSlug)->toHtml().'))';
 @endphp
 
 <div {{ $attributes->class('transition-opacity data-tabs-pending:opacity-50') }} data-tab-content wire:ignore.self>
@@ -19,8 +20,8 @@
             $content = $tab->resolvedContent();
             $mergedParams = array_merge($tab->resolvedParams(), $params);
             $showWhen = match (true) {
-                $tab->keptAlive() => '$wire.tab === '.Js::from($slug).($tab->default() ? " || \$wire.tab === ''" : ''),
-                $keptAliveValues->isNotEmpty() => '! ['.$keptAliveValues->implode(', ').'].includes($wire.tab)',
+                $tab->keptAlive() => $shownSlug.' === '.Js::from($slug),
+                $keptAliveValues->isNotEmpty() => '! ['.$keptAliveValues->implode(', ').'].includes('.$shownSlug.')',
                 default => null,
             };
         @endphp

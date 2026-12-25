@@ -6,6 +6,7 @@ use App\Livewire\Components\Tab;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Fixtures\Livewire\Tabs\CountingTabsHost;
+use Tests\Fixtures\Livewire\Tabs\DefaultTabHost;
 use Tests\Fixtures\Livewire\Tabs\EmbeddedTabsHost;
 use Tests\Fixtures\Livewire\Tabs\NestedHost;
 use Tests\Fixtures\Livewire\Tabs\TabsHost;
@@ -240,4 +241,94 @@ test('the tab list is built once per phase', function (): void {
     $component->update(calls: [['method' => 'switchTab', 'params' => ['documents'], 'metadata' => []]], updates: ['tab' => 'documents']);
 
     expect(CountingTabsHost::$tabsCalls)->toBe(3);
+});
+
+test('a set opens on the tab that defaultTab() names', function (): void {
+    $component = Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes']);
+
+    $component->assertSet('tab', '')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'notes');
+    expect(defaultTabSlugs($component))->toBe(['notes']);
+});
+
+test('the named default tab has the clean href, and the first tab has a key', function (): void {
+    $component = Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes']);
+
+    expect(tabHrefs($component))
+        ->notes->toMatch('#^'.preg_quote(url('livewire-unit-test-endpoint'), '#').'/\w+$#')
+        ->owner->toEndWith('?tab=owner');
+});
+
+test('a valid URL key wins over the named default tab', function (): void {
+    Livewire::withQueryParams(['tab' => 'owner'])
+        ->test(DefaultTabHost::class, ['defaultSlug' => 'notes'])
+        ->assertSet('tab', 'owner')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'owner');
+});
+
+test('switching to the named default tab stores an empty tab', function (): void {
+    Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes'])
+        ->call('switchTab', 'owner')
+        ->assertSet('tab', 'owner')
+        ->call('switchTab', 'notes')
+        ->assertSet('tab', '')
+        ->call('switchTab', 'owner')
+        ->set('tab', 'notes')
+        ->assertSet('tab', '');
+});
+
+test('a named default tab that cannot open falls back to the first available tab', function (?string $defaultSlug, array $hiddenTabs): void {
+    $component = Livewire::test(DefaultTabHost::class, ['defaultSlug' => $defaultSlug, 'hiddenTabs' => $hiddenTabs]);
+
+    $component->assertSet('tab', '')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'owner');
+    expect(defaultTabSlugs($component))->toBe(['owner']);
+})->with([
+    'none' => [null, []],
+    'empty' => ['', []],
+    'unknown' => ['missing', []],
+    'hidden' => ['notes', ['notes']],
+    'disabled' => ['movements', []],
+]);
+
+test('when the named default changes, an empty tab follows the new default', function (): void {
+    $component = Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes'])
+        ->set('defaultSlug', 'documents');
+
+    $component->assertSet('tab', '')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'documents');
+    expect(defaultTabSlugs($component))->toBe(['documents'])
+        ->and(tabHrefs($component)['documents'])->toMatch('#^'.preg_quote(url('livewire-unit-test-endpoint'), '#').'/\w+$#')
+        ->and(tabHrefs($component)['notes'])->toEndWith('?tab=notes');
+});
+
+test('when the named default changes, a tab with a key stays', function (): void {
+    Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes'])
+        ->call('switchTab', 'owner')
+        ->set('defaultSlug', 'documents')
+        ->assertSet('tab', 'owner')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'owner');
+});
+
+test('a kept-alive tab that was open as the default stays in the panels when the default moves away', function (): void {
+    $component = Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'documents']);
+
+    expect(panelSlugs($component))->toBe(['documents']);
+
+    $component->set('defaultSlug', 'owner')
+        ->assertSet('tab', '')
+        ->assertViewHas('currentTab', fn (Tab $tab): bool => $tab->slug() === 'owner');
+    expect(panelSlugs($component))->toBe(['owner', 'documents']);
+});
+
+test('the browser gets the slug of the default tab of now', function (): void {
+    Livewire::test(DefaultTabHost::class, ['defaultSlug' => 'notes'])
+        ->assertSet('defaultTabSlug', 'notes')
+        ->call('switchTab', 'owner')
+        ->assertSet('defaultTabSlug', 'notes')
+        ->set('defaultSlug', 'documents')
+        ->assertSet('defaultTabSlug', 'documents');
+
+    Livewire::test(EmbeddedTabsHost::class, ['hiddenTabs' => ['owner', 'documents', 'notes']])
+        ->assertSet('defaultTabSlug', '');
 });

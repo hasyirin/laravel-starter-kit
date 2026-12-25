@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Common\Support\AuditLog;
+use App\Domain\Shared\Letter\Enums\LetterAuditEvent;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Enums\AuditDirection;
@@ -14,6 +15,7 @@ use App\Livewire\DataTables\System\AuditLogDataTable;
 use App\Livewire\Pages\System\AuditEntryModal;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +23,8 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\ExpectationFailedException;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Fixtures\Enums\ExportAuditEvent;
+use Tests\Fixtures\Enums\HtmlLabelAuditEvent;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
@@ -290,6 +294,7 @@ test('the modal shows the letter data, extra values, print details and images of
         ->call('show', $entry->id)
         ->assertSeeInOrder(['notice', 'Title', 'Annual', 'Amount', '42', 'Remark', 'Handle with care', 'Copies', '3'])
         ->assertSeeHtml('Annual &lt;b&gt;Notice&lt;/b&gt;')
+        ->assertSee(__('common/audit.no_changes'))
         ->assertSee('stamp.png')
         ->assertSeeHtml(route('media.show', $entry->getFirstMedia()));
 });
@@ -357,4 +362,107 @@ test('the modal still shows the letter of a printed manual letter on the next re
         ->assertSee('Handle with care')
         ->call('$refresh')
         ->assertSee('Handle with care');
+});
+
+test('the event filter offers the registered events and keeps their entries', function (): void {
+    config()->set('system.audit.events', [LetterAuditEvent::class, ExportAuditEvent::class]);
+    $updated = changeAs($this->ada, fn () => $this->sam->update(['name' => 'Sam Renamed']));
+    $printed = activity()->event('printed-manual-letter')->log('printed-manual-letter');
+    $exported = activity()->event('exported')->log('exported');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditLogDataTable::class)
+        ->assertTableFilterExists('event', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            'created' => 'Created',
+            'updated' => 'Updated',
+            'deleted' => 'Deleted',
+            'restored' => 'Restored',
+            'printed-manual-letter' => 'Printed manual letter',
+            'exported' => 'Exported records',
+        ])
+        ->filterTable('event', ['printed-manual-letter', 'exported'])
+        ->assertCanSeeTableRecords([$printed, $exported])
+        ->assertCanNotSeeTableRecords([$updated]);
+});
+
+test('the event column names a printed manual letter', function (): void {
+    config()->set('system.audit.events', [LetterAuditEvent::class]);
+    $entry = activity()->event('printed-manual-letter')->log('printed-manual-letter');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditLogDataTable::class)
+        ->assertTableColumnStateSet('event', 'Printed manual letter', $entry);
+});
+
+test('the modal shows the escaped text of a registered event instead of no fields changed', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $entry = activity()->event('exported')->withProperties(['count' => 5])->log('exported');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSeeHtml('Exported &lt;b&gt;5&lt;/b&gt; records.')
+        ->assertDontSeeHtml('<b>5</b>')
+        ->assertDontSee(__('common/audit.no_changes'));
+});
+
+test('the modal shows no fields changed for a registered event without a text', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $entry = activity()->event('exported')->log('exported');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSee('Exported records')
+        ->assertSee(__('common/audit.no_changes'));
+});
+
+test('the modal shows the text of a registered event on a type and by a causer that the app removed', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $entry = AuditEntry::query()->create([
+        'log_name' => 'default',
+        'description' => 'exported',
+        'event' => 'exported',
+        'subject_type' => 'gone_model',
+        'subject_id' => 5,
+        'causer_type' => 'gone_causer',
+        'causer_id' => 7,
+        'properties' => ['count' => 2],
+    ]);
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSet('showing', true)
+        ->assertSee(['Gone Model #5', 'Exported records'])
+        ->assertSeeHtml('Exported &lt;b&gt;2&lt;/b&gt; records.');
+});
+
+test('the subject column is empty for an entry without a subject', function (): void {
+    config()->set('system.audit.events', [LetterAuditEvent::class]);
+    $entry = activity()->event('printed-manual-letter')->log('printed-manual-letter');
+    $this->actingAs($this->viewer);
+
+    Livewire::test(AuditLogDataTable::class)
+        ->assertTableColumnStateSet('subject_label', '', $entry);
+});
+
+test('the name of a registered event with an HTML label shows as escaped text in the column, the filter and the modal', function (): void {
+    config()->set('system.audit.events', [HtmlLabelAuditEvent::class]);
+    $entry = activity()->event('flagged')->log('flagged');
+    $this->actingAs($this->viewer);
+    $escaped = 'Flagged &lt;script&gt;alert(1)&lt;/script&gt;';
+
+    Livewire::test(AuditLogDataTable::class)
+        ->assertTableColumnStateSet('event', 'Flagged <script>alert(1)</script>', $entry)
+        ->assertSeeHtml($escaped)
+        ->assertTableFilterExists('event', fn (SelectFilter $filter): bool => $filter->getOptions()['flagged'] === 'Flagged <script>alert(1)</script>')
+        ->filterTable('event', ['flagged'])
+        ->assertSeeHtml('Event: '.$escaped)
+        ->assertDontSeeHtml('<script>alert(1)</script>');
+
+    Livewire::test(AuditEntryModal::class)
+        ->call('show', $entry->id)
+        ->assertSeeHtml($escaped)
+        ->assertDontSeeHtml('<script>alert(1)</script>');
 });

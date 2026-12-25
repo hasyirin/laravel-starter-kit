@@ -33,6 +33,7 @@ return [
         'updated' => 'Updated',
         'deleted' => 'Deleted',
         'restored' => 'Restored',
+        'printed-manual-letter' => 'Printed manual letter',
     ],
     'subjects' => [
         'action' => 'Action',

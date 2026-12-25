@@ -21,6 +21,7 @@ abstract class AuditEntryModal extends Modal
 
     /**
      * An app overrides this to describe an entry without changed fields, such as an event that keeps its details in the properties.
+     * A registered event brings its own text through IsAuditEvent.
      *
      * @return string|null
      */

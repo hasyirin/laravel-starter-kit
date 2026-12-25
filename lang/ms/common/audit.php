@@ -33,6 +33,7 @@ return [
         'updated' => 'Dikemas kini',
         'deleted' => 'Dipadam',
         'restored' => 'Dipulihkan',
+        'printed-manual-letter' => 'Surat manual dicetak',
     ],
     'subjects' => [
         'action' => 'Tindakan',

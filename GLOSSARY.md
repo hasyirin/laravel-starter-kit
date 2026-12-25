@@ -244,7 +244,7 @@ _Avoid_: Activity, activity log, history
 _Malay_: Log audit
 
 **Audit entry**:
-One change in the audit log: the record, the event, the user who made it, and the old and new values.
+One change or event in the audit log: the event, the user who made it, and, for a change, the record and the old and new values.
 _Avoid_: Activity, log entry
 _Malay_: Entri audit
 

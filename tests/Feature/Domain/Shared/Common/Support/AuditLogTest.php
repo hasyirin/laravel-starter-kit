@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Api\Models\ApiClient;
 use App\Domain\Shared\Common\Support\AuditLog;
+use App\Domain\Shared\Letter\Enums\LetterAuditEvent;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\User\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -12,6 +13,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Fixtures\Enums\ExportAuditEvent;
+use Tests\Fixtures\Enums\RenamingAuditEvent;
 use Tests\Fixtures\Models\Badge;
 use Tests\Fixtures\Models\Charge;
 use Tests\Fixtures\Models\Dossier;
@@ -224,18 +227,105 @@ test('a changed list of rows that are empty, plain lists, or start with no value
     'a row that starts with no value' => [[['address' => null, 'description' => 'HQ']], '[{"address":null,"description":"HQ"}]'],
 ]);
 
-test('an event is named by its model first, then by the audit log, then by its description', function (string $event, string $label): void {
-    $entry = new Activity(['subject_type' => 'dossier', 'event' => $event, 'description' => 'Did something']);
+test('an event is named by its model first, then by a registered event, then by the audit log, then by its description', function (string $type, ?string $event, string $label): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class, RenamingAuditEvent::class]);
+    $entry = new Activity(['subject_type' => $type, 'event' => $event, 'description' => 'Did something']);
 
     expect(AuditLog::eventLabel($entry))->toBe($label);
 })->with([
-    'an event that the model names over a generic one' => ['created', 'Opened'],
-    'an event that only the model names' => ['sealed', 'Sealed'],
-    'a generic event' => ['updated', 'Updated'],
-    'an event that nobody names' => ['stamped', 'Did something'],
+    'an event that the model names over a registered one' => ['dossier', 'created', 'Opened'],
+    'an event that only the model names' => ['dossier', 'sealed', 'Sealed'],
+    'a registered event over a generic one' => ['charge', 'created', 'Added'],
+    'an event that only a registered enum names' => ['charge', 'exported', 'Exported records'],
+    'a generic event' => ['dossier', 'updated', 'Updated'],
+    'an event that nobody names' => ['dossier', 'stamped', 'Did something'],
+    'no event' => ['dossier', null, 'Did something'],
 ]);
 
+test('a registered event on a record keeps its name, and the name of the model wins for the same event', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class, RenamingAuditEvent::class]);
+    $charge = Charge::query()->create(['name' => 'Fee']);
+    $dossier = Dossier::query()->create(['name' => 'Case file']);
+    activity()->performedOn($charge)->event('exported')->log('exported');
+
+    $exported = Activity::query()->where('event', 'exported')->sole();
+    $created = Activity::query()->whereMorphedTo('subject', $dossier)->where('event', 'created')->sole();
+
+    expect(AuditLog::eventLabel($exported))->toBe('Exported records')
+        ->and(AuditLog::eventLabel($created))->toBe('Opened');
+});
+
+test('a registered event with the value of a generic event renames that event', function (): void {
+    config()->set('system.audit.events', [RenamingAuditEvent::class]);
+    $entry = new Activity(['subject_type' => 'charge', 'event' => 'created', 'description' => 'created']);
+
+    expect(AuditLog::eventLabel($entry))->toBe('Added')
+        ->and(AuditLog::registeredEvents())->toBe(['created' => 'Added']);
+});
+
+test('a registered event on a type that the app removed keeps its registered name', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $entry = new Activity(['subject_type' => 'gone_model', 'subject_id' => 5, 'event' => 'exported', 'description' => 'exported']);
+
+    expect(AuditLog::eventLabel($entry))->toBe('Exported records')
+        ->and($entry->relationLoaded('subject'))->toBeFalse();
+});
+
+test('the name of the printed manual letter event follows the current language', function (): void {
+    config()->set('system.audit.events', [LetterAuditEvent::class]);
+    $entry = new Activity(['event' => LetterAuditEvent::PrintedManualLetter->value, 'description' => 'printed-manual-letter']);
+
+    $english = AuditLog::eventLabel($entry);
+    app()->setLocale('ms');
+
+    expect($english)->toBe('Printed manual letter')
+        ->and(AuditLog::eventLabel($entry))->toBe('Surat manual dicetak');
+});
+
+test('a search by the name of a registered event finds its entries and passes the events as bindings', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $exported = Activity::query()->create(['event' => 'exported', 'description' => 'exported']);
+    Activity::query()->create(['event' => 'imported', 'description' => 'imported']);
+    $queries = collect();
+    DB::listen(fn (QueryExecuted $query) => $queries->push($query));
+    $query = Activity::query();
+
+    AuditLog::search($query, 'Exported rec');
+    $ids = $query->pluck('id')->all();
+
+    $search = $queries->sole();
+
+    expect($ids)->toBe([$exported->id])
+        ->and($search->sql)->not->toContain('exported')
+        ->and($search->bindings)->toContain('exported');
+});
+
+test('the generic events take the names of registered events with their values, but no registered event with a new value', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class, RenamingAuditEvent::class]);
+
+    expect(AuditLog::events())->toBe(['created' => 'Added', 'updated' => 'Updated', 'deleted' => 'Deleted', 'restored' => 'Restored'])
+        ->and(AuditLog::events('dossier'))->toBe([
+            'created' => 'Opened',
+            'updated' => 'Updated',
+            'deleted' => 'Deleted',
+            'restored' => 'Restored',
+            'sealed' => 'Sealed',
+        ]);
+});
+
+test('registered events that share a value throw', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class, ExportAuditEvent::class]);
+
+    expect(fn (): array => AuditLog::registeredEvents())->toThrow(LogicException::class);
+});
+
+test('the config of the app registers the printed manual letter event without a clash', function (): void {
+    expect(AuditLog::registeredEvents())->toMatchArray(['printed-manual-letter' => 'Printed manual letter']);
+});
+
 test('the events of a type are the generic events with the events of its model over them', function (): void {
+    config()->set('system.audit.events', []);
+
     expect(AuditLog::events('dossier'))->toBe([
         'created' => 'Opened',
         'updated' => 'Updated',
@@ -257,6 +347,7 @@ test('an event that the model names keeps its name after the record is gone', fu
 });
 
 test('an entry of a type that is not in the morph map gets the default labels', function (): void {
+    config()->set('system.audit.events', []);
     $entry = new Activity([
         'subject_type' => 'removed_type',
         'subject_id' => 1,

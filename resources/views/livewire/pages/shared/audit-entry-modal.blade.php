@@ -1,6 +1,7 @@
 @use(App\Domain\Shared\Common\Models\AuditEntry)
 @use(App\Domain\User\Models\Profile)
 @use(App\Domain\Shared\Common\Support\AuditLog)
+@use(App\Domain\Shared\Letter\Enums\LetterAuditEvent)
 
 <div>
     <flux:modal wire:model="showing" class="md:min-w-xl">
@@ -29,7 +30,7 @@
                     @endforeach
                 </div>
 
-                @if($showsLetter && $entry instanceof AuditEntry && $entry->event === 'printed-manual-letter')
+                @if($showsLetter && $entry instanceof AuditEntry && $entry->event === LetterAuditEvent::PrintedManualLetter->value)
                     <div class="space-y-2">
                         <flux:heading>{{ __('common/audit.letter.type') }}</flux:heading>
 

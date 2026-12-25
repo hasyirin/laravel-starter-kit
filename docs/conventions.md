@@ -78,7 +78,7 @@ The audit log calls these methods on a new instance of the model class. So they 
 
 The audit log uses the first name that it finds, in this order:
 
-- Event: the name from the model, then `common/audit.events` for `created`, `updated`, `deleted`, and `restored`, then the description of the entry.
+- Event: the name from the model, then the events in `system.audit.events`, then `common/audit.events` for `created`, `updated`, `deleted`, and `restored`, then the description of the entry.
 - Field: the name from the model, then `common/inputs`, then `attributes` of `lang/en/validation.php`, then the headline of the key.
 - Value: the name from the model, then the label of the enum or the state. Then come yes or no, the name of the related record, a date, a date and time, the plain value, a list of rows with one line for each row, and JSON.
 
@@ -98,6 +98,64 @@ protected function events(): array
 By default, the changes column of an audit log table shows only the names of the changed fields. To show the old and the new value of each change in the row, override `showsValues()` on the table and return `true`. The row then shows at most 3 changes and the number of the others. It cuts a value after 40 characters. A long subject and a long value wrap. The entry modal still shows all changes and full values. If a table overrides `columns()`, it must keep the changes column of `parent::columns()`, or the option has no effect. The option adds one query per row for each changed field that points to another record. If a subclass of the audit log table already has a method `showsValues()`, rename it.
 
 When you pull the audit labels into an app, enum and state fields show labels instead of stored values. The labels need no change in the app. If a subclass of the audit log table already has a method `events()`, rename it.
+
+### Name an Event That Belongs to No Model
+
+An export is one example of such an event. Name it in an enum of the app.
+
+1. Write a string-backed enum that implements `IsAuditEvent`. Use the kit traits `EnumExtension` and `InteractsWithLabel`. It needs `label()` and `descriptionWithoutChanges()`. A null text keeps the text of the kit.
+
+    ```php
+    use App\Domain\Shared\Common\Concerns\Enums\EnumExtension;
+    use App\Domain\Shared\Common\Concerns\Enums\InteractsWithLabel;
+    use App\Domain\Shared\Common\Contracts\Enums\IsAuditEvent;
+    use Spatie\Activitylog\Models\Activity;
+
+    enum ExportAuditEvent: string implements IsAuditEvent
+    {
+        use EnumExtension, InteractsWithLabel;
+
+        case Exported = 'exported';
+
+        public function label(): string
+        {
+            return (string) __("export/audit.events.$this->value");
+        }
+
+        public function descriptionWithoutChanges(Activity $entry): ?string
+        {
+            $count = $entry->getProperty('count');
+
+            if (! is_int($count)) {
+                return null;
+            }
+
+            return (string) __('export/audit.exported', ['count' => $count]);
+        }
+    }
+    ```
+
+2. Add the class to `system.audit.events` in `config/system.php`.
+3. Keep the names and the texts in a lang file of the app, in both `lang/en` and `lang/ms`.
+4. Log the event with the value of the case:
+
+    ```php
+    activity()->event(ExportAuditEvent::Exported->value)->withProperties(['count' => $count])->log(ExportAuditEvent::Exported->value);
+    ```
+
+The system audit log shows the name and offers it in its event filter. The search finds the entry by the name.
+
+The entry modal of the system audit log shows the text for an entry with no changed fields. Other entry modals show the name, but not the text. The text can hold details that not each reader may see. To show it in a modal of the app, override `descriptionWithoutChanges()` there and return `AuditLog::descriptionWithoutChanges()`.
+
+Obey these limits:
+
+- The text is plain. The page does not render HTML in it.
+- Never change the value of a case that has stored entries.
+- Each value must be unique in the listed enums. A clash throws an exception when the app uses the audit log.
+- A case with the value of a generic event, such as `created`, renames that event in the rows and in the event filter of each audit table. A name from `auditEvents()` of a model still wins for the entries of that model.
+- A model that logs its own events lists them in `auditEvents()`.
+
+When you pull this kit change, check that `system.audit.events` exists and lists `LetterAuditEvent`. If the key is absent, the audit log pages fail. If the list does not hold `LetterAuditEvent`, a manual letter print shows the stored value. If the app put its text in the system `AuditEntryModal` of the kit, move the text to its enum. An app class can extend the system `AuditLogDataTable` or the system `AuditEntryModal` of the kit. If it has its own `events()` or `descriptionWithoutChanges()`, call the parent method there. Without that call, it hides the registered names or texts. Its `descriptionWithoutChanges()` needs the return type `?string`.
 
 ## Strict Models
 

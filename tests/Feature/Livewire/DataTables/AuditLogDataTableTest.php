@@ -29,10 +29,11 @@ beforeEach(function (): void {
         $table->softDeletesTz();
     });
     Relation::morphMap(['dossier' => Dossier::class]);
+    config()->set('system.audit.events', []);
     $this->actingAs(User::factory()->create());
 });
 
-test('the event filter of an audit table offers only the generic events by default', function (): void {
+test('the event filter of the system audit log offers only the generic events when the app registers none', function (): void {
     $this->seed(PermissionSeeder::class);
     grantPermissions(auth()->user(), 'system.access', 'system.logs.audits.view');
 

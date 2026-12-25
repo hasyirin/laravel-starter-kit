@@ -19,6 +19,7 @@ use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Fixtures\Enums\ExportAuditEvent;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
@@ -107,6 +108,7 @@ test('the time filter keeps the days that the viewer picks, in the time zone of 
 });
 
 test('the search finds an entry by who did it, a changed value, or its event', function (string $search): void {
+    config()->set('system.audit.events', []);
     $byActor = renameAs($this->actor, $this->subject, 'Sam Renamed');
     $byOther = renameAs($this->other, $this->subject, 'Sam Again');
     Profile::factory()->for($this->subject)->create();
@@ -344,4 +346,17 @@ test('the modal does not show the letter of a printed manual letter', function (
         ->assertDontSee('Annual Notice')
         ->call('$refresh')
         ->assertDontSee('Annual Notice');
+});
+
+test('the modal shows the name of a registered event but not its text', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class]);
+    $this->actingAs($this->subject);
+    $entry = activity()->event('exported')->withProperties(['count' => 5])->log('exported');
+    $this->actingAs($this->actor);
+
+    Livewire::test(AuditEntryModal::class, ['user' => $this->subject])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true)
+        ->assertSee(['Exported records', __('common/audit.no_changes')])
+        ->assertDontSee('Exported <b>5</b> records.');
 });

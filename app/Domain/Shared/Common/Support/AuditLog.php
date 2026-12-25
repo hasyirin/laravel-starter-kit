@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Shared\Common\Support;
 
 use App\Domain\Shared\Api\Models\ApiClient;
+use App\Domain\Shared\Common\Contracts\Enums\IsAuditEvent;
 use App\Domain\Shared\Common\Contracts\Models\HasAuditLabels;
 use App\Domain\Shared\Common\States\State;
 use App\Domain\User\Models\User;
@@ -58,7 +59,7 @@ class AuditLog
     {
         $term = str($search)->trim()->lower()->value();
 
-        $events = self::eventsMatching(self::events(), $term);
+        $events = self::eventsMatching(collect(self::events())->union(self::registeredEvents())->all(), $term);
 
         $types = collect(Relation::morphMap())
             ->keys()
@@ -269,15 +270,36 @@ class AuditLog
      */
     public static function events(?string $type = null): array
     {
+        $registered = self::registeredEvents();
+
         return collect(ActivityEvent::cases())
-            ->mapWithKeys(fn (ActivityEvent $event): array => [$event->value => (string) __("common/audit.events.$event->value")])
+            ->mapWithKeys(fn (ActivityEvent $event): array => [$event->value => $registered[$event->value] ?? (string) __("common/audit.events.$event->value")])
             ->replace(self::modelEvents($type))
             ->all();
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function registeredEvents(): array
+    {
+        return self::registered()
+            ->map(fn (IsAuditEvent $event): string => self::plainLabel($event->label()))
+            ->all();
+    }
+
+    public static function descriptionWithoutChanges(Activity $entry): ?string
+    {
+        return self::registered()->get($entry->event ?? '')?->descriptionWithoutChanges($entry);
+    }
+
     public static function eventLabel(Activity $entry): string
     {
-        return self::events($entry->subject_type)[$entry->event ?? ''] ?? $entry->description;
+        $event = $entry->event ?? '';
+
+        return self::events($entry->subject_type)[$event]
+            ?? self::registeredEvents()[$event]
+            ?? $entry->description;
     }
 
     public static function typeLabel(string $type): string
@@ -293,6 +315,10 @@ class AuditLog
 
     public static function subjectLabel(Activity $entry): string
     {
+        if ($entry->subject_type === null) {
+            return '';
+        }
+
         return self::typeLabel((string) $entry->subject_type).' '.(self::recordName($entry->subject) ?? '#'.$entry->subject_id);
     }
 
@@ -469,6 +495,14 @@ class AuditLog
             ->map(fn (int|string $id): int => (int) $id)
             ->values()
             ->all();
+    }
+
+    /**
+     * @return Collection<string, IsAuditEvent>
+     */
+    private static function registered(): Collection
+    {
+        return ConfigEnumCases::registered('system.audit.events', IsAuditEvent::class);
     }
 
     private static function modelOf(mixed $type): ?Model

@@ -9,8 +9,11 @@ use App\Domain\User\Models\User;
 use App\Livewire\DataTables\Internal\Role\AuditLogDataTable;
 use App\Livewire\Pages\Internal\Controls\Role\AuditEntryModal;
 use Filament\Actions\Testing\TestAction;
+use Filament\Tables\Filters\SelectFilter;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Fixtures\Enums\ExportAuditEvent;
+use Tests\Fixtures\Enums\RenamingAuditEvent;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
@@ -72,4 +75,16 @@ test('the list and the modal show a change by a causer type that the app removed
     Livewire::test(AuditEntryModal::class, ['role' => $this->role])
         ->call('show', $entry->id)
         ->assertSet('showing', true);
+});
+
+test('the event filter of a role offers the generic events with their registered names, but no registered event with a new value', function (): void {
+    config()->set('system.audit.events', [ExportAuditEvent::class, RenamingAuditEvent::class]);
+
+    Livewire::test(AuditLogDataTable::class, ['role' => $this->role])
+        ->assertTableFilterExists('event', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            'created' => 'Added',
+            'updated' => 'Updated',
+            'deleted' => 'Deleted',
+            'restored' => 'Restored',
+        ]);
 });

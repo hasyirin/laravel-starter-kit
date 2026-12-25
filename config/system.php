@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Enums\Feature;
+use App\Domain\Shared\Letter\Enums\LetterAuditEvent;
 use App\Domain\Shared\Sms\Gateways\LogGateway;
 use App\Domain\User\Enums\ConfirmationMethod;
 use App\Domain\User\Enums\SignInMethod;
@@ -74,6 +75,7 @@ return [
         'retention_days' => env('AUDIT_RETENTION_DAYS'),
         'archive_disk' => env('AUDIT_ARCHIVE_DISK', 'local'),
         'queue_connection' => env('AUDIT_QUEUE_CONNECTION', env('QUEUE_CONNECTION', 'sync')),
+        'events' => [LetterAuditEvent::class],
     ],
 
     'letters' => [

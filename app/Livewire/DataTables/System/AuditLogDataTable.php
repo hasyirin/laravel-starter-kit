@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\DataTables\System;
 
 use App\Domain\Shared\Common\Models\AuditEntry;
+use App\Domain\Shared\Common\Support\AuditLog;
 use App\Domain\User\Models\Profile;
 use App\Livewire\DataTables\AuditLogDataTable as DataTable;
 use App\Livewire\Pages\System\AuditEntryModal;
@@ -29,6 +30,14 @@ class AuditLogDataTable extends DataTable
         return AuditEntry::query()
             ->with(['causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed(), 'subject' => fn (MorphTo $subject): MorphTo => $subject->morphWith([Profile::class => ['user']])])
             ->latest('id');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function events()
+    {
+        return collect(AuditLog::events())->union(AuditLog::registeredEvents())->all();
     }
 
     protected function modal(): string

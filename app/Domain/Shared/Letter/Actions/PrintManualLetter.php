@@ -9,6 +9,7 @@ use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Common\Support\AuditLog;
 use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Concerns\StoresLetterImages;
+use App\Domain\Shared\Letter\Enums\LetterAuditEvent;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
@@ -33,8 +34,6 @@ class PrintManualLetter
 {
     use Actionable;
     use StoresLetterImages;
-
-    private const string EVENT = 'printed-manual-letter';
 
     /**
      * @param  array<string, mixed>  $data
@@ -162,8 +161,8 @@ class PrintManualLetter
         DB::transaction(function () use ($type, $key, $data, $extra, $details, $actor, $source, $letter): void {
             $entry = new AuditEntry;
             $entry->log_name = config()->string('activitylog.default_log_name');
-            $entry->event = self::EVENT;
-            $entry->description = self::EVENT;
+            $entry->event = LetterAuditEvent::PrintedManualLetter->value;
+            $entry->description = LetterAuditEvent::PrintedManualLetter->value;
             $entry->causer()->associate($actor);
             $entry->save();
 

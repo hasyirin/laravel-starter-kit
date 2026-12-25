@@ -29,6 +29,19 @@ Registration is off by default, because most apps are for staff, and staff creat
 
 The `guest-forms` limiter lets each IP address send the registration form and the reset link form five times a minute. `config/fortify.php` adds it to every Fortify route, and it skips the other routes. If an app lets the public sign up, also add a captcha, such as Cloudflare Turnstile, to the registration form. The limit slows bots down, but it does not stop them.
 
+### Turn User Creation Off
+
+Some apps get all their users from an outside identity provider. To turn off the page where staff create users, remove `Feature::UserCreation` from `system.features` in `config/system.php`. Then:
+
+- The create user page has no route, and its address answers 404.
+- The users page has no create button.
+- Staff can still change users and give them roles.
+- The permission `internal.controls.users.create` stays on the role and user pages, and it does nothing.
+
+With cached routes, run `php artisan route:clear` after a change to the list.
+
+The list must name the feature. If an app has its own list and wants to keep the page, add `Feature::UserCreation` to the list when you pull this change.
+
 ## Choose the Area
 
 - **Guest**: pages and endpoints that everyone must reach, signed in or not. Examples are the home page and `/.well-known/passkey-endpoints`. Do not add the `guest` middleware to the group of this file. That middleware sends signed-in users away, so the other routes would stop working for them. A page only for signed-out users, such as `/forgot-password/sms`, adds it to its own route, as Fortify's routes do.

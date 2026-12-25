@@ -82,6 +82,12 @@ function deactivationBanner(string $html): ?string
     return $banner?->textContent;
 }
 
+test('the address of the create user page answers 404 without user creation', function (): void {
+    $this->skipIfFeature(Feature::UserCreation);
+
+    $this->get('/internal/controls/users/create')->assertNotFound();
+});
+
 test('viewing a user needs view', function (): void {
     revokePermissions($this->actor, 'internal.controls.users.view');
 

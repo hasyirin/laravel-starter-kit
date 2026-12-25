@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\Profile;
@@ -91,9 +92,19 @@ test('the delete action soft deletes the user', function (): void {
 });
 
 test('the create action goes to the create page', function (): void {
+    $this->skipUnlessFeature(Feature::UserCreation);
+
     Livewire::test(UserDataTable::class)
+        ->assertActionVisible(TestAction::make('create')->table())
         ->callAction(TestAction::make('create')->table())
         ->assertRedirect(route('internal.controls.users.create'));
+});
+
+test('the create action is hidden without user creation, also with the create permission', function (): void {
+    $this->disableFeature(Feature::UserCreation);
+
+    Livewire::test(UserDataTable::class)
+        ->assertActionHidden(TestAction::make('create')->table());
 });
 
 test('the row click opens the user', function (): void {

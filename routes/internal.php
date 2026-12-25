@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Livewire\Pages\Internal\Controls\Geography\Country\Create as CountryCreate;
 use App\Livewire\Pages\Internal\Controls\Geography\Country\Show as CountryShow;
 use App\Livewire\Pages\Internal\Controls\Geography\District\Create as DistrictCreate;
@@ -31,7 +32,11 @@ Route::livewire('/', Dashboard::class)->name('dashboard');
 
 Route::prefix('controls')->name('controls.')->group(function (): void {
     Route::livewire('users', Index::class)->name('users.index');
-    Route::livewire('users/create', Create::class)->name('users.create');
+
+    if (Feature::UserCreation->enabled()) {
+        Route::livewire('users/create', Create::class)->name('users.create');
+    }
+
     Route::livewire('users/{user}', Show::class)->name('users.show');
 
     Route::livewire('roles', RoleIndex::class)->name('roles.index');

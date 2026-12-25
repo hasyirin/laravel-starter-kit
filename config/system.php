@@ -32,6 +32,7 @@ return [
         Feature::Passkeys,
         Feature::PhoneVerification,
         Feature::SmsPasswordReset,
+        Feature::UserCreation,
     ],
 
     'feature_options' => [

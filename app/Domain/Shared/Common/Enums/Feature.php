@@ -13,6 +13,7 @@ enum Feature: string
     case Passkeys = 'passkeys';
     case PhoneVerification = 'phone-verification';
     case SmsPasswordReset = 'sms-password-reset';
+    case UserCreation = 'user-creation';
 
     public function enabled(): bool
     {
@@ -28,7 +29,7 @@ enum Feature: string
     {
         return match ($this) {
             self::Registration, self::PasswordReset, self::EmailVerification, self::TwoFactorAuthentication, self::Passkeys => true,
-            self::PhoneVerification, self::SmsPasswordReset => false,
+            self::PhoneVerification, self::SmsPasswordReset, self::UserCreation => false,
         };
     }
 

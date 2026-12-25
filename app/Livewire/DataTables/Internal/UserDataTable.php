@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\DataTables\Internal;
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\User\Actions\Management\DeleteOtherUser;
 use App\Domain\User\Enums\UserStatus;
 use App\Domain\User\Models\User;
@@ -47,7 +48,7 @@ class UserDataTable extends DataTable
         return [
             CreateAction::make()
                 ->label((string) __('user/users.user'))
-                ->visible(fn (): bool => $this->can('create', User::class))
+                ->visible(fn (): bool => Feature::UserCreation->enabled() && $this->can('create', User::class))
                 ->action($this->to(...)),
         ];
     }

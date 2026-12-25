@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Enums\Feature;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
@@ -14,6 +15,8 @@ use Livewire\Livewire;
 use Tests\Fixtures\Seeders\SystemAdminRoleSeeder;
 
 beforeEach(function (): void {
+    $this->skipUnlessFeature(Feature::UserCreation);
+
     $this->seed(PermissionSeeder::class);
     $this->actor = User::factory()->create();
     grantPermissions($this->actor, 'internal.access');

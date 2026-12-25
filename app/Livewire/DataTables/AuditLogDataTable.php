@@ -26,6 +26,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\HtmlString;
+use SensitiveParameter;
 use Spatie\Activitylog\Enums\ActivityEvent;
 use Spatie\Activitylog\Models\Activity;
 
@@ -51,6 +53,14 @@ abstract class AuditLogDataTable extends DataTable
     protected function showsSubject(): bool
     {
         return true;
+    }
+
+    /**
+     * @return bool
+     */
+    protected function showsValues()
+    {
+        return false;
     }
 
     /**
@@ -91,11 +101,9 @@ abstract class AuditLogDataTable extends DataTable
             TextColumn::make('subject_label')
                 ->label((string) __('common/audit.subject'))
                 ->state(fn (Activity $record): string => AuditLog::subjectLabel($record))
+                ->when($this->showsValues(), fn (TextColumn $column): TextColumn => $column->wrap()->extraAttributes(['class' => 'min-w-56']))
                 ->visible($this->showsSubject()),
-            TextColumn::make('changes')
-                ->label((string) __('common/audit.changes'))
-                ->state(fn (Activity $record): string => AuditLog::fieldLabels($record)->implode(', '))
-                ->limit(60),
+            $this->changesColumn(),
             TimestampColumn::make('created_at')->label((string) __('common/audit.time')),
         ];
     }
@@ -140,6 +148,24 @@ abstract class AuditLogDataTable extends DataTable
         return [
             ViewAction::make()->action(fn (Activity $record) => $this->dispatch('show', id: $record->id)->to($this->modal())),
         ];
+    }
+
+    private function changesColumn(): TextColumn
+    {
+        $column = TextColumn::make('changes')->label((string) __('common/audit.changes'));
+
+        if (! $this->showsValues()) {
+            return $column
+                ->state(fn (Activity $record): string => AuditLog::fieldLabels($record)->implode(', '))
+                ->limit(60);
+        }
+
+        return $column
+            ->state(fn (Activity $record): array => AuditLog::changes($record)->all())
+            ->formatStateUsing(fn (#[SensitiveParameter] array $state): HtmlString => new HtmlString(view('livewire.data-tables.audit-change', ['change' => $state])->render()))
+            ->listWithLineBreaks()
+            ->limitList(3)
+            ->wrap();
     }
 
     private function causerFilter(): Filter

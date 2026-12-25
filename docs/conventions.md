@@ -95,6 +95,8 @@ protected function events(): array
 }
 ```
 
+By default, the changes column of an audit log table shows only the names of the changed fields. To show the old and the new value of each change in the row, override `showsValues()` on the table and return `true`. The row then shows at most 3 changes and the number of the others. It cuts a value after 40 characters. A long subject and a long value wrap. The entry modal still shows all changes and full values. If a table overrides `columns()`, it must keep the changes column of `parent::columns()`, or the option has no effect. The option adds one query per row for each changed field that points to another record. If a subclass of the audit log table already has a method `showsValues()`, rename it.
+
 When you pull the audit labels into an app, enum and state fields show labels instead of stored values. The labels need no change in the app. If a subclass of the audit log table already has a method `events()`, rename it.
 
 ## Strict Models

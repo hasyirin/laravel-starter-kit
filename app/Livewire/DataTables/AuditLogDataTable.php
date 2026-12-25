@@ -62,8 +62,8 @@ abstract class AuditLogDataTable extends DataTable
             TextColumn::make('event')
                 ->label((string) __('common/audit.event'))
                 ->badge()
-                ->state(fn (Activity $entry): string => AuditLog::eventLabel($entry))
-                ->color(fn (Activity $entry): string => match ($entry->event) {
+                ->state(fn (Activity $record): string => AuditLog::eventLabel($record))
+                ->color(fn (Activity $record): string => match ($record->event) {
                     ActivityEvent::Created->value => 'success',
                     ActivityEvent::Deleted->value => 'danger',
                     ActivityEvent::Restored->value => 'warning',
@@ -71,20 +71,20 @@ abstract class AuditLogDataTable extends DataTable
                 }),
             TextColumn::make('causer_name')
                 ->label((string) __('common/audit.causer'))
-                ->state(fn (Activity $entry): ?string => AuditLog::causerName($entry))
+                ->state(fn (Activity $record): ?string => AuditLog::causerName($record))
                 ->visible($this->showsCauser()),
             TextColumn::make('impersonator_name')
                 ->label((string) __('common/audit.impersonator'))
-                ->state(fn (Activity $entry): ?string => AuditLog::impersonatorName($entry))
+                ->state(fn (Activity $record): ?string => AuditLog::impersonatorName($record))
                 ->toggleable(isToggledHiddenByDefault: true)
                 ->visible($this->showsImpersonator()),
             TextColumn::make('subject_label')
                 ->label((string) __('common/audit.subject'))
-                ->state(fn (Activity $entry): string => AuditLog::subjectLabel($entry))
+                ->state(fn (Activity $record): string => AuditLog::subjectLabel($record))
                 ->visible($this->showsSubject()),
             TextColumn::make('changes')
                 ->label((string) __('common/audit.changes'))
-                ->state(fn (Activity $entry): string => AuditLog::fieldLabels($entry)->implode(', '))
+                ->state(fn (Activity $record): string => AuditLog::fieldLabels($record)->implode(', '))
                 ->limit(60),
             TimestampColumn::make('created_at')->label((string) __('common/audit.time')),
         ];
@@ -128,7 +128,7 @@ abstract class AuditLogDataTable extends DataTable
     protected function actions(): array
     {
         return [
-            ViewAction::make()->action(fn (Activity $entry) => $this->dispatch('show', id: $entry->id)->to($this->modal())),
+            ViewAction::make()->action(fn (Activity $record) => $this->dispatch('show', id: $record->id)->to($this->modal())),
         ];
     }
 

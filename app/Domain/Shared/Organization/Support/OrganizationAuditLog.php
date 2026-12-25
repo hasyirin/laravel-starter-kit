@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Organization\Support;
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Organization\Models\Branch;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
@@ -15,7 +16,7 @@ use Spatie\Activitylog\Models\Activity;
 class OrganizationAuditLog
 {
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     public static function query(Organization|Department|Branch $record): Builder
     {
@@ -28,7 +29,7 @@ class OrganizationAuditLog
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     private static function involving(Organization|Department|Branch $record): Builder
     {
@@ -44,7 +45,7 @@ class OrganizationAuditLog
             default => [],
         };
 
-        return Activity::query()
+        return AuditEntry::query()
             ->with([
                 'causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed(),
                 'subject' => fn (MorphTo $subject): MorphTo => $subject->withTrashed(),

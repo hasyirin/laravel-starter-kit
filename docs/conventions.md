@@ -53,7 +53,16 @@ An update audits only the columns that the model held or wrote. See [kit ADR-002
 
 The morph map is enforced. Add each new polymorphic model to the map in `EloquentServiceProvider`. The audit log stores a model as a polymorphic subject. So without an entry, creating, updating, deleting, or restoring the model throws `Illuminate\Database\ClassMorphViolationException`. The alias `user` maps to `App\Domain\User\Models\User`.
 
+Query the audit log with `App\Domain\Shared\Common\Models\AuditEntry`, not with `Spatie\Activitylog\Models\Activity`. An app can remove a model from the map, but its old audit entries stay. `AuditEntry` loads no subject and no causer of such a type. Activity throws `Illuminate\Database\ClassMorphViolationException` instead. The audit pages show a gone subject as the type and the id, for example "Gone Model #5". They show a gone causer as no causer.
+
 A model in a kit morph relation needs an integer key, because the polymorphic id columns of the kit tables are bigints. These tables are `actions`, `addresses`, `media`, `notifications`, `messages`, `api_calls`, `activity_log`, `letters`, `model_has_roles`, and `model_has_permissions`. [Database](database.md) lists the column pairs.
+
+### After You Pull the Audit Entries
+
+The kit audit tables and modals now load `AuditEntry`. An app that pulls them needs these steps:
+
+1. In each closure of a table that extends `App\Livewire\DataTables\AuditLogDataTable`, name the record parameter `$record`, or type it `AuditEntry`. Filament gives a closure its record by the exact class. So `Activity $entry` throws `Illuminate\Contracts\Container\BindingResolutionException` on the first render.
+2. In an app modal that extends `App\Livewire\Pages\Shared\AuditEntryModal` and shows the printed manual letter, override `showsLetter()` to return true. By default, only the modal of the system audit log shows it.
 
 ## Policies
 

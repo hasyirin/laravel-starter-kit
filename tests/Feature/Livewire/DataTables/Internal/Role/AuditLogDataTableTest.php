@@ -60,3 +60,16 @@ test('the modal refuses an audit entry on another role', function (): void {
         ->call('show', $entry->id)
         ->assertNotFound();
 });
+
+test('the list and the modal show a change by a causer type that the app removed', function (): void {
+    $entry = Activity::query()->whereMorphedTo('subject', $this->role)->firstOrFail();
+    $entry->update(['causer_type' => 'gone_causer', 'causer_id' => 7]);
+
+    Livewire::test(AuditLogDataTable::class, ['role' => $this->role])
+        ->assertCanSeeTableRecords([$entry])
+        ->assertTableColumnStateSet('causer_name', null, $entry);
+
+    Livewire::test(AuditEntryModal::class, ['role' => $this->role])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true);
+});

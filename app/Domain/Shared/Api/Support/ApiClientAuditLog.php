@@ -6,6 +6,7 @@ namespace App\Domain\Shared\Api\Support;
 
 use App\Domain\Shared\Api\Models\ApiClient;
 use App\Domain\Shared\Api\Models\ApiToken;
+use App\Domain\Shared\Common\Models\AuditEntry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Spatie\Activitylog\Models\Activity;
@@ -13,7 +14,7 @@ use Spatie\Activitylog\Models\Activity;
 class ApiClientAuditLog
 {
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     public static function query(ApiClient $apiClient): Builder
     {
@@ -26,13 +27,13 @@ class ApiClientAuditLog
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     private static function involving(ApiClient $apiClient): Builder
     {
         $tokens = ApiToken::withTrashed()->whereBelongsTo($apiClient)->select('id');
 
-        return Activity::query()
+        return AuditEntry::query()
             ->with([
                 'causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed(),
                 'subject' => fn (MorphTo $subject): MorphTo => $subject->withTrashed(),

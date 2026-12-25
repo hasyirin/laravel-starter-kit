@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Permission\Models\Role;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
@@ -308,4 +309,39 @@ test('the modal shows no impersonator for an entry without one', function (): vo
     Livewire::test(AuditEntryModal::class, ['user' => $this->subject])
         ->call('show', $entry->id)
         ->assertDontSee(__('user/users.impersonation.by', ['name' => '']));
+});
+
+test('by this user lists an entry on a type that the app removed, with its type and id', function (): void {
+    $entry = AuditEntry::query()->create([
+        'log_name' => 'default',
+        'description' => 'updated',
+        'event' => 'updated',
+        'subject_type' => 'gone_model',
+        'subject_id' => 5,
+        'causer_type' => $this->subject->getMorphClass(),
+        'causer_id' => $this->subject->id,
+    ]);
+    $this->actingAs($this->actor);
+
+    auditLogTable($this->subject, AuditDirection::By)
+        ->assertCanSeeTableRecords([$entry])
+        ->assertSee('Gone Model #5');
+
+    Livewire::test(AuditEntryModal::class, ['user' => $this->subject])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true)
+        ->assertSee('Gone Model #5');
+});
+
+test('the modal does not show the letter of a printed manual letter', function (): void {
+    $this->actingAs($this->subject);
+    $entry = activity()->event('printed-manual-letter')->withProperties(['type' => 'notice', 'data' => ['title' => 'Annual Notice']])->log('printed');
+    $this->actingAs($this->actor);
+
+    Livewire::test(AuditEntryModal::class, ['user' => $this->subject])
+        ->call('show', $entry->id)
+        ->assertSet('showing', true)
+        ->assertDontSee('Annual Notice')
+        ->call('$refresh')
+        ->assertDontSee('Annual Notice');
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Geography\Support;
 
+use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\Shared\Geography\Models\Country;
 use App\Domain\Shared\Geography\Models\District;
 use App\Domain\Shared\Geography\Models\Postcode;
@@ -17,7 +18,7 @@ use Spatie\Activitylog\Models\Activity;
 class GeographyAuditLog
 {
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     public static function query(Country|State|District|PostOffice $record): Builder
     {
@@ -30,7 +31,7 @@ class GeographyAuditLog
     }
 
     /**
-     * @return Builder<Activity>
+     * @return Builder<covariant Activity>
      */
     private static function involving(Country|State|District|PostOffice $record): Builder
     {
@@ -50,7 +51,7 @@ class GeographyAuditLog
             ],
         };
 
-        return Activity::query()
+        return AuditEntry::query()
             ->with([
                 'causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed(),
                 'subject' => fn (MorphTo $subject): MorphTo => $subject->withTrashed(),

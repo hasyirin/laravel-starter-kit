@@ -16,6 +16,11 @@ class AuditEntryModal extends Modal
         $this->authorize(config()->string('system.permissions.system.logs.audits.view'));
     }
 
+    protected function showsLetter(): bool
+    {
+        return true;
+    }
+
     protected function find(int $id): Activity
     {
         return AuditEntry::query()->with(['media', 'causer' => fn (MorphTo $causer): MorphTo => $causer->withTrashed()])->findOrFail($id);

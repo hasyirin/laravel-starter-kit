@@ -8,6 +8,7 @@ use App\Domain\Shared\Documentation\Contracts\Section;
 use App\Domain\Shared\Documentation\Support\DocsLanguages;
 use App\Domain\Shared\Documentation\Support\Document;
 use App\Domain\Shared\Documentation\Support\ReferenceChecker;
+use App\Domain\Shared\Documentation\Support\Translations;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\Shared\Permission\Seeders\RoleSeeder;
 use Illuminate\Console\Attributes\Description;
@@ -145,14 +146,16 @@ class GenerateDocs extends Command
     private function generate(): int
     {
         $folder = (string) $this->option('path');
+        $root = str_starts_with($folder, '/') ? $folder : base_path($folder);
         $checker = new ReferenceChecker;
+        $translations = new Translations($root, $folder);
         $stale = [];
         $broken = [];
 
-        foreach (Finder::create()->files()->in(str_starts_with($folder, '/') ? $folder : base_path($folder))->name('*.md')->sortByName() as $file) {
+        foreach (Finder::create()->files()->in($root)->name('*.md')->sortByName() as $file) {
             $path = "{$folder}/{$file->getRelativePathname()}";
             $contents = $file->getContents();
-            $generated = new Document($contents)->render($this->renderSection(...));
+            $generated = new Document($contents)->render(fn (string $name, array $options): string => $this->renderSection($name, $options, $translations, $file->getRelativePathname()));
 
             if ($generated !== $contents && $this->option('check')) {
                 $stale[] = "{$path} is out of date. Run php artisan docs:generate";
@@ -170,12 +173,19 @@ class GenerateDocs extends Command
             }
         }
 
-        if ($stale !== [] || $broken !== []) {
+        $translationFindings = $translations->findings();
+        $translationProblems = $translationFindings->map(fn (array $finding): string => $finding['problem'])->all();
+
+        if ($stale !== [] || $broken !== [] || $translationProblems !== []) {
             $this->components->error('The docs do not match the code.');
-            $this->components->bulletList([...$stale, ...$broken]);
+            $this->components->bulletList([...$stale, ...$broken, ...$translationProblems]);
 
             if ($broken !== []) {
                 $this->components->info('Fix each name in backticks, or remove the backticks if it is not a code name.');
+            }
+
+            if ($translationFindings->contains('drift', true)) {
+                $this->components->info('Make each translation match its main file. The main file is the source of truth.');
             }
 
             return self::FAILURE;
@@ -189,11 +199,15 @@ class GenerateDocs extends Command
     /**
      * @param  array<string, string>  $options
      */
-    private function renderSection(string $name, array $options): string
+    private function renderSection(string $name, array $options, Translations $translations, string $path): string
     {
         $language = $options[DocsLanguages::ATTRIBUTE] ?? DocsLanguages::main();
 
         throw_if(DocsLanguages::all()->doesntContain($language), InvalidArgumentException::class, "The docs language [{$language}] is not in system.docs.languages.");
+
+        if ($name === Translations::SECTION) {
+            return $translations->links($path);
+        }
 
         return $this->withLocale($language, fn (): string => $this->section($name)->render($options));
     }

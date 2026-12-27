@@ -92,3 +92,5 @@ List one language in `system.languages`. The app then always uses it. The langua
 ## Docs Languages
 
 The docs have their own list of languages in `system.docs.languages`. A language of the screens does not need a translation of the docs. See the Docs section of [Conventions](conventions.md#docs).
+
+A module doc can have a translation in each docs language, as [Translations](conventions.md#translations) in Conventions describes.

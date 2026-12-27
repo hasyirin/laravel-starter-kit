@@ -225,3 +225,39 @@ The command does this:
 - an environment variable
 
 Run `composer docs` to fill the sections again. See [Database](database.md), [Permissions](modules/permission.md), and the Docs section of [Workflows](workflows.md#docs).
+
+### Translations
+
+A module doc can have a translation in each docs language except the main one. The main file is in `docs/modules`, for example `docs/modules/permission.md`. A translation has the same file name, in a folder below `docs/modules` with the code of the language as its name. A Malay translation of the permissions doc is then modules/ms/permission.md. Any other folder below `docs/modules` does not hold translations. A folder below a language folder does not hold translations either.
+
+To add a translation:
+
+1. Add the language to `system.docs.languages`.
+2. Copy the main file to the folder of the language.
+3. Add the language attribute to each marker in the copy, for example language="ms".
+4. Add the languages section under the title of the main file and of the copy. The command fills it with a link to each version of the file. The section stays empty while the file has no translation.
+5. Correct each relative link in the copy, because the copy is one folder deeper. For example, a link to letters.md becomes a link to ../letters.md.
+6. Translate the text. Keep each heading at its level.
+7. Run `composer docs`. If your app has no such script, run `php artisan docs:generate`.
+
+The markers of the languages section in the main file and in a Malay copy:
+
+```markdown
+<!-- generated:languages -->
+<!-- /generated:languages -->
+
+<!-- generated:languages language="ms" -->
+<!-- /generated:languages -->
+```
+
+The main file is the source of truth. Change the main file first, and then change each translation. A translation is optional for each file, and a file without one gets no message. Do not translate the test names in a test-rules section or the names in backticks. They stay as they are.
+
+`php artisan docs:generate` and `composer docs:check` check each translation. They fail when:
+
+- the translation has no main file
+- a marker in the translation does not name the language of its folder
+- the headings and generated sections differ from the main file in number, order, heading level, section name, or options, apart from the language attribute
+- the translation, or a main file with a translation, has no languages section
+- a relative link in the translation leads to no file or folder
+
+An app that already has files in a folder with the code of a docs language gets these checks after it pulls the kit.

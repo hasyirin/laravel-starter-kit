@@ -11,8 +11,6 @@ use App\Domain\Shared\Documentation\Support\StateGraph;
 
 class Swimlanes implements Section
 {
-    private const string NO_ROLE = 'No role';
-
     private const int OWNER_LANES = 0;
 
     private const int ROLE_LANES = 1;
@@ -29,14 +27,15 @@ class Swimlanes implements Section
 
         foreach ($steps as $step) {
             $actors = $graph->actors($step['step']);
-            $name = $actors === [] ? self::NO_ROLE : collect($actors)->implode('label', ', ');
+            $keys = collect($actors)->implode('key', ',');
+            $name = $actors === [] ? (string) __('docs.sections.no_role') : collect($actors)->implode('label', ', ');
             $group = $this->group($graph->access($step['step']), $actors);
-            $lanes["{$group}:{$name}"] ??= ['group' => $group, 'name' => $name, 'steps' => []];
-            $lanes["{$group}:{$name}"]['steps'][] = $step;
+            $lanes["{$group}:{$keys}"] ??= ['group' => $group, 'name' => $name, 'keys' => $keys, 'steps' => []];
+            $lanes["{$group}:{$keys}"]['steps'][] = $step;
         }
 
         $lanes = collect($lanes)
-            ->sort(fn (array $a, array $b): int => [$a['group'], $a['name']] <=> [$b['group'], $b['name']])
+            ->sort(fn (array $a, array $b): int => [$a['group'], $a['name'], $a['keys']] <=> [$b['group'], $b['name'], $b['keys']])
             ->values();
 
         $lines = ['```mermaid', 'flowchart LR'];
@@ -66,7 +65,7 @@ class Swimlanes implements Section
 
     /**
      * @param  list<StepAccess>  $access
-     * @param  list<array{label: string, holder: bool}>  $actors
+     * @param  list<array{key: string, label: string, holder: bool}>  $actors
      */
     private function group(array $access, array $actors): int
     {
@@ -82,16 +81,16 @@ class Swimlanes implements Section
 
     /**
      * @param  array{from: string|null, to: string, step: string}  $step
-     * @param  list<array{label: string, holder: bool}>  $actors
+     * @param  list<array{key: string, label: string, holder: bool}>  $actors
      */
     private function label(StateGraph $graph, array $step, array $actors): string
     {
         $notes = collect([
-            $step['from'] === null ? 'from any state' : null,
+            $step['from'] === null ? (string) __('docs.sections.from_any_state') : null,
             $this->holderNote($graph->access($step['step']), $actors),
         ])->filter();
 
-        $label = str($step['step'])->headline()->value();
+        $label = $graph->stepLabel($step['step']) ?? str($step['step'])->headline()->value();
 
         if ($notes->isEmpty()) {
             return $label;
@@ -102,12 +101,12 @@ class Swimlanes implements Section
 
     /**
      * @param  list<StepAccess>  $access
-     * @param  list<array{label: string, holder: bool}>  $actors
+     * @param  list<array{key: string, label: string, holder: bool}>  $actors
      */
     private function holderNote(array $access, array $actors): ?string
     {
         if ($access !== [] && collect($access)->every(fn (StepAccess $entry): bool => $entry->kind === StepAccessKind::Holder)) {
-            return StateGraph::CURRENT_HOLDER;
+            return (string) __('docs.sections.current_holder');
         }
 
         $holders = collect($actors)->where('holder', true)->pluck('label');
@@ -116,7 +115,7 @@ class Swimlanes implements Section
             return null;
         }
 
-        return StateGraph::CURRENT_HOLDER.': '.$holders->implode(', ');
+        return __('docs.sections.current_holder').': '.$holders->implode(', ');
     }
 
     /**

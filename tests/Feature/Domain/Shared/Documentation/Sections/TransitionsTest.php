@@ -176,3 +176,85 @@ test('a policy can name the steps of another state column of its model', functio
     expect(new Transitions()->render(['model' => $model::class, 'field' => 'state']))->toMatch('/^\| In Review +\| Approved +\| approve +\| +\| System +\|$/m')
         ->and(new Transitions()->render(['model' => $model::class, 'field' => 'stage']))->toMatch('/^\| Any state +\| On Hold +\| on-hold +\| +\| System +\|$/m');
 });
+
+test('the table writes its fixed text in the language of the section', function (): void {
+    config([
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+        'system.permissions.internal.tickets' => Arr::except(TicketPolicy::PERMISSIONS, 'rejected'),
+    ]);
+    $this->seed([PermissionSeeder::class, SystemAdminRoleSeeder::class]);
+    Role::query()->create(['name' => 'reviewer'])->givePermissionTo(['internal.tickets.returned']);
+    Role::query()->create(['name' => 'approver'])->givePermissionTo(['internal.tickets.approve']);
+    Gate::policy(Ticket::class, StepAccessTicketPolicy::class);
+    app()->setLocale('ms');
+
+    expect(new Transitions()->render(['model' => Ticket::class, 'field' => 'state', 'language' => 'ms']))
+        ->toMatch('/^\| Dari +\| Ke +\| Langkah +\| Akses +\| Peranan +\|$/m')
+        ->toMatch('/^\| Open +\| In Review +\| in-review +\| `internal\.tickets\.returned` +\| Pemilik rekod, reviewer +\|$/m')
+        ->toMatch('/^\| In Review +\| Returned +\| returned +\| `internal\.tickets\.approve` +\| approver \(pemegang semasa sahaja\) +\|$/m')
+        ->toMatch('/^\| In Review +\| Approved +\| approve +\| +\| Sistem +\|$/m')
+        ->toMatch('/^\| In Review +\| Turned Down +\| rejected +\| Tiada dalam config\/system\.php +\| +\|$/m')
+        ->toEndWith('Peranan dengan `bypass-authorization` melepasi setiap semakan.')
+        ->and(new Transitions()->render(['model' => Memo::class, 'field' => 'state', 'language' => 'ms']))
+        ->toMatch('/^\| Mana-mana status +\| On Hold +\| on-hold +\| Tiada policy +\| +\|$/m');
+});
+
+test('the table shows the step label only when the section names a language that has it', function (array $lines, array $options, string $step): void {
+    collect($lines)->each(fn (string $line, string $language) => trans()->addLines(['common/workflows.steps.approve' => $line], $language));
+    app()->setLocale('ms');
+
+    expect(new Transitions()->render(['model' => Ticket::class, 'field' => 'state', ...$options]))
+        ->toMatch("/^\\| In Review +\\| Approved +\\| {$step} +\\|/m");
+})->with([
+    'a label in the language of the section' => [['ms' => 'Luluskan'], ['language' => 'ms'], 'Luluskan'],
+    'a section without a language' => [['ms' => 'Luluskan'], [], 'approve'],
+    'a label in English only' => [['en' => 'Approve it'], ['language' => 'ms'], 'approve'],
+]);
+
+test('two roles with the same label stay two roles of a step', function (): void {
+    config(['system.permissions.internal.tickets' => TicketPolicy::PERMISSIONS]);
+    $this->seed(PermissionSeeder::class);
+    trans()->addLines(['user/roles.clerk' => 'Clerk'], 'en');
+    $systemClerk = new Role(['name' => 'clerk']);
+    $systemClerk->is_system = true;
+    $systemClerk->save();
+    $systemClerk->givePermissionTo(['internal.tickets.approve']);
+    Role::query()->create(['name' => 'Clerk'])->givePermissionTo(['internal.tickets.approve']);
+    Gate::policy(Ticket::class, new class extends StepAccessTicketPolicy
+    {
+        /**
+         * @return array<string, StepAccess>
+         */
+        public function stepAccess(): array
+        {
+            return ['approve' => StepAccess::permission('approve')];
+        }
+    }::class);
+
+    expect(new Transitions()->render(['model' => Ticket::class, 'field' => 'state']))
+        ->toMatch('/^\| In Review +\| Approved +\| approve +\| `internal\.tickets\.approve` +\| Clerk, Clerk +\|$/m');
+});
+
+test('of two roles with the same label, only the one that gets the step as holder has the holder note', function (): void {
+    config(['system.permissions.internal.tickets' => TicketPolicy::PERMISSIONS]);
+    $this->seed(PermissionSeeder::class);
+    trans()->addLines(['user/roles.clerk' => 'Clerk'], 'en');
+    $systemClerk = new Role(['name' => 'clerk']);
+    $systemClerk->is_system = true;
+    $systemClerk->save();
+    $systemClerk->givePermissionTo(['internal.tickets.rejected']);
+    Role::query()->create(['name' => 'Clerk'])->givePermissionTo(['internal.tickets.approve']);
+    Gate::policy(Ticket::class, new class extends StepAccessTicketPolicy
+    {
+        /**
+         * @return array<string, list<StepAccess>>
+         */
+        public function stepAccess(): array
+        {
+            return ['approve' => [StepAccess::permission('rejected'), StepAccess::holder('approve')]];
+        }
+    }::class);
+
+    expect(new Transitions()->render(['model' => Ticket::class, 'field' => 'state']))
+        ->toMatch('/^\| In Review +\| Approved +\| approve +\| `internal\.tickets\.rejected`, `internal\.tickets\.approve` +\| Clerk, Clerk \(current holder only\) +\|$/m');
+});

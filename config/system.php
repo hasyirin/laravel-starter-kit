@@ -23,6 +23,10 @@ return [
 
     'language_abbreviations' => ['ms' => 'BM'],
 
+    'docs' => [
+        'languages' => ['en'],
+    ],
+
     'country' => 'MY',
 
     'features' => [

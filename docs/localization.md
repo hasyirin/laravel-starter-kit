@@ -88,3 +88,7 @@ Use the `_Malay_` term of `GLOSSARY.md` for each glossary term. `.ai/rules/lang.
 ## Use One Language
 
 List one language in `system.languages`. The app then always uses it. The language switch and the Language field do not show.
+
+## Docs Languages
+
+The docs have their own list of languages in `system.docs.languages`. A language of the screens does not need a translation of the docs. See the Docs section of [Conventions](conventions.md#docs).

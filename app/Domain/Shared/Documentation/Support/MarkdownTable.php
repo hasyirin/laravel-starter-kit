@@ -12,6 +12,9 @@ class MarkdownTable
      */
     public static function render(array $headers, array $rows): string
     {
+        $headers = self::escape($headers);
+        $rows = collect($rows)->map(self::escape(...))->all();
+
         $widths = array_values(collect($headers)
             ->map(fn (string $header, int $column): int => max([
                 mb_strwidth($header),
@@ -33,6 +36,15 @@ class MarkdownTable
             "|{$separator}|",
             ...$body,
         ]);
+    }
+
+    /**
+     * @param  list<string>  $cells
+     * @return list<string>
+     */
+    private static function escape(array $cells): array
+    {
+        return array_values(collect($cells)->map(fn (string $cell): string => str_replace('|', '\\|', $cell))->all());
     }
 
     /**

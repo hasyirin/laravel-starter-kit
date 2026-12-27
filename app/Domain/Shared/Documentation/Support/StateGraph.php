@@ -21,12 +21,6 @@ class StateGraph
 {
     public const string ANY = 'any_state';
 
-    public const string RECORD_OWNER = 'Record owner';
-
-    public const string SYSTEM = 'System';
-
-    public const string CURRENT_HOLDER = 'current holder only';
-
     /**
      * @var Collection<int, Role>|null
      */
@@ -41,7 +35,7 @@ class StateGraph
      * @param  class-string<Model>  $model
      * @param  class-string<State<Model>>  $state
      */
-    private function __construct(private readonly string $model, private readonly string $state) {}
+    private function __construct(private readonly string $model, private readonly string $state, private readonly ?string $language = null) {}
 
     /**
      * @param  array<string, string>  $options
@@ -53,7 +47,7 @@ class StateGraph
         $state = is_subclass_of($model, Model::class) ? new $model()->getCasts()[$field] ?? null : null;
 
         if (is_string($state) && is_subclass_of($state, State::class)) {
-            return new self($model, $state);
+            return new self($model, $state, $options[DocsLanguages::ATTRIBUTE] ?? null);
         }
 
         throw new InvalidArgumentException("A state section needs a model and its state field, but [{$model}] and [{$field}] are not.");
@@ -122,6 +116,19 @@ class StateGraph
         return $steps;
     }
 
+    public function stepLabel(string $step): ?string
+    {
+        $key = "common/workflows.steps.{$step}";
+
+        if ($this->language === null || ! trans()->hasForLocale($key, $this->language)) {
+            return null;
+        }
+
+        $label = trans()->get($key, [], $this->language);
+
+        return is_string($label) ? $label : null;
+    }
+
     public function default(): ?string
     {
         $default = $this->state::config()->defaultStateClass;
@@ -159,7 +166,7 @@ class StateGraph
     }
 
     /**
-     * @return list<array{label: string, holder: bool}>
+     * @return list<array{key: string, label: string, holder: bool}>
      */
     public function actors(string $step): array
     {
@@ -167,37 +174,38 @@ class StateGraph
 
         if ($access->isEmpty()) {
             return array_values(collect($this->ownRoles($step))
-                ->map(fn (string $label): array => ['label' => $label, 'holder' => false])
+                ->map(fn (array $role): array => [...$role, 'holder' => false])
                 ->all());
         }
 
         $plain = $access
             ->where('kind', StepAccessKind::Permission)
-            ->flatMap(fn (StepAccess $entry): array => $this->entryRoles($entry));
+            ->flatMap(fn (StepAccess $entry): array => $this->entryRoles($entry))
+            ->pluck('key');
 
         $roles = $access
             ->flatMap(fn (StepAccess $entry): array => $this->entryRoles($entry))
-            ->unique()
-            ->map(fn (string $label): array => ['label' => $label, 'holder' => $plain->doesntContain($label)])
+            ->unique('key')
+            ->map(fn (array $role): array => [...$role, 'holder' => $plain->doesntContain($role['key'])])
             ->values()
             ->all();
 
         return [
-            ...($access->contains('kind', StepAccessKind::Owner) ? [['label' => self::RECORD_OWNER, 'holder' => false]] : []),
+            ...($access->contains('kind', StepAccessKind::Owner) ? [['key' => 'owner', 'label' => (string) __('docs.sections.record_owner'), 'holder' => false]] : []),
             ...$roles,
-            ...($access->contains('kind', StepAccessKind::System) ? [['label' => self::SYSTEM, 'holder' => false]] : []),
+            ...($access->contains('kind', StepAccessKind::System) ? [['key' => 'system', 'label' => (string) __('docs.sections.system'), 'holder' => false]] : []),
         ];
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, array{key: string, label: string}>
      */
     public function roles(string $permission): array
     {
         return $this->allRoles()
             ->reject(fn (Role $role): bool => $this->bypasses($role))
             ->filter(fn (Role $role): bool => $role->permissions->contains('name', $permission))
-            ->map(fn (Role $role): string => $role->label)
+            ->map(fn (Role $role): array => ['key' => "role:{$role->id}", 'label' => $role->label])
             ->values()
             ->all();
     }
@@ -206,11 +214,15 @@ class StateGraph
     {
         $bypass = config()->string('system.permissions.bypass-authorization');
 
-        return $this->allRoles()->contains(fn (Role $role): bool => $this->bypasses($role)) ? "A role with `{$bypass}` passes every check." : null;
+        if ($this->allRoles()->doesntContain(fn (Role $role): bool => $this->bypasses($role))) {
+            return null;
+        }
+
+        return (string) __('docs.sections.bypass', ['permission' => $bypass]);
     }
 
     /**
-     * @return list<string>
+     * @return list<array{key: string, label: string}>
      */
     private function ownRoles(string $step): array
     {
@@ -224,7 +236,7 @@ class StateGraph
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, array{key: string, label: string}>
      */
     private function entryRoles(StepAccess $entry): array
     {
@@ -278,7 +290,7 @@ class StateGraph
     {
         return collect(new $this->model()->getCasts())
             ->filter(fn (string $cast): bool => is_subclass_of($cast, State::class))
-            ->flatMap(fn (string $state): array => collect(new self($this->model, $state)->transitions())
+            ->flatMap(fn (string $state): array => collect(new self($this->model, $state, $this->language)->transitions())
                 ->map(fn (array $transition): string => $transition['step'])
                 ->all())
             ->values();

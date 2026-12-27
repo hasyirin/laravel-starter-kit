@@ -18,16 +18,22 @@ class Transitions implements Section
         $states = $graph->states();
 
         $rows = collect($graph->steps())->map(fn (array $step): array => [
-            $step['from'] === null ? 'Any state' : $states[$step['from']] ?? $step['from'],
+            $step['from'] === null ? (string) __('docs.sections.any_state') : $states[$step['from']] ?? $step['from'],
             $states[$step['to']] ?? $step['to'],
-            $step['step'],
+            $graph->stepLabel($step['step']) ?? $step['step'],
             $this->permission($graph, $step['step']),
             collect($graph->actors($step['step']))
-                ->map(fn (array $actor): string => $actor['holder'] ? "{$actor['label']} (".StateGraph::CURRENT_HOLDER.')' : $actor['label'])
+                ->map(fn (array $actor): string => $actor['holder'] ? "{$actor['label']} (".__('docs.sections.current_holder').')' : $actor['label'])
                 ->implode(', '),
         ])->all();
 
-        $table = MarkdownTable::render(['From', 'To', 'Step', 'Permission', 'Roles'], $rows);
+        $table = MarkdownTable::render([
+            (string) __('docs.sections.from'),
+            (string) __('docs.sections.to'),
+            (string) __('docs.sections.step'),
+            (string) __('docs.sections.permission'),
+            (string) __('docs.sections.roles'),
+        ], $rows);
 
         return collect([$table, $graph->bypassNote()])->filter()->implode("\n\n");
     }
@@ -49,8 +55,8 @@ class Transitions implements Section
 
         return match (true) {
             $permission !== null => "`{$permission}`",
-            $graph->policy() instanceof Policy => 'Not in config/system.php',
-            default => 'No policy',
+            $graph->policy() instanceof Policy => (string) __('docs.sections.not_in_config'),
+            default => (string) __('docs.sections.no_policy'),
         };
     }
 }

@@ -134,6 +134,19 @@ Three sections of `php artisan docs:generate` read a state column. Each takes th
 
 When every other state can move to a state by the same step, the sections show that step once, from "Any state". So a flow where officers can send a record to a state from anywhere, or a flow with `allowAllTransitions()`, stays readable. This needs at least four states, so a small flow keeps all its arrows.
 
+### Step Labels
+
+A state section can name its docs language, like each other section. See the Docs section of [Conventions](conventions.md#docs). Put the language after the section name:
+
+```markdown
+<!-- generated:transitions language="ms" model="App\Domain\Billing\Models\Invoice" field="state" -->
+<!-- /generated:transitions -->
+```
+
+A section with a language shows the label of each step that has one. The label of the step site-visit is the key common/workflows.steps.site-visit in that language. A label in another language does not count. A step without a label shows its name. A section without a language always shows the step names. So a project with Malay docs only must still name the language to get the step labels.
+
+The sections show the `label()` of each state in the language of the section. So call `__()` in `label()` each time it runs, and do not keep the text in a static property.
+
 ### Who Does a Step
 
 By default, the `transitions` and `swimlanes` sections show the permission of the step's own name, and the roles that have it. If other users do a step, name them in the policy. Implement `App\Domain\Shared\Common\Contracts\Policies\HasStepAccess`, and return a `StepAccess` or a list of them for each step:

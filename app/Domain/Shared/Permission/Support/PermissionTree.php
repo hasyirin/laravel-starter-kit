@@ -105,7 +105,7 @@ class PermissionTree
         return 'resource';
     }
 
-    private static function label(string $group, string $segment): string
+    public static function label(string $group, string $segment): string
     {
         $key = "user/permissions.$group.$segment";
         $label = __($key);

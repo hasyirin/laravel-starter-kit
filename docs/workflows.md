@@ -130,6 +130,40 @@ Three sections of `php artisan docs:generate` read a state column. Each takes th
 
 - `state-diagram`: a Mermaid state diagram. Each arrow shows its step.
 - `transitions`: a table of the steps, with the permission and the roles of each step.
-- `swimlanes`: a Mermaid flowchart with one lane for each group of roles that can do steps.
+- `swimlanes`: a Mermaid flowchart with one lane for each group that can do steps. A group is a set of roles, the record owner, the system, or a mix of them.
 
 When every other state can move to a state by the same step, the sections show that step once, from "Any state". So a flow where officers can send a record to a state from anywhere, or a flow with `allowAllTransitions()`, stays readable. This needs at least four states, so a small flow keeps all its arrows.
+
+### Who Does a Step
+
+By default, the `transitions` and `swimlanes` sections show the permission of the step's own name, and the roles that have it. If other users do a step, name them in the policy. Implement `App\Domain\Shared\Common\Contracts\Policies\HasStepAccess`, and return a `StepAccess` or a list of them for each step:
+
+```php
+class PermitPolicy extends Policy implements HasStepAccess
+{
+    public function stepAccess(): array
+    {
+        return [
+            'submit' => [StepAccess::owner(), StepAccess::permission('create')],
+            'site-visit' => StepAccess::holder('inspect'),
+            'approve' => StepAccess::permission('decide'),
+            'expire' => StepAccess::system(),
+        ];
+    }
+}
+```
+
+- `StepAccess::permission()` names another ability. The table shows the permission of that ability and its roles. The step goes in the lane of those roles.
+- `StepAccess::holder()` names an ability too, but only the current holder of the record can do the step. The table adds "(current holder only)" after each of its roles. The step stays in the lane of the roles.
+- `StepAccess::owner()` names the record owner.
+- `StepAccess::system()` names the app itself, for example a scheduled job.
+
+The roles of a step and its lane name show the record owner first, then the roles in the order of the list, then "System". The table shows each permission once and each role once. A role that can also do the step without being the holder shows without the note.
+
+The box of a step that only holders can do gets the note "(current holder only)". In a list with other entries, the note names the holder roles, for example "(current holder only: inspector)". A step from any state joins both notes, for example "(from any state, current holder only: inspector, clerk)". If no role in such a list keeps the note, the box gets none.
+
+The lanes of the record owner come first, then the other lanes sorted by name. The lane of the system comes after them, and the steps without a role come last.
+
+A step that `stepAccess()` does not list keeps the permission of its own name. `php artisan docs:generate` fails when `stepAccess()` names a step that the model does not have. It also fails for an ability without a permission in `config/system.php`, and for an empty list.
+
+`stepAccess()` only describes the checks for the docs, and it gives no access. `transition()` in the policy makes the checks, so change both together.

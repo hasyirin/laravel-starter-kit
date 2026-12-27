@@ -232,6 +232,15 @@ A move of a record from one state to another.
 _Avoid_: Transition
 _Malay_: Langkah
 
+**Record owner**:
+The user that a record belongs to, for example the applicant of a permit. Staff can create the record for them, so the preparer can be another user.
+_Avoid_: Owner
+_Malay_: Pemilik rekod
+
+**Current holder**:
+The user who has a record now and must act on it.
+_Malay_: Pemegang semasa
+
 **Loop**:
 A step back to an earlier state.
 _Malay_: Ulangan

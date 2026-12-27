@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Documentation\Support;
 
+use App\Domain\Shared\Common\Contracts\Policies\HasStepAccess;
+use App\Domain\Shared\Common\Enums\StepAccessKind;
 use App\Domain\Shared\Common\Policies\Policy;
 use App\Domain\Shared\Common\States\State;
+use App\Domain\Shared\Common\Support\StepAccess;
 use App\Domain\Shared\Permission\Models\Role;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,10 +21,21 @@ class StateGraph
 {
     public const string ANY = 'any_state';
 
+    public const string RECORD_OWNER = 'Record owner';
+
+    public const string SYSTEM = 'System';
+
+    public const string CURRENT_HOLDER = 'current holder only';
+
     /**
      * @var Collection<int, Role>|null
      */
     private ?Collection $roles = null;
+
+    /**
+     * @var array<string, list<StepAccess>>|null
+     */
+    private ?array $access = null;
 
     /**
      * @param  class-string<Model>  $model
@@ -135,6 +149,47 @@ class StateGraph
     }
 
     /**
+     * @return list<StepAccess>
+     */
+    public function access(string $step): array
+    {
+        $this->access ??= $this->declaredAccess();
+
+        return $this->access[$step] ?? [];
+    }
+
+    /**
+     * @return list<array{label: string, holder: bool}>
+     */
+    public function actors(string $step): array
+    {
+        $access = collect($this->access($step));
+
+        if ($access->isEmpty()) {
+            return array_values(collect($this->ownRoles($step))
+                ->map(fn (string $label): array => ['label' => $label, 'holder' => false])
+                ->all());
+        }
+
+        $plain = $access
+            ->where('kind', StepAccessKind::Permission)
+            ->flatMap(fn (StepAccess $entry): array => $this->entryRoles($entry));
+
+        $roles = $access
+            ->flatMap(fn (StepAccess $entry): array => $this->entryRoles($entry))
+            ->unique()
+            ->map(fn (string $label): array => ['label' => $label, 'holder' => $plain->doesntContain($label)])
+            ->values()
+            ->all();
+
+        return [
+            ...($access->contains('kind', StepAccessKind::Owner) ? [['label' => self::RECORD_OWNER, 'holder' => false]] : []),
+            ...$roles,
+            ...($access->contains('kind', StepAccessKind::System) ? [['label' => self::SYSTEM, 'holder' => false]] : []),
+        ];
+    }
+
+    /**
      * @return array<int, string>
      */
     public function roles(string $permission): array
@@ -152,6 +207,81 @@ class StateGraph
         $bypass = config()->string('system.permissions.bypass-authorization');
 
         return $this->allRoles()->contains(fn (Role $role): bool => $this->bypasses($role)) ? "A role with `{$bypass}` passes every check." : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ownRoles(string $step): array
+    {
+        $permission = $this->permission($step);
+
+        if ($permission === null) {
+            return [];
+        }
+
+        return array_values($this->roles($permission));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function entryRoles(StepAccess $entry): array
+    {
+        $permission = $entry->ability === null ? null : $this->permission($entry->ability);
+
+        if ($permission === null) {
+            return [];
+        }
+
+        return $this->roles($permission);
+    }
+
+    /**
+     * @return array<string, list<StepAccess>>
+     */
+    private function declaredAccess(): array
+    {
+        $policy = $this->policy();
+
+        if (! $policy instanceof HasStepAccess) {
+            return [];
+        }
+
+        $steps = $this->modelSteps();
+
+        return collect($policy->stepAccess())
+            ->map(function (StepAccess|array $access, string $step) use ($policy, $steps): array {
+                $entries = $access instanceof StepAccess ? [$access] : $access;
+
+                if ($steps->doesntContain($step)) {
+                    throw new InvalidArgumentException('The step access of ['.$policy::class."] needs steps of [{$this->model}], but [{$step}] is not one.");
+                }
+
+                throw_if($entries === [], InvalidArgumentException::class, 'The step access of ['.$policy::class."] needs an entry for each step, but [{$step}] has none.");
+
+                foreach ($entries as $entry) {
+                    if ($entry->ability !== null && $this->permission($entry->ability) === null) {
+                        throw new InvalidArgumentException('The step access of ['.$policy::class."] needs a permission for each ability, but [{$entry->ability}] of [{$step}] has none at [{$policy->path($entry->ability)}].");
+                    }
+                }
+
+                return $entries;
+            })
+            ->all();
+    }
+
+    /**
+     * @return SupportCollection<int, string>
+     */
+    private function modelSteps(): SupportCollection
+    {
+        return collect(new $this->model()->getCasts())
+            ->filter(fn (string $cast): bool => is_subclass_of($cast, State::class))
+            ->flatMap(fn (string $state): array => collect(new self($this->model, $state)->transitions())
+                ->map(fn (array $transition): string => $transition['step'])
+                ->all())
+            ->values();
     }
 
     private function bypasses(Role $role): bool

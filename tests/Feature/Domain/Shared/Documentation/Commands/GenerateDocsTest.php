@@ -343,3 +343,72 @@ test('the language of the app comes back after a run and after a section that fa
     expect(fn () => $this->artisan('docs:generate', ['--path' => $this->docs])->run())->toThrow(InvalidArgumentException::class, 'A state section needs a model')
         ->and(app()->getLocale())->toBe('en');
 });
+
+test('with one docs language a file in a language folder is not compared, and the run writes nothing', function (): void {
+    config(['system.docs.languages' => ['en']]);
+    File::ensureDirectoryExists("{$this->docs}/modules/ms");
+    File::put("{$this->docs}/modules/permission.md", "# Permissions\n\n## Rules\n");
+    File::put("{$this->docs}/modules/ms/permission.md", "# Kebenaran\n\n### Peraturan\n\nLihat [Surat](missing.md).\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+    $this->artisan('docs:generate', ['--path' => $this->docs, '--check' => true])->assertSuccessful();
+
+    expect(File::get("{$this->docs}/modules/permission.md"))->toBe("# Permissions\n\n## Rules\n")
+        ->and(File::get("{$this->docs}/modules/ms/permission.md"))->toBe("# Kebenaran\n\n### Peraturan\n\nLihat [Surat](missing.md).\n");
+});
+
+test('the languages section links the versions of a module doc, and the check passes after a run', function (): void {
+    config(['system.docs.languages' => ['en', 'ms'], 'system.languages' => ['en' => 'English', 'ms' => 'Bahasa Melayu']]);
+    File::ensureDirectoryExists("{$this->docs}/modules/ms");
+    File::put("{$this->docs}/modules/permission.md", "# Permissions\n\n<!-- generated:languages -->\n<!-- /generated:languages -->\n\n## Rules\n");
+    File::put("{$this->docs}/modules/ms/permission.md", "# Kebenaran\n\n<!-- generated:languages language=\"ms\" -->\n<!-- /generated:languages -->\n\n## Peraturan\n");
+    File::put("{$this->docs}/modules/letters.md", "# Letters\n\n<!-- generated:languages -->\n<!-- /generated:languages -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    $written = collect(['permission.md', 'ms/permission.md', 'letters.md'])->mapWithKeys(fn (string $file): array => [$file => File::get("{$this->docs}/modules/{$file}")]);
+
+    $this->artisan('docs:generate', ['--path' => $this->docs, '--check' => true])->assertSuccessful();
+    $this->artisan('docs:generate', ['--path' => $this->docs])->doesntExpectOutputToContain('Updated')->assertSuccessful();
+
+    expect($written->all())->toBe([
+        'permission.md' => "# Permissions\n\n<!-- generated:languages -->\n\n**English** | [Bahasa Melayu](ms/permission.md)\n\n<!-- /generated:languages -->\n\n## Rules\n",
+        'ms/permission.md' => "# Kebenaran\n\n<!-- generated:languages language=\"ms\" -->\n\n[English](../permission.md) | **Bahasa Melayu**\n\n<!-- /generated:languages -->\n\n## Peraturan\n",
+        'letters.md' => "# Letters\n\n<!-- generated:languages -->\n\n\n\n<!-- /generated:languages -->\n",
+    ]);
+});
+
+test('a translation that does not match its main file fails the run and the check, with one hint', function (bool $check): void {
+    config(['system.docs.languages' => ['en', 'ms']]);
+    File::ensureDirectoryExists("{$this->docs}/modules/ms");
+    File::put("{$this->docs}/modules/permission.md", "# Permissions\n\n<!-- generated:languages -->\n\n**English** | [Bahasa Melayu](ms/permission.md)\n\n<!-- /generated:languages -->\n\n## Rules\n");
+    File::put("{$this->docs}/modules/ms/permission.md", "# Kebenaran\n\n<!-- generated:languages language=\"ms\" -->\n\n[English](../permission.md) | **Bahasa Melayu**\n\n<!-- /generated:languages -->\n\n### Peraturan\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs, '--check' => $check])
+        ->expectsOutputToContain("{$this->docs}/modules/ms/permission.md:9 has a level 3 heading where {$this->docs}/modules/permission.md:9 has a level 2 heading")
+        ->expectsOutputToContain('Make each translation match its main file. The main file is the source of truth.')
+        ->assertFailed();
+})->with(['a run' => false, 'the check' => true]);
+
+test('a translation problem that is not a difference from the main file fails without the hint', function (): void {
+    config(['system.docs.languages' => ['en', 'ms']]);
+    File::ensureDirectoryExists("{$this->docs}/modules/ms");
+    File::put("{$this->docs}/modules/ms/orphan.md", "# Yatim\n\nLihat [Surat](letters.md).\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])
+        ->expectsOutputToContain("{$this->docs}/modules/ms/orphan.md is a translation of {$this->docs}/modules/orphan.md, which does not exist")
+        ->expectsOutputToContain("{$this->docs}/modules/ms/orphan.md:3 links to [letters.md], which is not a file")
+        ->doesntExpectOutputToContain('Make each translation match its main file.')
+        ->assertFailed();
+});
+
+test('a normal run reports the line of a translation problem in the text that it wrote', function (): void {
+    config(['system.docs.languages' => ['en', 'ms']]);
+    File::ensureDirectoryExists("{$this->docs}/modules/ms");
+    File::put("{$this->docs}/modules/permission.md", "# Permissions\n\n<!-- generated:languages -->\n\n**English** | [Bahasa Melayu](ms/permission.md)\n\n<!-- /generated:languages -->\n\n## Rules\n");
+    File::put("{$this->docs}/modules/ms/permission.md", "# Kebenaran\n\n<!-- generated:languages language=\"ms\" -->\n<!-- /generated:languages -->\n\n### Peraturan\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])
+        ->expectsOutputToContain("{$this->docs}/modules/ms/permission.md:9 has a level 3 heading where {$this->docs}/modules/permission.md:9 has a level 2 heading")
+        ->assertFailed();
+});

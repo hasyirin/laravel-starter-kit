@@ -22,7 +22,7 @@ class StateDiagram implements Section
             ->all();
 
         $stepLines = collect($steps)
-            ->map(fn (array $step): string => '    '.($step['from'] ?? StateGraph::ANY)." --> {$step['to']}: {$step['step']}")
+            ->map(fn (array $step): string => '    '.($step['from'] ?? StateGraph::ANY)." --> {$step['to']}: {$this->arrowText($graph, $step['step'])}")
             ->all();
 
         $finalLines = collect($states)
@@ -36,11 +36,22 @@ class StateDiagram implements Section
             '```mermaid',
             'stateDiagram-v2',
             ...$stateLines,
-            ...(in_array(null, array_column($steps, 'from'), true) ? ['    state "Any state" as '.StateGraph::ANY] : []),
+            ...(in_array(null, array_column($steps, 'from'), true) ? ['    state "'.StateGraph::quote((string) __('docs.sections.any_state')).'" as '.StateGraph::ANY] : []),
             ...($default === null ? [] : ["    [*] --> {$default}"]),
             ...$stepLines,
             ...$finalLines,
             '```',
         ]);
+    }
+
+    private function arrowText(StateGraph $graph, string $step): string
+    {
+        $label = $graph->stepLabel($step);
+
+        if ($label === null) {
+            return $step;
+        }
+
+        return strtr($label, ['#' => '#35;', ';' => '#59;', ':' => '#58;', '<' => '#60;', '>' => '#62;', "\r\n" => ' ', "\r" => ' ', "\n" => ' ']);
     }
 }

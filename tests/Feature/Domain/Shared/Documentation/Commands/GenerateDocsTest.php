@@ -260,3 +260,86 @@ test('the docs match the code with every feature off', function (): void {
 
     $this->artisan('docs:generate', ['--check' => true])->assertSuccessful();
 });
+
+test('a section renders in the language that its marker names, and the marker keeps the language', function (): void {
+    config([
+        'system.docs.languages' => ['en', 'ms'],
+        'system.roles.system-admin' => 'system-admin',
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+    ]);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix language=\"ms\" -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(File::get("{$this->docs}/permissions.md"))
+        ->toStartWith("<!-- generated:permission-matrix language=\"ms\" -->\n\n| Akses ")
+        ->toContain('Peranan dengan `bypass-authorization` melepasi setiap semakan.');
+});
+
+test('a section that names no language renders in the main docs language', function (): void {
+    config(['system.docs.languages' => ['ms', 'en'], 'system.roles.system-admin' => 'system-admin']);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(File::get("{$this->docs}/permissions.md"))->toContain('| Akses ', '| Label ');
+});
+
+test('a section that names no language does not follow the language of the app', function (): void {
+    config([
+        'system.docs.languages' => ['en'],
+        'system.roles.system-admin' => 'system-admin',
+        'system.permissions.bypass-authorization' => 'bypass-authorization',
+    ]);
+    app()->setLocale('ms');
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(File::get("{$this->docs}/permissions.md"))->toContain('| Permission ', 'A role with `bypass-authorization` passes every check.')
+        ->and(app()->getLocale())->toBe('ms');
+});
+
+test('a section in a language outside the docs languages fails', function (string $section): void {
+    config(['system.docs.languages' => ['en']]);
+    File::put("{$this->docs}/guide.md", "<!-- generated:{$section} language=\"ms\" -->\n<!-- /generated:{$section} -->\n");
+
+    expect(fn () => $this->artisan('docs:generate', ['--path' => $this->docs])->run())
+        ->toThrow(InvalidArgumentException::class, 'The docs language [ms] is not in system.docs.languages.');
+})->with(['permission-matrix', 'erd']);
+
+test('the database diagram and the test rules are the same in each docs language', function (string $section, string $attributes): void {
+    config(['system.docs.languages' => ['en', 'ms']]);
+    File::put("{$this->docs}/main.md", "<!-- generated:{$section}{$attributes} -->\n<!-- /generated:{$section} -->\n");
+    File::put("{$this->docs}/malay.md", "<!-- generated:{$section}{$attributes} language=\"ms\" -->\n<!-- /generated:{$section} -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(str_replace(' language="ms"', '', File::get("{$this->docs}/malay.md")))->toBe(File::get("{$this->docs}/main.md"));
+})->with([
+    'erd' => ['erd', ''],
+    'test-rules' => ['test-rules', ' path="tests/Feature/Domain/Shared/Documentation/Support"'],
+]);
+
+test('an empty list of docs languages makes a section fail', function (): void {
+    config(['system.docs.languages' => []]);
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    expect(fn () => $this->artisan('docs:generate', ['--path' => $this->docs])->run())
+        ->toThrow(InvalidArgumentException::class, 'The docs need at least one language in system.docs.languages.');
+});
+
+test('the language of the app comes back after a run and after a section that fails', function (): void {
+    config(['system.docs.languages' => ['ms']]);
+    app()->setLocale('en');
+    File::put("{$this->docs}/permissions.md", "<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+
+    $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
+
+    expect(app()->getLocale())->toBe('en');
+
+    File::put("{$this->docs}/workflow.md", "<!-- generated:transitions -->\n<!-- /generated:transitions -->\n");
+
+    expect(fn () => $this->artisan('docs:generate', ['--path' => $this->docs])->run())->toThrow(InvalidArgumentException::class, 'A state section needs a model')
+        ->and(app()->getLocale())->toBe('en');
+});

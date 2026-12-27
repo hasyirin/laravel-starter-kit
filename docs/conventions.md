@@ -210,6 +210,8 @@ The command does this:
 2. It runs the migrations on an in-memory SQLite database.
 3. It runs `PermissionSeeder`, `RoleSeeder`, and each seeder that extends `RoleSeeder`. So the matrix shows the roles of the app.
 
+`system.docs.languages` lists the languages of the docs. It is separate from `system.languages`, which lists the languages of the screens. The first language in the list is the main docs language. A section can name its language in its marker, for example `<!-- generated:permission-matrix language="ms" -->`. A section without a language uses the main docs language, and never the language of the app. The command fails for a language that is not in the list. See [kit ADR-0037](adr/kit/0037-the-docs-have-their-own-list-of-languages.md).
+
 `composer test` runs `composer docs:check`. It fails when a generated section is out of date. It also fails when a doc names, in backticks, a code name that does not exist. The check covers these names:
 
 - a file, a folder, or a glob

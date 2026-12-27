@@ -59,61 +59,61 @@ The roles that `RoleSeeder` and the seeders that extend it create, and the permi
 
 <!-- generated:permission-matrix -->
 
-| Permission                                       | System Administrator |
-|--------------------------------------------------|----------------------|
-| `bypass-authorization`                           | ✓                    |
-| `internal.access`                                | ✓                    |
-| `internal.controls.roles.view-any`               | ✓                    |
-| `internal.controls.roles.view`                   | ✓                    |
-| `internal.controls.roles.create`                 | ✓                    |
-| `internal.controls.roles.update`                 | ✓                    |
-| `internal.controls.roles.update-permissions`     | ✓                    |
-| `internal.controls.roles.delete`                 | ✓                    |
-| `internal.controls.roles.view-audit-log`         | ✓                    |
-| `internal.controls.users.view-any`               | ✓                    |
-| `internal.controls.users.view`                   | ✓                    |
-| `internal.controls.users.create`                 | ✓                    |
-| `internal.controls.users.update`                 | ✓                    |
-| `internal.controls.users.update-permissions`     | ✓                    |
-| `internal.controls.users.update-roles`           | ✓                    |
-| `internal.controls.users.update-sessions`        | ✓                    |
-| `internal.controls.users.update-status`          | ✓                    |
-| `internal.controls.users.update-two-factor`      | ✓                    |
-| `internal.controls.users.delete`                 | ✓                    |
-| `internal.controls.users.impersonate`            | ✓                    |
-| `internal.controls.users.view-audit-log`         | ✓                    |
-| `internal.controls.users.view-sign-in-log`       | ✓                    |
-| `internal.controls.organizations.view-any`       | ✓                    |
-| `internal.controls.organizations.view`           | ✓                    |
-| `internal.controls.organizations.create`         | ✓                    |
-| `internal.controls.organizations.update`         | ✓                    |
-| `internal.controls.organizations.delete`         | ✓                    |
-| `internal.controls.organizations.view-audit-log` | ✓                    |
-| `internal.controls.geography.view-any`           | ✓                    |
-| `internal.controls.geography.view`               | ✓                    |
-| `internal.controls.geography.create`             | ✓                    |
-| `internal.controls.geography.update`             | ✓                    |
-| `internal.controls.geography.delete`             | ✓                    |
-| `internal.controls.geography.view-audit-log`     | ✓                    |
-| `internal.controls.letterheads.view-any`         | ✓                    |
-| `internal.controls.letterheads.view`             | ✓                    |
-| `internal.controls.letterheads.create`           | ✓                    |
-| `internal.controls.letterheads.update`           | ✓                    |
-| `internal.controls.letterheads.delete`           | ✓                    |
-| `system.access`                                  | ✓                    |
-| `system.horizon.view`                            | ✓                    |
-| `system.api-clients.view-any`                    | ✓                    |
-| `system.api-clients.view`                        | ✓                    |
-| `system.api-clients.create`                      | ✓                    |
-| `system.api-clients.update`                      | ✓                    |
-| `system.api-clients.delete`                      | ✓                    |
-| `system.api-clients.view-audit-log`              | ✓                    |
-| `system.logs.audits.view`                        | ✓                    |
-| `system.logs.messages.view`                      | ✓                    |
-| `system.logs.messages.resend`                    | ✓                    |
-| `system.logs.api.view`                           | ✓                    |
-| `system.logs.sign-ins.view`                      | ✓                    |
-| `system.letters.compose`                         | ✓                    |
+| Permission                                       | Label                                                         | System Administrator |
+|--------------------------------------------------|---------------------------------------------------------------|----------------------|
+| `bypass-authorization`                           | Bypass authorization                                          | ✓                    |
+| `internal.access`                                | Internal > Access                                             | ✓                    |
+| `internal.controls.roles.view-any`               | Internal > Controls > Roles > View any                        | ✓                    |
+| `internal.controls.roles.view`                   | Internal > Controls > Roles > View                            | ✓                    |
+| `internal.controls.roles.create`                 | Internal > Controls > Roles > Create                          | ✓                    |
+| `internal.controls.roles.update`                 | Internal > Controls > Roles > Update                          | ✓                    |
+| `internal.controls.roles.update-permissions`     | Internal > Controls > Roles > Update permissions              | ✓                    |
+| `internal.controls.roles.delete`                 | Internal > Controls > Roles > Delete                          | ✓                    |
+| `internal.controls.roles.view-audit-log`         | Internal > Controls > Roles > View audit log                  | ✓                    |
+| `internal.controls.users.view-any`               | Internal > Controls > Users > View any                        | ✓                    |
+| `internal.controls.users.view`                   | Internal > Controls > Users > View                            | ✓                    |
+| `internal.controls.users.create`                 | Internal > Controls > Users > Create                          | ✓                    |
+| `internal.controls.users.update`                 | Internal > Controls > Users > Update                          | ✓                    |
+| `internal.controls.users.update-permissions`     | Internal > Controls > Users > Update permissions              | ✓                    |
+| `internal.controls.users.update-roles`           | Internal > Controls > Users > Update roles                    | ✓                    |
+| `internal.controls.users.update-sessions`        | Internal > Controls > Users > End sessions                    | ✓                    |
+| `internal.controls.users.update-status`          | Internal > Controls > Users > Deactivate and activate users   | ✓                    |
+| `internal.controls.users.update-two-factor`      | Internal > Controls > Users > Reset two-factor authentication | ✓                    |
+| `internal.controls.users.delete`                 | Internal > Controls > Users > Delete                          | ✓                    |
+| `internal.controls.users.impersonate`            | Internal > Controls > Users > Impersonate                     | ✓                    |
+| `internal.controls.users.view-audit-log`         | Internal > Controls > Users > View audit log                  | ✓                    |
+| `internal.controls.users.view-sign-in-log`       | Internal > Controls > Users > View sign-in log                | ✓                    |
+| `internal.controls.organizations.view-any`       | Internal > Controls > Organizations > View any                | ✓                    |
+| `internal.controls.organizations.view`           | Internal > Controls > Organizations > View                    | ✓                    |
+| `internal.controls.organizations.create`         | Internal > Controls > Organizations > Create                  | ✓                    |
+| `internal.controls.organizations.update`         | Internal > Controls > Organizations > Update                  | ✓                    |
+| `internal.controls.organizations.delete`         | Internal > Controls > Organizations > Delete                  | ✓                    |
+| `internal.controls.organizations.view-audit-log` | Internal > Controls > Organizations > View audit log          | ✓                    |
+| `internal.controls.geography.view-any`           | Internal > Controls > Geography > View any                    | ✓                    |
+| `internal.controls.geography.view`               | Internal > Controls > Geography > View                        | ✓                    |
+| `internal.controls.geography.create`             | Internal > Controls > Geography > Create                      | ✓                    |
+| `internal.controls.geography.update`             | Internal > Controls > Geography > Update                      | ✓                    |
+| `internal.controls.geography.delete`             | Internal > Controls > Geography > Delete                      | ✓                    |
+| `internal.controls.geography.view-audit-log`     | Internal > Controls > Geography > View audit log              | ✓                    |
+| `internal.controls.letterheads.view-any`         | Internal > Controls > Letterheads > View any                  | ✓                    |
+| `internal.controls.letterheads.view`             | Internal > Controls > Letterheads > View                      | ✓                    |
+| `internal.controls.letterheads.create`           | Internal > Controls > Letterheads > Create                    | ✓                    |
+| `internal.controls.letterheads.update`           | Internal > Controls > Letterheads > Update                    | ✓                    |
+| `internal.controls.letterheads.delete`           | Internal > Controls > Letterheads > Delete                    | ✓                    |
+| `system.access`                                  | System > Access                                               | ✓                    |
+| `system.horizon.view`                            | System > Horizon > View                                       | ✓                    |
+| `system.api-clients.view-any`                    | System > API clients > View any                               | ✓                    |
+| `system.api-clients.view`                        | System > API clients > View                                   | ✓                    |
+| `system.api-clients.create`                      | System > API clients > Create                                 | ✓                    |
+| `system.api-clients.update`                      | System > API clients > Update                                 | ✓                    |
+| `system.api-clients.delete`                      | System > API clients > Delete                                 | ✓                    |
+| `system.api-clients.view-audit-log`              | System > API clients > View audit log                         | ✓                    |
+| `system.logs.audits.view`                        | System > Logs > Audit log > View                              | ✓                    |
+| `system.logs.messages.view`                      | System > Logs > Message log > View                            | ✓                    |
+| `system.logs.messages.resend`                    | System > Logs > Message log > Resend                          | ✓                    |
+| `system.logs.api.view`                           | System > Logs > API log > View                                | ✓                    |
+| `system.logs.sign-ins.view`                      | System > Logs > Sign-in log > View                            | ✓                    |
+| `system.letters.compose`                         | System > Letters > Compose                                    | ✓                    |
 
 A role with `bypass-authorization` passes every check.
 

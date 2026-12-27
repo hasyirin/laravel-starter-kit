@@ -201,3 +201,88 @@ test('a step from any state for the current holder and another role names both n
     expect(new Swimlanes()->render(['model' => Memo::class, 'field' => 'state']))
         ->toContain('any_state__on_hold["On Hold (from any state, current holder only: inspector)"]');
 });
+
+test('the lanes write their fixed text in the language of the section', function (): void {
+    config(['system.permissions.internal.memos' => ['on-hold' => 'internal.memos.on-hold']]);
+    Gate::policy(Memo::class, new class extends TicketPolicy implements HasStepAccess
+    {
+        protected static ?string $model = Memo::class;
+
+        /**
+         * @return array<string, StepAccess>
+         */
+        public function stepAccess(): array
+        {
+            return [
+                'review' => StepAccess::owner(),
+                'on-hold' => StepAccess::holder('on-hold'),
+                'draft' => StepAccess::system(),
+            ];
+        }
+    }::class);
+    app()->setLocale('ms');
+
+    expect(new Swimlanes()->render(['model' => Memo::class, 'field' => 'state', 'language' => 'ms']))
+        ->toContain(
+            'subgraph lane_1["Pemilik rekod"]',
+            'subgraph lane_2["Sistem"]',
+            'subgraph lane_3["Tiada peranan"]',
+            'any_state__on_hold["On Hold (dari mana-mana status, pemegang semasa sahaja)"]',
+        );
+});
+
+test('a step label replaces the step name in its box only when the section names its language', function (): void {
+    trans()->addLines(['common/workflows.steps.approve' => 'Luluskan'], 'ms');
+    app()->setLocale('ms');
+
+    expect(new Swimlanes()->render(['model' => Ticket::class, 'field' => 'state', 'language' => 'ms']))->toContain('in_review__approved["Luluskan"]')
+        ->and(new Swimlanes()->render(['model' => Ticket::class, 'field' => 'state']))->toContain('in_review__approved["Approve"]');
+});
+
+test('two roles with the same label get a lane each', function (): void {
+    config(['system.permissions.internal.tickets' => TicketPolicy::PERMISSIONS]);
+    $this->seed(PermissionSeeder::class);
+    trans()->addLines(['user/roles.clerk' => 'Clerk'], 'en');
+    $systemClerk = new Role(['name' => 'clerk']);
+    $systemClerk->is_system = true;
+    $systemClerk->save();
+    $systemClerk->givePermissionTo(['internal.tickets.approve']);
+    Role::query()->create(['name' => 'Clerk'])->givePermissionTo(['internal.tickets.rejected']);
+
+    expect(new Swimlanes()->render(['model' => Ticket::class, 'field' => 'state']))->toContain(<<<'MD'
+            subgraph lane_1["Clerk"]
+                in_review__approved["Approve"]
+            end
+            subgraph lane_2["Clerk"]
+                in_review__rejected["Rejected"]
+            end
+        MD);
+});
+
+test('a role with the label System stays apart from the system', function (): void {
+    config(['system.permissions.internal.tickets' => TicketPolicy::PERMISSIONS]);
+    $this->seed(PermissionSeeder::class);
+    Role::query()->create(['name' => 'System'])->givePermissionTo(['internal.tickets.approve']);
+    Gate::policy(Ticket::class, new class extends StepAccessTicketPolicy
+    {
+        /**
+         * @return array<string, list<StepAccess>>
+         */
+        public function stepAccess(): array
+        {
+            return [
+                'approve' => [StepAccess::owner(), StepAccess::permission('approve')],
+                'returned' => [StepAccess::owner(), StepAccess::system()],
+            ];
+        }
+    }::class);
+
+    expect(new Swimlanes()->render(['model' => Ticket::class, 'field' => 'state']))->toContain(<<<'MD'
+            subgraph lane_1["Record owner, System"]
+                in_review__approved["Approve"]
+            end
+            subgraph lane_2["Record owner, System"]
+                in_review__returned["Returned"]
+            end
+        MD);
+});

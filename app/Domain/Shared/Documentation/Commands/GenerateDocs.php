@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Shared\Documentation\Commands;
 
 use App\Domain\Shared\Documentation\Contracts\Section;
+use App\Domain\Shared\Documentation\Support\DocsLanguages;
 use App\Domain\Shared\Documentation\Support\Document;
 use App\Domain\Shared\Documentation\Support\ReferenceChecker;
 use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Traits\Localizable;
 use InvalidArgumentException;
 use ReflectionClass;
 use Spatie\Permission\PermissionRegistrar;
@@ -32,6 +34,8 @@ use Symfony\Component\Finder\SplFileInfo;
         {--path=docs : The folder with the docs, relative to the project root}')]
 class GenerateDocs extends Command
 {
+    use Localizable;
+
     private const array FAKED_SINGLETONS = ['filesystem.disk', 'filesystem.cloud', 'queue.connection'];
 
     public function handle(): int
@@ -148,7 +152,7 @@ class GenerateDocs extends Command
         foreach (Finder::create()->files()->in(str_starts_with($folder, '/') ? $folder : base_path($folder))->name('*.md')->sortByName() as $file) {
             $path = "{$folder}/{$file->getRelativePathname()}";
             $contents = $file->getContents();
-            $generated = new Document($contents)->render(fn (string $name, array $options): string => $this->section($name)->render($options));
+            $generated = new Document($contents)->render($this->renderSection(...));
 
             if ($generated !== $contents && $this->option('check')) {
                 $stale[] = "{$path} is out of date. Run php artisan docs:generate";
@@ -180,6 +184,18 @@ class GenerateDocs extends Command
         $this->components->info('The docs match the code.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  array<string, string>  $options
+     */
+    private function renderSection(string $name, array $options): string
+    {
+        $language = $options[DocsLanguages::ATTRIBUTE] ?? DocsLanguages::main();
+
+        throw_if(DocsLanguages::all()->doesntContain($language), InvalidArgumentException::class, "The docs language [{$language}] is not in system.docs.languages.");
+
+        return $this->withLocale($language, fn (): string => $this->section($name)->render($options));
     }
 
     private function section(string $name): Section

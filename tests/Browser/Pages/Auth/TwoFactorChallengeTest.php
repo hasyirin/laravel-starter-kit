@@ -40,7 +40,7 @@ function twoFactorChallengeScript(string $body): string
         };
         const empty = () => challenge().code === '' && challenge().recovery_code === '' && recovery().value === '';
 
-        if (! await until(() => location.pathname === {$path} && code())) {
+        if (! await until(() => location.pathname === {$path} && code()?.checkVisibility())) {
             return 'the challenge did not open';
         }
 

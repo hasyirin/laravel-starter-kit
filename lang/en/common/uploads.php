@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'heading' => 'Drop a file here or click to browse|Drop files here or click to browse',
+    'add' => 'Add a file|Add files',
     'text' => ':types up to :size',
     'size' => 'Up to :size',
     'rejected' => ':name was not added. :reason',

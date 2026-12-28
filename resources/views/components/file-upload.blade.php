@@ -16,6 +16,7 @@
     'heading' => null,
     'text' => null,
     'inline' => false,
+    'grid' => false,
     'disabled' => false,
     'noErrorMessage' => false,
 ])
@@ -40,6 +41,7 @@
         'heading' => $heading,
         'text' => $text,
         'inline' => $inline,
+        'grid' => $grid,
         'disabled' => $disabled,
     ];
 @endphp

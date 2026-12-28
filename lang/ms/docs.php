@@ -15,6 +15,9 @@ return [
             'created_at' => 'Dicipta',
             'viewed' => 'Anda telah membuka satu baris.',
         ],
+        'card_list' => [
+            'viewed' => 'Anda telah membuka rekod.',
+        ],
         'modal' => [
             'open' => 'Tambah kenalan',
             'name' => 'Nama',

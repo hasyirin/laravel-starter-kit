@@ -22,6 +22,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@custom-variant card-rows {
+    &:where([data-card-list][data-view='rows'] *) {
+        @slot;
+    }
+
+    @media (width >= 48rem) {
+        &:where([data-card-list]:not([data-view='grid']) *) {
+            @slot;
+        }
+    }
+}
+
 @theme {
     --font-sans:
         'Figtree', 'Figtree fallback', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';

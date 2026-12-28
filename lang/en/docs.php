@@ -15,6 +15,9 @@ return [
             'created_at' => 'Created',
             'viewed' => 'You opened a row.',
         ],
+        'card_list' => [
+            'viewed' => 'You opened a record.',
+        ],
         'modal' => [
             'open' => 'Add a contact',
             'name' => 'Name',

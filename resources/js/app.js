@@ -1,5 +1,6 @@
 import { Alpine, Livewire } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import card from './components/card';
+import cardList from './components/card-list';
 import cutLabels from './components/cut-labels';
 import nameEditors from './components/editor';
 import blurOnLeave from './components/field';
@@ -55,6 +56,7 @@ const start = () => {
     cutLabels();
     nameEditors();
     Alpine.data('card', card);
+    Alpine.data('cardList', cardList);
     Alpine.data('inputField', inputField);
     Alpine.data('datetimeField', datetimeField);
     Alpine.data('numberField', numberField);

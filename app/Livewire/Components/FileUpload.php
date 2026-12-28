@@ -59,6 +59,9 @@ class FileUpload extends Component
     #[Locked]
     public bool $inline = false;
 
+    #[Locked]
+    public bool $grid = false;
+
     /**
      * @return list<array{uuid: string, name: string, size: int, mime_type: string, preview: bool}>
      */

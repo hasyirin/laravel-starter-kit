@@ -36,3 +36,9 @@ test('a file upload passes sortable to the upload component', function (): void 
 test('a file upload needs wire:model', function (): void {
     expect(fn () => $this->blade('<x-file-upload label="Documents" :rules="[\'mimes:pdf\']" />'))->toThrow(ViewException::class, 'x-file-upload needs wire:model.');
 });
+
+test('a file upload passes grid to the upload component', function (): void {
+    $document = HTMLDocument::createFromString(Livewire::test(DocumentsHost::class, ['grid' => true])->html(), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-file-grid] [wire\:key="contract"]'))->not->toBeNull();
+});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'heading' => 'Lepaskan fail di sini atau klik untuk memilih',
+    'add' => 'Tambah fail',
     'text' => ':types sehingga :size',
     'size' => 'Sehingga :size',
     'rejected' => ':name tidak ditambah. :reason',

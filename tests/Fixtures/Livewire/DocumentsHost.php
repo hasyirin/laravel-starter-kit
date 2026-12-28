@@ -15,11 +15,13 @@ class DocumentsHost extends Component
 
     public bool $sortable = true;
 
+    public bool $grid = false;
+
     public function render(): string
     {
         return <<<'BLADE'
             <div>
-                <x-file-upload label="Documents" wire:model="documents" :rules="['mimes:pdf']" multiple :$sortable />
+                <x-file-upload label="Documents" wire:model="documents" :rules="['mimes:pdf']" multiple :$sortable :$grid />
             </div>
             BLADE;
     }

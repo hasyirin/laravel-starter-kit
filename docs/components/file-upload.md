@@ -69,6 +69,18 @@ The file picker offers the types of the `mimes`, `extensions`, `mimetypes`, and 
 
 With `multiple`, the user can drag the files into a new order. `SyncMedia` stores the order, and `FileUpload::items()` gives the files in it. `:sortable="false"` stops the drag, for a model that stores no order.
 
+## Grid
+
+`grid` shows each file as a tile in a grid, with the image or a document icon, the name, and the size. Use it for photos and scans, where the user knows a file by its image. The dropzone is the last tile. It shows a short heading, such as "Add files", and the limits below it. `heading` and `text` replace them.
+
+```blade
+<x-file-upload wire:model="form.proofs" label="Proof" :rules="['mimes:jpg,jpeg,png,pdf', 'max:10240']" multiple max="5" grid />
+```
+
+`inline` has no effect with `grid`. Without `multiple`, the grid shows one tile, and the dropzone tile until the user adds a file.
+
+To change the order on a phone, press and hold a tile, then drag it. A swipe that starts on a tile scrolls the page. A mouse drags at once.
+
 ## Disabled
 
 `disabled` shows the files without the dropzone, and the user cannot remove or move them. It follows the page: when the page turns it on or off, the field follows.
@@ -105,9 +117,10 @@ Give the model media with the kit's `HasMedia` contract and `InteractsWithMedia`
 | `sortable`    | `true`  | Lets the user drag the files into a new order with `multiple`. Turn it off for a model that stores no order.                |
 | `max`         |         | The largest number of files with `multiple`.                                                                                |
 | `accept`      |         | The file types that the picker offers. By default, they come from the rules.                                                |
-| `heading`     |         | The heading of the dropzone. By default, it asks the user to drop a file or click.                                          |
+| `heading`     |         | The heading of the dropzone. By default, it asks the user to drop a file or click. With `grid`, it is "Add files", or "Add a file" without `multiple`. |
 | `text`        |         | The text below the heading. By default, the types and the largest size from the rules.                                      |
-| `inline`      | `false` | Puts the dropzone on one line.                                                                                              |
+| `inline`      | `false` | Puts the dropzone on one line. It has no effect with `grid`.                                                                |
+| `grid`        | `false` | Shows the files as tiles in a grid, with the dropzone as the last tile.                                                     |
 | `disabled`    | `false` | Shows the files without the dropzone.                                                                                       |
 
 ### Slots

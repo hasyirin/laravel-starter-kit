@@ -12,12 +12,13 @@ use App\Domain\Shared\Letter\Support\WordLetterType;
 use App\Domain\Shared\Word\Actions\ConvertWordToPdf;
 use App\Domain\User\Support\Preferences;
 use Locale;
+use SensitiveParameter;
 
 class RenderLetter
 {
     use Actionable;
 
-    public function execute(LetterType $type, LetterData $data, LetterData $extra, LetterView $letter, bool $draft): string
+    public function execute(LetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft): string
     {
         if ($type instanceof WordLetterType) {
             return $this->word($type, $data, $extra, $letter, $draft);
@@ -28,7 +29,7 @@ class RenderLetter
             ->generatePdfContent();
     }
 
-    private function word(WordLetterType $type, LetterData $data, LetterData $extra, LetterView $letter, bool $draft): string
+    private function word(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft): string
     {
         $document = FillLetterTemplate::make()->execute($type, $data, $extra, $letter);
         $pdf = ConvertWordToPdf::make()->execute($document->name, $document)->content;

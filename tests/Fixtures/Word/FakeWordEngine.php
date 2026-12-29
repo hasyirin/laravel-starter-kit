@@ -10,6 +10,7 @@ use FPDF;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use LogicException;
+use SensitiveParameter;
 use ZipArchive;
 
 final class FakeWordEngine implements WordEngine
@@ -27,7 +28,7 @@ final class FakeWordEngine implements WordEngine
         return $engine;
     }
 
-    public function pdf(array $documents): string
+    public function pdf(#[SensitiveParameter] array $documents): string
     {
         $this->documents = [...$this->documents, ...$documents];
 

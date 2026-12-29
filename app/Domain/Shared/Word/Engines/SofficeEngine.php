@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use SensitiveParameter;
 use setasign\Fpdi\Fpdi;
 use setasign\Fpdi\PdfParser\StreamReader;
 use Symfony\Component\Process\Exception\RuntimeException as ProcessException;
@@ -20,7 +21,7 @@ use UnexpectedValueException;
 
 final class SofficeEngine implements WordEngine
 {
-    public function pdf(array $documents): string
+    public function pdf(#[SensitiveParameter] array $documents): string
     {
         throw_if($documents === [], InvalidArgumentException::class, 'Give at least one Word document to convert.');
 
@@ -37,14 +38,14 @@ final class SofficeEngine implements WordEngine
      * @param  list<string>  $documents
      * @return Collection<int, string>
      */
-    private function write(string $directory, array $documents): Collection
+    private function write(string $directory, #[SensitiveParameter] array $documents): Collection
     {
         try {
             File::ensureDirectoryExists($directory);
 
             return collect($documents)
                 ->values()
-                ->map(function (string $document, int $index) use ($directory): string {
+                ->map(function (#[SensitiveParameter] string $document, int $index) use ($directory): string {
                     $name = str((string) $index)->padLeft(4, '0')->value();
                     File::put("{$directory}/{$name}.docx", $document);
 
@@ -109,7 +110,7 @@ final class SofficeEngine implements WordEngine
     /**
      * @param  Collection<int, string>  $pdfs
      */
-    private function join(Collection $pdfs): string
+    private function join(#[SensitiveParameter] Collection $pdfs): string
     {
         if ($pdfs->count() === 1) {
             return $pdfs->sole();
@@ -118,7 +119,7 @@ final class SofficeEngine implements WordEngine
         try {
             $joined = new Fpdi;
 
-            $pdfs->each(function (string $pdf) use ($joined): void {
+            $pdfs->each(function (#[SensitiveParameter] string $pdf) use ($joined): void {
                 $pages = $joined->setSourceFile(StreamReader::createByString($pdf));
 
                 collect(range(1, $pages))->each(function (int $page) use ($joined): void {

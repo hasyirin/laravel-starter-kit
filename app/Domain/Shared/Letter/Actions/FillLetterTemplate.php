@@ -23,12 +23,13 @@ use InvalidArgumentException;
 use Locale;
 use LogicException;
 use RuntimeException;
+use SensitiveParameter;
 
 class FillLetterTemplate
 {
     use Actionable;
 
-    public function execute(WordLetterType $type, LetterData $data, LetterData $extra, LetterView $letter): WordFile
+    public function execute(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter): WordFile
     {
         $template = WordTemplate::open($type->template());
         $places = $template->places();
@@ -74,7 +75,7 @@ class FillLetterTemplate
      * @param  list<string>  $places
      * @param  Collection<int, string>  $imageFiles
      */
-    private function fillFields(WordTemplate $template, WordLetterType $type, array $fields, LetterData $values, string $prefix, array $places, Collection $imageFiles): void
+    private function fillFields(WordTemplate $template, WordLetterType $type, array $fields, #[SensitiveParameter] LetterData $values, string $prefix, array $places, Collection $imageFiles): void
     {
         foreach ($fields as $field) {
             $key = $prefix.$field->name;
@@ -83,7 +84,7 @@ class FillLetterTemplate
             match ($field->type) {
                 FieldType::Group => $this->fillGroup($template, $type, $field, $key, $value, $places, $imageFiles),
                 FieldType::List => $template->blocks($key, array_values(collect($this->items($value))
-                    ->map(fn (string $item): array => [$key.'.item' => $item])
+                    ->map(fn (#[SensitiveParameter] string $item): array => [$key.'.item' => $item])
                     ->all())),
                 FieldType::Table => $this->fillTable($template, $type, $field, $key, $value),
                 FieldType::Image => $this->fillImage($template, $key, $value, $places, $imageFiles),
@@ -96,7 +97,7 @@ class FillLetterTemplate
      * @param  list<string>  $places
      * @param  Collection<int, string>  $imageFiles
      */
-    private function fillGroup(WordTemplate $template, WordLetterType $type, Field $group, string $key, mixed $value, array $places, Collection $imageFiles): WordTemplate
+    private function fillGroup(WordTemplate $template, WordLetterType $type, Field $group, string $key, #[SensitiveParameter] mixed $value, array $places, Collection $imageFiles): WordTemplate
     {
         if (! $value instanceof LetterData) {
             return $template->blocks($key, []);
@@ -108,7 +109,7 @@ class FillLetterTemplate
         return $template;
     }
 
-    private function fillTable(WordTemplate $template, WordLetterType $type, Field $table, string $key, mixed $value): WordTemplate
+    private function fillTable(WordTemplate $template, WordLetterType $type, Field $table, string $key, #[SensitiveParameter] mixed $value): WordTemplate
     {
         $rowPlace = array_key_first($this->cells($type, $table->children, null, $key.'.'));
 
@@ -117,7 +118,7 @@ class FillLetterTemplate
         }
 
         $rows = array_values(collect(is_array($value) ? $value : [])
-            ->map(fn (mixed $row): array => $this->cells($type, $table->children, $row instanceof LetterData ? $row : null, $key.'.'))
+            ->map(fn (#[SensitiveParameter] mixed $row): array => $this->cells($type, $table->children, $row instanceof LetterData ? $row : null, $key.'.'))
             ->all());
 
         return $template->rows($rowPlace, $rows);
@@ -127,7 +128,7 @@ class FillLetterTemplate
      * @param  list<Field>  $columns
      * @return array<string, string>
      */
-    private function cells(WordLetterType $type, array $columns, ?LetterData $row, string $prefix): array
+    private function cells(WordLetterType $type, array $columns, #[SensitiveParameter] ?LetterData $row, string $prefix): array
     {
         return collect($columns)
             ->flatMap(function (Field $column) use ($type, $row, $prefix): array {
@@ -147,7 +148,7 @@ class FillLetterTemplate
      * @param  list<string>  $places
      * @param  Collection<int, string>  $imageFiles
      */
-    private function fillImage(WordTemplate $template, string $key, mixed $value, array $places, Collection $imageFiles): WordTemplate
+    private function fillImage(WordTemplate $template, string $key, #[SensitiveParameter] mixed $value, array $places, Collection $imageFiles): WordTemplate
     {
         if (! is_string($value)) {
             return $template->values(collect($places)
@@ -164,7 +165,7 @@ class FillLetterTemplate
         return $template->image($key, $path);
     }
 
-    private function writeImage(string $dataUri, string $path): void
+    private function writeImage(#[SensitiveParameter] string $dataUri, string $path): void
     {
         $mimeType = str($dataUri)->between('data:', ';base64,')->value();
         $contents = base64_decode(str($dataUri)->after(';base64,')->value(), true);
@@ -188,7 +189,7 @@ class FillLetterTemplate
         throw_unless(imagepng($image, $path), RuntimeException::class, 'The WebP image cannot be converted to PNG.');
     }
 
-    private function text(WordLetterType $type, Field $field, mixed $value): string
+    private function text(WordLetterType $type, Field $field, #[SensitiveParameter] mixed $value): string
     {
         if ($value === null) {
             return '';
@@ -204,7 +205,7 @@ class FillLetterTemplate
         };
     }
 
-    private function choiceLabel(Field $field, mixed $value): string
+    private function choiceLabel(Field $field, #[SensitiveParameter] mixed $value): string
     {
         throw_unless(is_string($value), LogicException::class, "The field [{$field->name}] has no choice value.");
 
@@ -221,10 +222,10 @@ class FillLetterTemplate
     /**
      * @return list<string>
      */
-    private function items(mixed $value): array
+    private function items(#[SensitiveParameter] mixed $value): array
     {
         return array_values(collect(is_array($value) ? $value : [])
-            ->map(fn (mixed $item): string => is_string($item) ? $item : '')
+            ->map(fn (#[SensitiveParameter] mixed $item): string => is_string($item) ? $item : '')
             ->all());
     }
 }

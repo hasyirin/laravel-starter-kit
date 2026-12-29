@@ -366,3 +366,21 @@ test('a manual Word preview writes no audit entry and has the draft mark', funct
     expect($file->content)->toContain('(DRAFT) Tj')
         ->and(manualEntries()->count())->toBe(0);
 });
+
+test('a failed render hides the letter data in the frame of the print', function (): void {
+    view()->composer('*', fn (): never => throw new RuntimeException('The render failed.'));
+    $frame = null;
+    $ignoreArgs = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        printManual('printed', noticeData(), ['remark' => 'Reminder']);
+    } catch (RuntimeException $runtimeException) {
+        $frame = collect($runtimeException->getTrace())->first(fn (array $frame): bool => ($frame['class'] ?? null) === PrintManualLetter::class && $frame['function'] === 'execute');
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+    }
+
+    expect($frame['args'][1] ?? null)->toBeInstanceOf(SensitiveParameterValue::class)
+        ->and($frame['args'][2] ?? null)->toBeInstanceOf(SensitiveParameterValue::class);
+});

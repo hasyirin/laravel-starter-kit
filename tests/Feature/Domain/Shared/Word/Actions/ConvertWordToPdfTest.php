@@ -20,7 +20,7 @@ function fakeWordEngine(): WordEngine
         /** @var list<list<string>> */
         public array $calls = [];
 
-        public function pdf(array $documents): string
+        public function pdf(#[SensitiveParameter] array $documents): string
         {
             $this->calls[] = $documents;
 

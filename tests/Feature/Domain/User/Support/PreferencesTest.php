@@ -19,6 +19,15 @@ test('a date and time and a time are formatted in the time zone and locale', fun
     'English in the United States' => ['America/New_York', 'en-US', "Oct 26, 2026, 2:30\u{202F}AM", "2:30\u{202F}AM"],
 ]);
 
+test('a time with seconds is formatted in the time zone and locale', function (string $timezone, string $locale, string $time): void {
+    expect(new Preferences($timezone, $locale)->timeWithSeconds(CarbonImmutable::parse('2026-10-26 06:30:45', 'UTC')))->toBe($time);
+})->with([
+    'English in Malaysia' => ['Asia/Kuala_Lumpur', 'en-MY', "2:30:45\u{202F}pm"],
+    'English in the United Kingdom' => ['Asia/Kuala_Lumpur', 'en-GB', '14:30:45'],
+    'Malay in Malaysia' => ['Asia/Kuala_Lumpur', 'ms-MY', "2:30:45\u{202F}PTG"],
+    'English in the United States' => ['America/New_York', 'en-US', "2:30:45\u{202F}AM"],
+]);
+
 test('the date of a moment is the day on the clock of the user', function (): void {
     $preferences = new Preferences('Asia/Kuala_Lumpur', 'en-MY');
 
@@ -49,7 +58,7 @@ test('local moves an instant to the time zone of the user', function (): void {
 test('a missing value is formatted as null', function (): void {
     $preferences = new Preferences('Asia/Kuala_Lumpur', 'en-MY');
 
-    expect([$preferences->date(null), $preferences->calendarDate(null), $preferences->datetime(null), $preferences->time(null)])->toBe([null, null, null, null]);
+    expect([$preferences->date(null), $preferences->calendarDate(null), $preferences->datetime(null), $preferences->time(null), $preferences->timeWithSeconds(null)])->toBe([null, null, null, null, null]);
 });
 
 test('the current preferences come from the request, or else from the config', function (): void {

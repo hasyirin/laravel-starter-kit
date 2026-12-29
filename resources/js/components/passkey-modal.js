@@ -52,7 +52,9 @@ export default function passkeyModal() {
                 await window.Passkeys.register({ name: this.name });
                 await this.$wire.registered();
             } catch (error) {
-                if (error.name !== 'UserCancelledError') {
+                if (error.status === 423) {
+                    await this.$wire.show();
+                } else if (error.name !== 'UserCancelledError') {
                     this.error = error.message;
                 }
             } finally {

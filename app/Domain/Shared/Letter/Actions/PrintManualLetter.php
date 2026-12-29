@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use SensitiveParameter;
 
 class PrintManualLetter
 {
@@ -39,7 +40,7 @@ class PrintManualLetter
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $extra
      */
-    public function execute(LetterType $type, array $data, array $extra, PrintDetails $details, User $actor, ?Model $source = null, bool $preview = false, ?Letter $letter = null): PdfFile
+    public function execute(LetterType $type, #[SensitiveParameter] array $data, #[SensitiveParameter] array $extra, PrintDetails $details, User $actor, ?Model $source = null, bool $preview = false, ?Letter $letter = null): PdfFile
     {
         $key = LetterTypes::keyOf($type);
 
@@ -101,7 +102,7 @@ class PrintManualLetter
      * @param  list<Model>  $owners
      * @return array<string, mixed>
      */
-    private function validated(string $part, array $values, array $fields, array $owners): array
+    private function validated(string $part, #[SensitiveParameter] array $values, array $fields, array $owners): array
     {
         try {
             $validated = validator($values, Field::rules($fields, $owners), attributes: Field::attributes($fields))->validate();
@@ -109,7 +110,7 @@ class PrintManualLetter
             throw $this->prefixErrors($validationException, $part);
         }
 
-        return collect($validated)->mapWithKeys(fn (mixed $value, int|string $key): array => [(string) $key => $value])->all();
+        return collect($validated)->mapWithKeys(fn (#[SensitiveParameter] mixed $value, int|string $key): array => [(string) $key => $value])->all();
     }
 
     private function prefixErrors(ValidationException $exception, string $part): ValidationException
@@ -156,7 +157,7 @@ class PrintManualLetter
      * @param  array<string, mixed>  $extra
      * @param  array<string, mixed>  $details
      */
-    private function log(LetterType $type, string $key, array $data, array $extra, array $details, User $actor, ?Model $source, ?Letter $letter): void
+    private function log(LetterType $type, string $key, #[SensitiveParameter] array $data, #[SensitiveParameter] array $extra, array $details, User $actor, ?Model $source, ?Letter $letter): void
     {
         DB::transaction(function () use ($type, $key, $data, $extra, $details, $actor, $source, $letter): void {
             $entry = new AuditEntry;

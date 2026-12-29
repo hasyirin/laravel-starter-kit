@@ -10,6 +10,7 @@ use ErrorException;
 use Exception;
 use InvalidArgumentException;
 use RuntimeException;
+use SensitiveParameter;
 use setasign\Fpdi\PdfParser\StreamReader;
 use UnexpectedValueException;
 
@@ -27,7 +28,7 @@ final class StampDraftMark
 
     private const float CAP_HEIGHT = 0.718;
 
-    public function execute(string $pdf, string $text): string
+    public function execute(#[SensitiveParameter] string $pdf, string $text): string
     {
         $mark = $this->encode($text);
 

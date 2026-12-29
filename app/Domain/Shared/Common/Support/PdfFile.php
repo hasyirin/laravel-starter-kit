@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Shared\Common\Support;
 
 use Illuminate\Http\Response;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class PdfFile
 {
-    public function __construct(public string $name, public string $content) {}
+    public function __construct(public string $name, #[SensitiveParameter] public string $content) {}
 
-    public static function named(?string $name, string $fallback, string $content): self
+    public static function named(?string $name, string $fallback, #[SensitiveParameter] string $content): self
     {
         $slug = str($name ?? '')
             ->replace(['/', '\\'], '-')

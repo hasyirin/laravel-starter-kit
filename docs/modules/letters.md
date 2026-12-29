@@ -617,6 +617,8 @@ Each server needs Node, Puppeteer, and Chrome 131 or later. Chrome 131 supports 
 
 `RenderPdf` blocks every `http://` and `https://` request and turns off JavaScript. The page has a content security policy that allows only inline styles and data images. A letter cannot load a file or a URL.
 
+`RenderPdf`, `RenderLetter`, `PrintManualLetter`, and `FillLetterTemplate` mark the letter data with `#[SensitiveParameter]`. A stack trace of a failed render then does not show the data in the frames of the kit. Keep the PHP setting `zend.exception_ignore_args=On` in production. Only that setting also hides the data in the frames of Laravel and other packages.
+
 A Chrome render takes one to two seconds and runs inside the request. The `letters.preview` route allows 30 previews a minute for each user. A large batch must run in a queue that you write.
 
 ## Limits
@@ -772,6 +774,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a wrong table column value is named by the label of the column, without a row index
 - a manual Word print writes its audit entry, logs no letterhead, and has no draft mark
 - a manual Word preview writes no audit entry and has the draft mark
+- a failed render hides the letter data in the frame of the print
 
 ### RenderLetter
 
@@ -792,6 +795,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - it uses the Chrome in the app folder when the folder exists
 - it uses the default Chrome folder when the app folder has none
 - it loads no local file
+- it hides the view data in its own frame of the trace of a failed render
 
 ### ResolveLetterhead
 

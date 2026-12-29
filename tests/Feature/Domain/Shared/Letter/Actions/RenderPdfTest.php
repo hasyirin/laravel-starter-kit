@@ -98,3 +98,19 @@ it('loads no local file', function (): void {
 
     File::delete($path);
 })->group('chrome');
+
+it('hides the view data in its own frame of the trace of a failed render', function (): void {
+    $frame = null;
+    $ignoreArgs = ini_get('zend.exception_ignore_args');
+    ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        RenderPdf::make()->execute('tests::letters.missing', ['identityNumber' => '900101-14-5555'], Preferences::current());
+    } catch (InvalidArgumentException $invalidArgumentException) {
+        $frame = collect($invalidArgumentException->getTrace())->first(fn (array $frame): bool => ($frame['class'] ?? null) === RenderPdf::class && $frame['function'] === 'execute');
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+    }
+
+    expect($frame['args'][1] ?? null)->toBeInstanceOf(SensitiveParameterValue::class);
+});

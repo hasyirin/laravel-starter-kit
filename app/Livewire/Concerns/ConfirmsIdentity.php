@@ -42,29 +42,17 @@ trait ConfirmsIdentity
 
     public function mountConfirmsIdentity(): void
     {
-        $waiting = session(self::ACTION_AWAITING_REDIRECT_KEY);
+        $waiting = $this->actionAwaitingRedirect();
 
-        if (! is_array($waiting) || ($waiting['component'] ?? null) !== static::class) {
+        if (data_get(session(self::ACTION_AWAITING_REDIRECT_KEY), 'component') === static::class) {
+            session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
+        }
+
+        if ($waiting === null) {
             return;
         }
 
-        session()->forget(self::ACTION_AWAITING_REDIRECT_KEY);
-
-        if (($waiting['page'] ?? null) !== Livewire::originalPath()) {
-            return;
-        }
-
-        $action = $waiting['action'] ?? null;
-        $methods = $waiting['methods'] ?? null;
-        $state = $waiting['state'] ?? null;
-
-        if (! is_string($action) || ! is_array($state) || ($methods !== null && ! ConfirmationMethods::isValueList($methods))) {
-            return;
-        }
-
-        if (! $this->confirmedAfterRedirect($waiting['at'] ?? null, $methods)) {
-            return;
-        }
+        ['action' => $action, 'methods' => $methods, 'state' => $state] = $waiting;
 
         $this->actionAwaitingConfirmation = $action;
         $this->methodsAwaitingConfirmation = $methods;
@@ -192,6 +180,7 @@ trait ConfirmsIdentity
         }
 
         session()->put(self::ACTION_AWAITING_REDIRECT_KEY, [
+            'user' => auth()->id(),
             'component' => static::class,
             'page' => Livewire::originalPath(),
             'action' => $action,
@@ -199,6 +188,40 @@ trait ConfirmsIdentity
             'state' => $state,
             'at' => now()->unix(),
         ]);
+    }
+
+    /**
+     * @return array{action: string, methods: list<string>|null, state: array<mixed>}|null
+     */
+    protected function actionAwaitingRedirect(): ?array
+    {
+        $waiting = session(self::ACTION_AWAITING_REDIRECT_KEY);
+
+        if (! is_array($waiting) || ($waiting['component'] ?? null) !== static::class) {
+            return null;
+        }
+
+        if (! array_key_exists('user', $waiting) || $waiting['user'] !== auth()->id()) {
+            return null;
+        }
+
+        if (($waiting['page'] ?? null) !== Livewire::originalPath()) {
+            return null;
+        }
+
+        $action = $waiting['action'] ?? null;
+        $methods = $waiting['methods'] ?? null;
+        $state = $waiting['state'] ?? null;
+
+        if (! is_string($action) || ! is_array($state) || ($methods !== null && ! ConfirmationMethods::isValueList($methods))) {
+            return null;
+        }
+
+        if (! $this->confirmedAfterRedirect($waiting['at'] ?? null, $methods)) {
+            return null;
+        }
+
+        return ['action' => $action, 'methods' => $methods, 'state' => $state];
     }
 
     /**

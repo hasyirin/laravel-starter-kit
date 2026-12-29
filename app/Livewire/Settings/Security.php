@@ -53,6 +53,8 @@ class Security extends Component
 
     public string $code = '';
 
+    private bool $codeStepRestored = false;
+
     /**
      * Mount the component.
      */
@@ -67,7 +69,7 @@ class Security extends Component
         /** @var User $user */
         $user = auth()->user();
 
-        if (Fortify::confirmsTwoFactorAuthentication() && is_null($user->two_factor_confirmed_at)) {
+        if (Fortify::confirmsTwoFactorAuthentication() && is_null($user->two_factor_confirmed_at) && ! $this->codeStepAwaitingRedirect()) {
             resolve(DisableTwoFactorAuthentication::class)($user);
         }
 
@@ -171,6 +173,12 @@ class Security extends Component
             return;
         }
 
+        if ($this->codeStepRestored) {
+            $this->openCodeStep();
+
+            return;
+        }
+
         $this->validate(['code' => ['required', 'string', 'size:6']]);
 
         resolve(ConfirmTwoFactorAuthentication::class)(auth()->user(), $this->code);
@@ -228,15 +236,35 @@ class Security extends Component
     }
 
     /**
-     * @return array<mixed>|null
+     * @param  array<mixed>  $state
      */
-    protected function confirmationState(string $action): ?array
+    protected function restoreConfirmationState(string $action, array $state): void
     {
-        if ($action === 'confirmTwoFactor') {
-            return null;
+        if ($action !== 'confirmTwoFactor') {
+            return;
         }
 
-        return [];
+        $this->codeStepRestored = true;
+    }
+
+    private function openCodeStep(): void
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if ($this->twoFactorEnabled || ! $this->requiresConfirmation || $user->two_factor_secret === null) {
+            return;
+        }
+
+        $this->loadSetupData();
+
+        $this->showingSetupModal = true;
+        $this->showingVerificationStep = true;
+    }
+
+    private function codeStepAwaitingRedirect(): bool
+    {
+        return ($this->actionAwaitingRedirect()['action'] ?? null) === 'confirmTwoFactor';
     }
 
     /**

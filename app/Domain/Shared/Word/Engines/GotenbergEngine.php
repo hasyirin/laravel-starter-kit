@@ -10,10 +10,11 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 final class GotenbergEngine implements WordEngine
 {
-    public function pdf(array $documents): string
+    public function pdf(#[SensitiveParameter] array $documents): string
     {
         throw_if($documents === [], InvalidArgumentException::class, 'Give at least one Word document to convert.');
 
@@ -28,7 +29,7 @@ final class GotenbergEngine implements WordEngine
 
         collect($documents)
             ->values()
-            ->each(fn (string $document, int $index) => $request->attach('files', $document, str((string) $index)->padLeft(4, '0')->value().'.docx'));
+            ->each(fn (#[SensitiveParameter] string $document, int $index) => $request->attach('files', $document, str((string) $index)->padLeft(4, '0')->value().'.docx'));
 
         try {
             $response = $request->post(str($url)->rtrim('/')->append('/forms/libreoffice/convert')->value(), ['merge' => 'true']);

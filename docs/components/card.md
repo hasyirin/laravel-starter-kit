@@ -131,9 +131,11 @@ A card inside an accordion card stays a plain card unless it has its own `accord
 
 ```blade
 <x-card heading="Notes" accordion collapsed>
-    <x-input label="Note" wire:model="form.note" />
+    <x-input id="note" label="Note" wire:model="form.note" />
 </x-card>
 ```
+
+The input has an id, so a link to the fragment `#note` opens the folded card that holds it.
 
 When the server changes `collapsed`, the card folds or opens to match. Other Livewire updates keep the folds that the user made.
 

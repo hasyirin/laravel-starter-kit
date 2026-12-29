@@ -8,6 +8,7 @@ use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\User\Support\Preferences;
 use Illuminate\Support\Traits\Localizable;
 use Locale;
+use SensitiveParameter;
 use Spatie\Browsershot\Browsershot;
 use Spatie\LaravelPdf\Enums\Format;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -21,7 +22,7 @@ final class RenderPdf
     /**
      * @param  array<string, mixed>  $viewData
      */
-    public function execute(string $view, array $viewData, Preferences $preferences, bool $draft = false): PdfBuilder
+    public function execute(string $view, #[SensitiveParameter] array $viewData, Preferences $preferences, bool $draft = false): PdfBuilder
     {
         $html = context()->scope(
             fn (): string => $this->withLocale(

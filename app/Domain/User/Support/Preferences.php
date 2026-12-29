@@ -80,6 +80,15 @@ final readonly class Preferences
         return $this->format($this->local($value), IntlDateFormatter::NONE, IntlDateFormatter::SHORT);
     }
 
+    public function timeWithSeconds(?DateTimeInterface $value): ?string
+    {
+        if (! $value instanceof DateTimeInterface) {
+            return null;
+        }
+
+        return $this->format($this->local($value), IntlDateFormatter::NONE, IntlDateFormatter::MEDIUM);
+    }
+
     /**
      * ICU has its own time zone data, which can be older than PHP's: it may not know a new zone, or use an old offset.
      * So PHP moves the value to its zone, and ICU only gets the offset of that moment.

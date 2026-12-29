@@ -14,6 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\ModelStates\Exceptions\TransitionNotAllowed;
 use Tests\Fixtures\Models\Ticket;
 use Tests\Fixtures\States\Ticket\Approved;
@@ -91,6 +92,27 @@ test('a step fails when another request deleted the record first', function (): 
     DB::table('tickets')->delete();
 
     expect(fn (): mixed => $ticket->state->transitionTo(InReview::class))->toThrow(StaleState::class);
+});
+
+test('a step fails when another request trashed the record first', function (): void {
+    $ticket = Ticket::query()->create(['title' => 'Leak']);
+    Ticket::query()->findOrFail($ticket->id)->delete();
+    $entries = Activity::query()->count();
+
+    expect(fn (): mixed => $ticket->state->transitionTo(InReview::class))->toThrow(StaleState::class)
+        ->and(DB::table('tickets')->value('state'))->toBe('open')
+        ->and(Activity::query()->count())->toBe($entries);
+});
+
+test('a step on a record that was trashed when loaded saves the new state', function (): void {
+    $ticket = Ticket::query()->create(['title' => 'Leak']);
+    $ticket->delete();
+
+    $trashed = Ticket::withTrashed()->findOrFail($ticket->id);
+
+    $trashed->state->transitionTo(InReview::class);
+
+    expect(DB::table('tickets')->value('state'))->toBe('in_review');
 });
 
 test('a failed step leaves the model as it was', function (): void {

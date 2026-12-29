@@ -20,14 +20,14 @@ use Tests\Fixtures\Models\Parcel;
 use Tests\Fixtures\Policies\NotePolicy;
 
 beforeEach(function (): void {
-    Schema::create('notebooks', function (Blueprint $table): void {
+    Schema::create('fixture_notebooks', function (Blueprint $table): void {
         $table->id();
         $table->boolean('accepts_notes')->default(true);
         $table->timestamps();
         $table->softDeletes();
     });
 
-    Schema::create('notes', function (Blueprint $table): void {
+    Schema::create('fixture_notes', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->string('title');
@@ -38,7 +38,7 @@ beforeEach(function (): void {
         $table->softDeletes();
     });
 
-    Schema::create('parcels', function (Blueprint $table): void {
+    Schema::create('fixture_parcels', function (Blueprint $table): void {
         $table->uuid('id')->primary();
         $table->string('label');
         $table->timestamps();
@@ -98,7 +98,7 @@ test("a malformed id gives 404 without a query on the record's table", function 
 
     $modal->call('show', $id)->assertNotFound();
 
-    expect($queries)->each->not->toContain('"notes"');
+    expect($queries)->each->not->toContain('"fixture_notes"');
 })->with([
     'letters' => ['abc'],
     'more digits than a bigint holds' => ['99999999999999999999'],
@@ -112,7 +112,7 @@ test("a malformed uuid gives 404 without a query on the record's table", functio
 
     $modal->call('show', 'abc')->assertNotFound();
 
-    expect($queries)->each->not->toContain('"parcels"');
+    expect($queries)->each->not->toContain('"fixture_parcels"');
 });
 
 test('a valid uuid of an existing record opens the modal', function (): void {

@@ -11,7 +11,7 @@ use Tests\Fixtures\Models\CustomAction;
 use Tests\Fixtures\Models\Invoice;
 
 beforeEach(function (): void {
-    Schema::create('invoices', function (Blueprint $table): void {
+    Schema::create('fixture_invoices', function (Blueprint $table): void {
         $table->id();
         $table->string('number');
         $table->timestampsTz();

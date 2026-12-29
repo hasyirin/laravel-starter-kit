@@ -18,7 +18,7 @@ use Tests\Fixtures\Livewire\AddressFormHost;
 use Tests\Fixtures\Models\Venue;
 
 beforeEach(function (): void {
-    Schema::create('venues', function (Blueprint $table): void {
+    Schema::create('fixture_venues', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->timestamps();

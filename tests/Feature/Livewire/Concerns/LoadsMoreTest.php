@@ -14,7 +14,7 @@ use Tests\Fixtures\Models\Note;
 use Tests\Fixtures\Models\Notebook;
 
 beforeEach(function (): void {
-    Schema::create('notes', function (Blueprint $table): void {
+    Schema::create('fixture_notes', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->string('title');
@@ -22,7 +22,7 @@ beforeEach(function (): void {
         $table->softDeletes();
     });
 
-    Schema::create('notebooks', function (Blueprint $table): void {
+    Schema::create('fixture_notebooks', function (Blueprint $table): void {
         $table->id();
         $table->boolean('accepts_notes')->default(true);
         $table->timestamps();

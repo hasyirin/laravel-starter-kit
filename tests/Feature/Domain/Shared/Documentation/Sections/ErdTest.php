@@ -8,12 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 test('the diagram shows each table with its columns, simple types, and keys', function (): void {
-    Schema::create('shelves', function (Blueprint $table): void {
+    Schema::create('fixture_shelves', function (Blueprint $table): void {
         $table->id();
     });
-    Schema::create('books', function (Blueprint $table): void {
+    Schema::create('fixture_books', function (Blueprint $table): void {
         $table->id();
-        $table->foreignId('shelf_id')->constrained();
+        $table->foreignId('shelf_id')->constrained('fixture_shelves');
         $table->boolean('borrowed');
         $table->timestamps();
     });
@@ -23,7 +23,7 @@ test('the diagram shows each table with its columns, simple types, and keys', fu
     expect($erd)
         ->toStartWith("```mermaid\nerDiagram\n")
         ->toContain(<<<'MD'
-                books {
+                fixture_books {
                     integer id PK
                     integer shelf_id FK
                     boolean borrowed
@@ -34,10 +34,10 @@ test('the diagram shows each table with its columns, simple types, and keys', fu
 });
 
 test('each foreign key draws a line from the parent to its children', function (Closure $key, string $line): void {
-    Schema::create('shelves', function (Blueprint $table): void {
+    Schema::create('fixture_shelves', function (Blueprint $table): void {
         $table->id();
     });
-    Schema::create('books', function (Blueprint $table) use ($key): void {
+    Schema::create('fixture_books', function (Blueprint $table) use ($key): void {
         $table->id();
         $key($table);
     });
@@ -46,18 +46,18 @@ test('each foreign key draws a line from the parent to its children', function (
 
     expect($erd)->toContain($line);
 })->with([
-    'a required key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->constrained(), '    shelves ||--o{ books : "shelf_id"'],
-    'a nullable key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->nullable()->constrained(), '    shelves |o--o{ books : "shelf_id"'],
-    'a unique key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->unique()->constrained(), '    shelves ||--o| books : "shelf_id"'],
+    'a required key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->constrained('fixture_shelves'), '    fixture_shelves ||--o{ fixture_books : "shelf_id"'],
+    'a nullable key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->nullable()->constrained('fixture_shelves'), '    fixture_shelves |o--o{ fixture_books : "shelf_id"'],
+    'a unique key' => [fn (Blueprint $table) => $table->foreignId('shelf_id')->unique()->constrained('fixture_shelves'), '    fixture_shelves ||--o| fixture_books : "shelf_id"'],
 ]);
 
 test('a partial or expression unique index does not make a key unique', function (string $index): void {
-    Schema::create('shelves', function (Blueprint $table): void {
+    Schema::create('fixture_shelves', function (Blueprint $table): void {
         $table->id();
     });
-    Schema::create('books', function (Blueprint $table): void {
+    Schema::create('fixture_books', function (Blueprint $table): void {
         $table->id();
-        $table->foreignId('shelf_id')->constrained();
+        $table->foreignId('shelf_id')->constrained('fixture_shelves');
         $table->integer('slot')->nullable();
         $table->boolean('borrowed');
     });
@@ -65,18 +65,18 @@ test('a partial or expression unique index does not make a key unique', function
 
     $erd = new Erd()->render([]);
 
-    expect($erd)->toContain('    shelves ||--o{ books : "shelf_id"');
+    expect($erd)->toContain('    fixture_shelves ||--o{ fixture_books : "shelf_id"');
 })->with([
-    'a partial index' => ['create unique index books_shelf_unique on books (shelf_id) where borrowed = 0'],
-    'an expression index' => ['create unique index books_shelf_unique on books (shelf_id, coalesce(slot, 0))'],
+    'a partial index' => ['create unique index fixture_books_shelf_unique on fixture_books (shelf_id) where borrowed = 0'],
+    'an expression index' => ['create unique index fixture_books_shelf_unique on fixture_books (shelf_id, coalesce(slot, 0))'],
 ]);
 
 test('each column shows a simple type instead of the SQLite type', function (string $declared, string $type): void {
-    DB::statement("create table samples (value {$declared})");
+    DB::statement("create table fixture_samples (value {$declared})");
 
     $erd = new Erd()->render([]);
 
-    expect($erd)->toContain("    samples {\n        {$type} value\n    }");
+    expect($erd)->toContain("    fixture_samples {\n        {$type} value\n    }");
 })->with([
     'varchar' => ['varchar', 'string'],
     'tinyint(1)' => ['tinyint(1)', 'boolean'],
@@ -96,7 +96,7 @@ test('the diagram leaves out the tables of the framework', function (string $tab
 })->with(['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'password_reset_tokens', 'sessions']);
 
 test('polymorphic column pairs have no line, so the diagram lists them below it', function (): void {
-    Schema::create('comments', function (Blueprint $table): void {
+    Schema::create('fixture_comments', function (Blueprint $table): void {
         $table->id();
         $table->morphs('commentable');
         $table->string('mime_type');
@@ -105,6 +105,6 @@ test('polymorphic column pairs have no line, so the diagram lists them below it'
     $erd = new Erd()->render([]);
 
     expect($erd)
-        ->toContain('- `comments.commentable_type` and `comments.commentable_id`')
-        ->not->toContain('`comments.mime_type`');
+        ->toContain('- `fixture_comments.commentable_type` and `fixture_comments.commentable_id`')
+        ->not->toContain('`fixture_comments.mime_type`');
 });

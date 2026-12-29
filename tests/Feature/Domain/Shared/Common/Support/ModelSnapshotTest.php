@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Fixtures\Models\Ticket;
 
 beforeEach(function (): void {
-    Schema::create('tickets', function (Blueprint $table): void {
+    Schema::create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');

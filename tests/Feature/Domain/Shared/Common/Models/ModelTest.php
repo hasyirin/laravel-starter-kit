@@ -10,7 +10,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Fixtures\Models\Item;
 
 beforeEach(function (): void {
-    Schema::create('items', function (Blueprint $table): void {
+    Schema::create('fixture_items', function (Blueprint $table): void {
         $table->id();
         $table->string('group');
         $table->string('name');
@@ -103,7 +103,7 @@ test('a date from another zone moves to the app zone before Eloquent writes it',
 
 test('a date-only value from a zone ahead of the app keeps its day', function (string $cast): void {
     $this->travelTo(CarbonImmutable::parse('2026-10-25 23:00', 'UTC'));
-    Schema::table('items', function (Blueprint $table): void {
+    Schema::table('fixture_items', function (Blueprint $table): void {
         $table->date('due_on')->nullable();
     });
 

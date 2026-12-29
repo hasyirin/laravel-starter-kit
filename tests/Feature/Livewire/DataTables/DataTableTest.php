@@ -36,14 +36,14 @@ use Tests\Fixtures\Models\Parcel;
 use Tests\Fixtures\Policies\NotePolicy;
 
 beforeEach(function (): void {
-    Schema::create('notebooks', function (Blueprint $table): void {
+    Schema::create('fixture_notebooks', function (Blueprint $table): void {
         $table->id();
         $table->boolean('accepts_notes')->default(true);
         $table->timestamps();
         $table->softDeletes();
     });
 
-    Schema::create('notes', function (Blueprint $table): void {
+    Schema::create('fixture_notes', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->foreignUuid('parcel_id')->nullable();
@@ -54,13 +54,13 @@ beforeEach(function (): void {
         $table->softDeletes();
     });
 
-    Schema::create('parcels', function (Blueprint $table): void {
+    Schema::create('fixture_parcels', function (Blueprint $table): void {
         $table->uuid('id')->primary();
         $table->string('label')->nullable();
         $table->timestamps();
     });
 
-    Schema::create('notebook_parcel', function (Blueprint $table): void {
+    Schema::create('fixture_notebook_parcel', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->foreignUuid('parcel_id');
@@ -463,8 +463,8 @@ test('a table of array records runs its row actions', function (): void {
 test('a table of pivot rows checks the record key against the pivot key', function (): void {
     $notebook = Notebook::query()->create();
     $parcel = Parcel::query()->create(['label' => 'Box']);
-    $notebook->belongsToMany(Parcel::class, 'notebook_parcel')->attach($parcel);
-    $pivotKey = (string) DB::table('notebook_parcel')->value('id');
+    $notebook->belongsToMany(Parcel::class, 'fixture_notebook_parcel')->attach($parcel);
+    $pivotKey = (string) DB::table('fixture_notebook_parcel')->value('id');
     $table = Livewire::test(NotebookParcelDataTable::class, ['notebook' => $notebook]);
     $queries = listenToQueries();
 

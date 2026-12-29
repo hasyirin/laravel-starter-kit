@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Fixtures\Models;
 
 use App\Domain\Shared\Common\Models\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Notebook $notebook
  * @property Parcel|null $parcel
  */
+#[Table(name: 'fixture_notes')]
 class Note extends Model
 {
     protected $fillable = [

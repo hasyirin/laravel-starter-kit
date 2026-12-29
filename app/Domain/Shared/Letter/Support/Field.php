@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Letter\Support;
 
+use App\Domain\Shared\Common\Support\AttributeName;
 use App\Domain\Shared\Letter\Enums\FieldType;
 use Closure;
 use Illuminate\Contracts\Database\Query\Builder;
@@ -170,13 +171,7 @@ final readonly class Field
             return str($this->name)->headline()->lower()->value();
         }
 
-        $restOfFirstWord = str($this->label)->before(' ')->substr(1);
-
-        if ($restOfFirstWord->isMatch('/\p{Lu}/u')) {
-            return $this->label;
-        }
-
-        return str($this->label)->lcfirst()->value();
+        return AttributeName::fromLabel($this->label);
     }
 
     /**

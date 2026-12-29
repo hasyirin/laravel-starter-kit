@@ -34,6 +34,7 @@
     $params = [
         $directive => $name,
         'fileRules' => is_string($rules) ? explode('|', $rules) : $rules,
+        'label' => is_string($label) && filled($label) ? $label : null,
         'multiple' => $multiple,
         'sortable' => $sortable,
         'max' => $max,

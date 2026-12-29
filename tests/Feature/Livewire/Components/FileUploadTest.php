@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\ViewException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\Fixtures\Enums\Folder;
 
@@ -25,12 +26,25 @@ test('a file that passes the rules becomes an item with a signed upload', functi
     $component->assertHasNoErrors();
 });
 
-test('a file that fails the rules is left out with its name and the reason', function (): void {
-    $component = Livewire::test(FileUpload::class, ['fileRules' => ['mimes:pdf']])
+test('a file that fails the rules is left out with its name and the reason, which names the field by its label', function (string $locale, ?string $label, string $message): void {
+    app()->setLocale($locale);
+
+    $component = Livewire::test(FileUpload::class, ['fileRules' => ['mimes:pdf'], 'label' => $label])
         ->set('uploads', UploadedFile::fake()->image('photo.png'));
 
     expect($component->get('items'))->toBe([])
-        ->and($component->errors()->first('uploads'))->toBe('photo.png was not added. The file field must be a file of type: pdf.');
+        ->and($component->errors()->first('uploads'))->toBe($message);
+})->with([
+    'a label' => ['en', 'Supporting document', 'photo.png was not added. The supporting document field must be a file of type: pdf.'],
+    'a label with a capital after its first letter' => ['en', 'MyKad copy', 'photo.png was not added. The MyKad copy field must be a file of type: pdf.'],
+    'no label' => ['en', null, 'photo.png was not added. The file field must be a file of type: pdf.'],
+    'a Malay label' => ['ms', 'Dokumen sokongan', 'photo.png tidak ditambah. Medan dokumen sokongan mesti fail jenis: pdf.'],
+    'no label in Malay' => ['ms', null, 'photo.png tidak ditambah. Medan fail mesti fail jenis: pdf.'],
+]);
+
+test('the browser cannot change the label', function (): void {
+    expect(fn () => Livewire::test(FileUpload::class, ['fileRules' => ['file'], 'label' => 'Documents'])->set('label', 'Other'))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
 test('a full field leaves out more files and says how many it takes', function (bool $multiple, ?int $max, string $message): void {

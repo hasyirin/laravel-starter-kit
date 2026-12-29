@@ -84,11 +84,11 @@ return [
 
     'delete_account' => [
         'heading' => 'Delete account',
-        'description' => 'Once your account is deleted, all of its resources and data will be permanently deleted.',
+        'description' => 'Once your account is deleted, you can no longer sign in.',
         'button' => 'Delete account',
         'confirm' => [
             'heading' => 'Are you sure you want to delete your account?',
-            'description' => 'Once your account is deleted, all of its resources and data will be permanently deleted.',
+            'description' => 'Once your account is deleted, you can no longer sign in.',
         ],
         'submit' => 'Delete account',
     ],

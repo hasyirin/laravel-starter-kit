@@ -75,11 +75,11 @@ return [
     ],
     'delete_account' => [
         'heading' => 'Padam akaun',
-        'description' => 'Setelah akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal.',
+        'description' => 'Setelah akaun anda dipadam, anda tidak lagi boleh log masuk.',
         'button' => 'Padam akaun',
         'confirm' => [
             'heading' => 'Adakah anda pasti mahu memadam akaun anda?',
-            'description' => 'Setelah akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal.',
+            'description' => 'Setelah akaun anda dipadam, anda tidak lagi boleh log masuk.',
         ],
         'submit' => 'Padam akaun',
     ],

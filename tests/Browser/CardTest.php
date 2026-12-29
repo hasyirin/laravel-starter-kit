@@ -84,3 +84,23 @@ test('a malformed fragment leaves a card with its default fold', function (): vo
 
     $page->assertNoJavaScriptErrors();
 });
+
+test('a fragment of an element inside a folded card opens the card after wire:navigate and shows the element', function (): void {
+    $page = visit('/docs/components');
+
+    // On a full page load, the browser opens the card itself. wire:navigate only scrolls to the fragment, so the card must open it.
+    $page->script('Livewire.navigate("/docs/components/card#note")');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        await until(() => location.pathname === '/docs/components/card' && document.getElementById('note'));
+        const inView = () => {
+            const box = document.getElementById('note').getBoundingClientRect();
+
+            return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+        };
+
+        return await until(() => opened('Notes') && inView());
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});

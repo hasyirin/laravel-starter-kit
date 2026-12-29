@@ -13,6 +13,7 @@ use App\Livewire\Auth\VerifyPhone;
 use App\Livewire\Components\LanguageSwitch;
 use App\Livewire\Components\Navigation\Style;
 use App\Livewire\Layouts\App\Navigation;
+use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
@@ -199,6 +200,9 @@ test('the phone verification page opens in the app layout with the user menu, th
     $document = HTMLDocument::createFromString((string) $response->getContent(), LIBXML_NOERROR);
     $userMenu = $document->querySelector('[data-test="user-menu-button"]')?->closest('[data-flux-dropdown]');
     expect($userMenu?->querySelector('[data-flux-menu] a[href="'.route('settings').'"]'))->not->toBeNull();
+
+    $headings = collect($document->querySelectorAll('h1'))->map(fn (Element $heading): string => trim($heading->textContent));
+    expect($headings->all())->toBe([__('auth/verify-phone.title')]);
 });
 
 test('the phone verification page shows the home item of the app navigation as disabled', function (Style $style, string $bar, string $item): void {

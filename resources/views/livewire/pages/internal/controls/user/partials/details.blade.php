@@ -26,7 +26,7 @@
 
         @isset($user)
             <x-slot:footer>
-                <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
                     <x-entry :label="__('user/users.created_at')">{{ Preferences::current()->datetime($user->created_at) }}</x-entry>
 
                     @if(Feature::EmailVerification->enabled())
@@ -41,7 +41,7 @@
 
                                 @can('update', $user)
                                     <flux:modal.trigger name="verify-email">
-                                        <flux:link as="button" variant="subtle">{{ __('user/users.mark_as_verified') }}</flux:link>
+                                        <flux:button size="xs" icon="check">{{ __('user/users.mark_as_verified') }}</flux:button>
                                     </flux:modal.trigger>
                                 @endcan
                             @endif
@@ -62,7 +62,7 @@
 
                                 @can('update', $user)
                                     <flux:modal.trigger name="verify-phone">
-                                        <flux:link as="button" variant="subtle">{{ __('user/users.mark_as_verified') }}</flux:link>
+                                        <flux:button size="xs" icon="check">{{ __('user/users.mark_as_verified') }}</flux:button>
                                     </flux:modal.trigger>
                                 @endcan
                             @endif
@@ -76,9 +76,7 @@
 
                                 @if($this->twoFactorResettable())
                                     <flux:modal.trigger name="reset-two-factor">
-                                        <flux:link as="button" variant="subtle" data-test="reset-two-factor-button">
-                                            {{ __('user/users.two_factor.reset') }}
-                                        </flux:link>
+                                        <flux:button size="xs" data-test="reset-two-factor-button">{{ __('user/users.two_factor.reset') }}</flux:button>
                                     </flux:modal.trigger>
                                 @endif
                             @else

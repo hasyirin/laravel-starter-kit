@@ -26,7 +26,7 @@ return [
     'tabs' => [
         'passkeys' => 'Passkey',
         'audit' => 'Audit',
-        'sign_in_log' => 'Log log masuk',
+        'sign_in_log' => 'Rekod log masuk',
         'sessions' => 'Sesi',
     ],
     'passkeys_tab' => [

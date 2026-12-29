@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'title' => 'Log log masuk',
+    'title' => 'Rekod log masuk',
     'sign_in_entry' => 'Entri log masuk',
     'method' => 'Kaedah',
     'time' => 'Masa',

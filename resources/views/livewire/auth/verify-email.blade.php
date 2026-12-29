@@ -1,7 +1,7 @@
 <x-layouts::app :title="__('auth/verify-email.title')">
     <flux:main container class="flex flex-col">
         <div class="m-auto flex w-full max-w-sm flex-col gap-6">
-            <flux:text class="text-center">{{ __('auth/verify-email.description', ['email' => auth()->user()->email]) }}</flux:text>
+            <x-auth-header :title="__('auth/verify-email.title')" :description="__('auth/verify-email.description', ['email' => auth()->user()->email])" />
 
             @if(session('status') == 'verification-link-sent')
                 <flux:text class="!dark:text-green-400 text-center font-medium !text-green-600">{{ __('auth/verify-email.link_sent') }}</flux:text>

@@ -240,7 +240,7 @@ Use these in place of the actions and columns of Filament with the same job. Eac
 | `App\Filament\Actions\EditAction`   | `edit`   | `heroicon-m-pencil-square` | `common/buttons.edit`   | Gray    | A row click runs it when the table has no `view` action.              |
 | `App\Filament\Actions\DeleteAction` | `delete` | Trash                      | `common/buttons.delete` | Danger  | Asks for a confirmation and needs `through()`. See [Delete](#delete). |
 
-| Preset                                        | Notes                                                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `App\Filament\Tables\Columns\TimestampColumn` | Shows a time in the time zone and the locale of the user who reads the page, aligned to the end of the cell. |
-| `App\Filament\Tables\Columns\ActColumn`       | Shows who did an action, their position then, and when. See [Show Who Acted](#show-who-acted).               |
+| Preset                                        | Notes                                                                                                                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `App\Filament\Tables\Columns\TimestampColumn` | Shows a time in the time zone and the locale of the user who reads the page, aligned to the end of the cell. It labels a created_at, updated_at, or deleted_at column from `lang/en/common/timestamps.php`, unless the table sets a label. |
+| `App\Filament\Tables\Columns\ActColumn`       | Shows who did an action, their position then, and when. See [Show Who Acted](#show-who-acted).                                                                                                                                             |

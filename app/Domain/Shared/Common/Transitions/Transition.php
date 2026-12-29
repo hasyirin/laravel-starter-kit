@@ -62,7 +62,7 @@ class Transition extends DefaultTransition
             if ($this->model->exists) {
                 $current = $this->model->newQueryWithoutScopes()->lockForUpdate()->whereKey($this->model->getKey())->first();
 
-                if ($current === null || $current->getRawOriginal($this->field) !== $this->model->getRawOriginal($this->field)) {
+                if ($current === null || $current->getRawOriginal($this->field) !== $this->model->getRawOriginal($this->field) || $this->trashedSinceLoad($current)) {
                     throw StaleState::make($this->model, $this->field);
                 }
             }
@@ -84,4 +84,19 @@ class Transition extends DefaultTransition
     protected function lock(): void {}
 
     protected function apply(): void {}
+
+    private function trashedSinceLoad(Model $current): bool
+    {
+        if (! method_exists($this->model, 'getDeletedAtColumn')) {
+            return false;
+        }
+
+        $column = $this->model->getDeletedAtColumn();
+
+        if (! is_string($column)) {
+            return false;
+        }
+
+        return $this->model->getRawOriginal($column) === null && $current->getRawOriginal($column) !== null;
+    }
 }

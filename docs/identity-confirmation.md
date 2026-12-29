@@ -377,3 +377,11 @@ Staff can now reset the two-factor authentication of another user. See [Staff Re
 4. If the app replaced `resources/views/livewire/pages/internal/controls/user/show.blade.php` or `resources/views/livewire/pages/internal/controls/user/partials/details.blade.php`, add the entry and the dialog. Show the link and the dialog only when `Show::twoFactorResettable()` is true. If the app changed `lang/en/user/users.php` or `lang/en/user/permissions.php`, add the new keys. Do the same for `lang/ms`.
 5. Keep a queue worker running. With `QUEUE_CONNECTION=sync`, a failed email breaks the request after the reset is saved.
 6. An app listener for `Laravel\Fortify\Events\TwoFactorAuthenticationDisabled` now also runs on a staff reset.
+
+## Upgrade an App to the 10-Minute Confirmation
+
+An identity confirmation now lasts 600 seconds (10 minutes) by default, not 3 hours. An app must do these steps:
+
+1. To keep another time, set `AUTH_PASSWORD_TIMEOUT` in `.env`, in seconds. An app that already sets it keeps its own time.
+2. If the app changed `App\Livewire\Settings\Security`, compare `mount()`, `confirmTwoFactor()`, and `restoreConfirmationState()` with the kit. The code step of the two-factor setup now continues after a redirect method. An app override of `confirmationState()` that returns null for `confirmTwoFactor` stops this, and the setup starts again.
+3. If the app changed `resources/js/components/passkey-modal.js`, add the part that handles the status 423. Without it, a person whose confirmation expires while they type the passkey name sees a raw error.

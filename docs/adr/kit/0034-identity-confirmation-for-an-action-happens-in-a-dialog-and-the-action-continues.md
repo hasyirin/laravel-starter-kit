@@ -23,5 +23,5 @@ Before, each action sent the person to the confirm page and back. The modal clos
 - The add-passkey dialog confirms before it opens, because the passkey registration routes need a fresh confirmation from the `password.confirm` middleware.
 - A waiting action for an identity provider lasts 10 minutes at most and runs once. It runs only when a confirmation newer than the waiting action exists, and it runs in a Livewire request, not in the GET request of the return.
 - After an identity provider refuses, the person can confirm on the confirm page. A confirmation there by any method that the action accepts lets the waiting action continue, while it is still valid.
-- The confirm step of two-factor setup does not continue after an identity provider. The Security tab removes an unconfirmed secret on each page load, so the setup starts again.
+- The confirm step of two-factor setup also continues after an identity provider. The person returns to the code step with the same secret, and types a new code, because the session keeps no code. On every other page load, the Security tab removes an unconfirmed secret. Before the confirmation lasted only 10 minutes, the setup started again.
 - An app that calls the identity confirmation of a component gives the name of the action. An app enum of methods says whether its method sends the person to an identity provider.

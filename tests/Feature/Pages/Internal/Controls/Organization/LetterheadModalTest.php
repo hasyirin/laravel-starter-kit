@@ -107,6 +107,17 @@ test('an image narrower than 2480 pixels is refused', function (): void {
     expect(Letterhead::query()->count())->toBe(0);
 });
 
+test('a refused image names the field by the name of the form', function (): void {
+    $errors = Livewire::test(LetterheadModal::class, ['organization' => $this->organization])
+        ->call('show')
+        ->set('form.name', 'Main')
+        ->set('form.header', [modalUpload('header.png', 2479)])
+        ->call('save')
+        ->errors();
+
+    expect($errors->get('form.header'))->toBe(['header.png was not added. The header image field has invalid image dimensions.']);
+});
+
 test('an image larger than 10 MB is refused', function (): void {
     $image = UploadedFile::fake()->image('header.png', 2480, 300);
     file_put_contents($image->getRealPath(), str_repeat("\0", 10 * 1024 * 1024), FILE_APPEND);

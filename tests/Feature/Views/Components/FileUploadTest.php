@@ -42,3 +42,15 @@ test('a file upload passes grid to the upload component', function (): void {
 
     expect($document->querySelector('[data-file-grid] [wire\:key="contract"]'))->not->toBeNull();
 });
+
+test('a file upload gives a text label to the upload component, and no label for HTML or a slot', function (string $blade, ?string $label): void {
+    $document = HTMLDocument::createFromString((string) $this->blade($blade), LIBXML_NOERROR);
+    $snapshot = json_decode((string) $document->querySelector('[wire\:snapshot]')?->getAttribute('wire:snapshot'), true);
+
+    expect($snapshot['data'])->toHaveKey('label', $label);
+})->with([
+    'a text label' => ['<x-file-upload label="Supporting document" wire:model="documents" rules="mimes:pdf" />', 'Supporting document'],
+    'an HTML label' => ['<x-file-upload :label="new \Illuminate\Support\HtmlString(\'<b>Supporting document</b>\')" wire:model="documents" rules="mimes:pdf" />', null],
+    'a label slot' => ['<x-file-upload wire:model="documents" rules="mimes:pdf"><x-slot:label>Supporting document</x-slot:label></x-file-upload>', null],
+    'no label' => ['<x-file-upload wire:model="documents" rules="mimes:pdf" />', null],
+]);

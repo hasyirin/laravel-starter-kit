@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Components;
 
 use App\Domain\Shared\Common\Contracts\Models\HasMedia;
+use App\Domain\Shared\Common\Support\AttributeName;
 use App\Domain\Shared\Media\Rules\Uploads;
 use App\Livewire\Component;
 use App\Livewire\Concerns\CanBeDisabled;
@@ -37,6 +38,9 @@ class FileUpload extends Component
     /** @var list<string> */
     #[Locked]
     public array $fileRules = [];
+
+    #[Locked]
+    public ?string $label = null;
 
     #[Locked]
     public bool $multiple = false;
@@ -97,7 +101,7 @@ class FileUpload extends Component
         foreach ($files as $file) {
             $rejection = $this->full()
                 ? trans_choice('common/uploads.too_many', $this->limit(), ['name' => $file->getClientOriginalName(), 'max' => $this->limit()])
-                : Uploads::rejection($file, $this->fileRules);
+                : Uploads::rejection($file, $this->fileRules, $this->attributeName());
 
             if ($rejection !== null) {
                 $file->delete();
@@ -165,6 +169,15 @@ class FileUpload extends Component
     private function full(): bool
     {
         return count($this->items) >= $this->limit();
+    }
+
+    private function attributeName(): ?string
+    {
+        if ($this->label === null) {
+            return null;
+        }
+
+        return AttributeName::fromLabel($this->label);
     }
 
     private function acceptedTypes(): ?string

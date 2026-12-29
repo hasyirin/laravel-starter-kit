@@ -57,6 +57,23 @@ If a transaction around the save rolls back, the new files leave the disk, and t
 
 The kit lets Livewire and Media Library take files up to 1 GB (`livewire.temporary_file_upload.rules` and `media-library.max_file_size`), and PHP must allow the size too. So set the limit of each field in its `rules`.
 
+The message of a refused file names the field by its `label`. An example is "photo.png was not added. The supporting document field must be a file of type: pdf." The name starts with a lower-case letter. It keeps its case if a later letter of its first word is a capital, as in "MyKad". A field without a label says "file". A field with a label that is HTML or a slot says "file" too. On save, the `Uploads` rule names the field by the name that the validator knows. This name comes from the `validationAttributes()` of the form, the `attributes` argument of `validate()`, or the `attributes` of the validation language file. For a key such as form.documents without a name, it uses the name of the last part, documents.
+
+`rules` takes only string rules, because the component keeps them in a Livewire property. A rule object, such as an `Illuminate\Contracts\Validation\ValidationRule`, stops the page with an error when the field renders. Put a rule object in the rules of `Uploads` in the form. An example is a rule that checks that a PDF can be read. Write the string rules of the field there again, and then add the object. The field then refuses such a file when the user saves, not when the file arrives.
+
+```blade
+<x-file-upload label="Documents" wire:model="form.documents" :rules="['mimes:pdf', 'max:5120']" multiple />
+```
+
+```php
+public function rules(): array
+{
+    return [
+        'documents' => ['required', new Uploads(['mimes:pdf', 'max:5120', new ReadablePdf])],
+    ];
+}
+```
+
 ## Dropzone
 
 The file picker offers the types of the `mimes`, `extensions`, `mimetypes`, and `image` rules. The dropzone lists the extensions of the `mimes` and `extensions` rules, and the size of the `max` rule. `accept`, `heading`, and `text` replace them. `inline` puts the dropzone on one line.
@@ -112,7 +129,7 @@ Give the model media with the kit's `HasMedia` contract and `InteractsWithMedia`
 | Prop          | Default | Description                                                                                                                 |
 |---------------|---------|-----------------------------------------------------------------------------------------------------------------------------|
 | Field props   |         | `label`, `required`, `badge`, `hint`, `description`, `description:trailing`, and `no-error-message`. See [Field](field.md). |
-| `rules`       |         | Required. The validation rules for each file, as an array or as a string with the rules between pipes.                     |
+| `rules`       |         | Required. The string validation rules for each file, as an array or as a string with the rules between pipes.              |
 | `multiple`    | `false` | Takes more than one file, and lets the user change their order, unless `sortable` is off.                                   |
 | `sortable`    | `true`  | Lets the user drag the files into a new order with `multiple`. Turn it off for a model that stores no order.                |
 | `max`         |         | The largest number of files with `multiple`.                                                                                |

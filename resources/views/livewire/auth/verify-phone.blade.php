@@ -1,14 +1,16 @@
 <flux:main container class="flex flex-col">
     <div class="m-auto flex w-full max-w-sm flex-col gap-6">
-        <flux:text class="text-center">
-            @if(auth()->user()->phone === null)
-                {{ __('auth/verify-phone.no_phone') }}
-            @elseif(! $this->covered)
-                {{ __('auth/verify-phone.not_covered', ['phone' => auth()->user()->phone]) }}
-            @else
-                {{ __('auth/verify-phone.description', ['phone' => auth()->user()->phone]) }}
-            @endif
-        </flux:text>
+        @php
+            $phone = auth()->user()->phone;
+
+            $description = match (true) {
+                $phone === null => __('auth/verify-phone.no_phone'),
+                ! $this->covered => __('auth/verify-phone.not_covered', ['phone' => $phone]),
+                default => __('auth/verify-phone.description', ['phone' => $phone]),
+            };
+        @endphp
+
+        <x-auth-header :title="__('auth/verify-phone.title')" :$description />
 
         @if($notice !== '')
             <flux:text class="text-center font-medium">{{ $notice }}</flux:text>

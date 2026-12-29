@@ -122,6 +122,9 @@ test('the email verification page opens in the app layout with the user menu, th
     $change = collect($document->querySelectorAll('[data-flux-main] a[href="'.route('settings').'"]'))
         ->first(fn (Element $link): bool => trim($link->textContent) === __('auth/verify-email.change'));
     expect($change)->not->toBeNull();
+
+    $headings = collect($document->querySelectorAll('h1'))->map(fn (Element $heading): string => trim($heading->textContent));
+    expect($headings->all())->toBe([__('auth/verify-email.title')]);
 });
 
 test('the email verification page shows the address that the link went to, escaped', function (): void {

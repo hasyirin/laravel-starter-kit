@@ -20,6 +20,8 @@ These actions open the dialog if the person has no fresh confirmation. The actio
 - Start an impersonation, in `App\Livewire\Pages\Internal\Controls\User\ImpersonateModal`. It is on the users index and on the user page.
 - Delete your own account, in `App\Livewire\Settings\DeleteUserForm`. It is in the Account tab of the settings page.
 
+The passkey modal sends the new passkey to routes of Fortify with the `password.confirm` middleware. If the confirmation expires while the modal is open, these routes answer 423. The modal then calls `PasskeyModal::show()` again, and that opens the dialog. The modal stays open. After a confirmation in the dialog, the modal keeps the typed name, and the person clicks the button again. After a redirect method, the page loads again, so the modal opens with the default name.
+
 ### The Identity Confirmation Page
 
 The page stays for three cases:
@@ -188,7 +190,7 @@ Call `IdentityConfirmation::record()` to write both times. Call `IdentityConfirm
 
 - Without a method, `confirmed()` needs a fresh auth.password_confirmed_at.
 - With a method or a list of methods, `confirmed()` needs auth.password_confirmed_at and the time of at least one listed method to be fresh. A confirmation that Laravel or a package wrote without a method counts as a plain confirmation only. It does not pass a check for a method.
-- All methods use the one timeout of Laravel, `auth.password_timeout`. It is `AUTH_PASSWORD_TIMEOUT`, and the default is 10,800 seconds.
+- All methods use the one timeout of Laravel, `auth.password_timeout`. It is `AUTH_PASSWORD_TIMEOUT`, and the default is 600 seconds (10 minutes).
 
 `IdentityConfirmation::forget()` removes both keys.
 
@@ -279,7 +281,7 @@ An action that needs this method passes it to the trait, as shown above.
 A redirect method sends the person away, so the dialog and the page state are gone when the person returns. The trait keeps a slot in the session, so the action can still run.
 
 1. The person clicks the button. `confirmElsewhere(value)` finds the method and its `redirectUrl()`. If the method has no URL, nothing happens.
-2. The trait stores the slot. It holds the component class, the page path, the action name, the state, the needed methods (a list), and the time. It also sets url.intended to the return URL: the page path, with the query string of the Referer.
+2. The trait stores the slot. It holds the signed-in user, the component class, the page path, the action name, the state, the needed methods (a list), and the time. During an impersonation, the signed-in user is the impersonated user. It also sets url.intended to the return URL: the page path, with the query string of the Referer.
 3. The browser goes to the identity provider. The callback records the confirmation and redirects to url.intended.
 4. The page loads and the component mounts. If the slot is valid, the component runs the action in a follow-up Livewire request, not in the GET request of the return.
 
@@ -290,6 +292,7 @@ If the identity provider refuses, the person can open the identity confirmation 
 The slot is valid only if all of these are true:
 
 - It is less than 10 minutes old.
+- The signed-in user is the user of the slot. A slot without a user, such as a slot from before the deploy of this check, is not valid.
 - Nobody used it yet. It is used once.
 - The page path of the return equals the page path of the slot.
 - The component class is the same.
@@ -299,8 +302,22 @@ The trait forgets the slot in these cases: on any call of `identityConfirmed()`,
 
 Two hooks set what the slot keeps:
 
-- `confirmationState(string $action)` returns an array to keep, or null. The default is an empty array. Null means the action does not continue after a redirect. `Security` returns null for `confirmTwoFactor`, because that action needs a code that the person typed.
+- `confirmationState(string $action)` returns an array to keep, or null. The default is an empty array. Null means the action does not continue after a redirect.
 - `restoreConfirmationState(string $action, array $state)` puts the state back before the action runs. `ImpersonateModal` keeps the id of the user and opens its dialog for that user again. `StatusModal` keeps the typed reason and opens its dialog again for the user of the page.
+
+`actionAwaitingRedirect()` returns the action, the methods, and the state of the slot, if the slot is valid for the component. Otherwise it returns null. It does not use the slot, so `mount()` of the component can call it. The trait mounts after `mount()`, and only then uses the slot.
+
+### Confirm Two-Factor Authentication After a Redirect
+
+`Security::confirmTwoFactor()` needs a code that the person typed. The slot keeps no code and no secret. The secret stays in the database, as before the redirect.
+
+1. `Security::mount()` disables a setup that the person did not confirm. It keeps the setup only if `actionAwaitingRedirect()` returns a valid slot for `confirmTwoFactor`.
+2. The action continues. `Security::restoreConfirmationState()` only marks that the code step comes back. It shows no secret.
+3. `confirmTwoFactor()` checks the identity confirmation first. If the confirmation is not fresh, the dialog opens, and no secret shows.
+4. After the check, `confirmTwoFactor()` opens the setup dialog again at the code step and stops. The dialog shows the same secret, and the code field is empty. If two-factor authentication is already on, or the secret is gone, no dialog opens.
+5. The person types a new code, and `confirmTwoFactor()` runs again with it.
+
+The return uses the slot. So a reload of the page after the return disables the unfinished setup. An expired slot, or a slot for another action or page, also disables it. If the person returns with no new confirmation, `ensureIdentityConfirmed()` forgets the slot. After the next confirmation, the Security tab disables the setup.
 
 `ConfirmsIdentityInActions` keeps the name, arguments, and context of each mounted table action, and mounts them again. It does not keep the data of a Filament form. If an action cannot mount again, no action runs.
 

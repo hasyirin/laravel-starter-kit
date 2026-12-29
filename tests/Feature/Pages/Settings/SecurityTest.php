@@ -15,6 +15,7 @@ use App\Livewire\DataTables\Settings\SignInLogDataTable;
 use App\Livewire\Settings\Security;
 use App\Livewire\Settings\TwoFactor\RecoveryCodes;
 use Illuminate\Support\Facades\Hash;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Fixtures\Enums\SsoConfirmationMethod;
@@ -419,33 +420,192 @@ test('disabling two factor runs after a confirmation outside the app in a reques
     expect($user->refresh()->two_factor_secret)->toBeNull();
 });
 
-test('confirming two factor goes to a method outside the app, returns to the Security tab, and runs nothing', function (): void {
-    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+/**
+ * @return array{0: Testable, 1: string}
+ */
+function leaveTwoFactorCodeStepForSso(User $user): array
+{
     config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
     config()->set('system.identity_confirmation.password_unless', []);
     SsoConfirmationMethod::registerRoute();
 
-    $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
-    $component = Livewire::test(Security::class)->call('enable');
-    $code = resolve(Google2FA::class)->getCurrentOtp(decrypt($user->refresh()->two_factor_secret));
-    $this->travel(config()->integer('auth.password_timeout') + 1)->seconds();
-    $component->set('code', $code)->call('confirmTwoFactor');
+    test()->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $component = Livewire::test(Security::class)->call('enable')->call('showVerificationIfNecessary');
+    $secret = decrypt($user->refresh()->two_factor_secret);
+    test()->travel(config()->integer('auth.password_timeout') + 1)->seconds();
+    $component->set('code', resolve(Google2FA::class)->getCurrentOtp($secret))->call('confirmTwoFactor');
 
     $component->dispatch(IdentityConfirmationForm::redirectEvent(), host: $component->instance()->getId(), method: 'sso')
         ->assertRedirect(route('sso.confirm'));
 
-    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
-
     expect(session('url.intended'))->toBe(url($component->snapshot['memo']['path']));
 
+    return [$component, $secret];
+}
+
+test('confirming two factor after a confirmation outside the app opens the code step again for the same secret, with an empty code', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component, $secret] = leaveTwoFactorCodeStepForSso($user);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
     IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    $returned = Livewire::test(Security::class)->assertSet('showingSetupModal', false);
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId());
+
+    $returned->assertHasNoErrors()
+        ->assertSet('showingSetupModal', true)
+        ->assertSet('showingVerificationStep', true)
+        ->assertSet('manualSetupKey', $secret)
+        ->assertSet('code', '')
+        ->assertSet('twoFactorEnabled', false);
+    expect(decrypt($user->refresh()->two_factor_secret))->toBe($secret)
+        ->and($user->hasEnabledTwoFactorAuthentication())->toBeFalse();
+
+    $returned->set('code', resolve(Google2FA::class)->getCurrentOtp($secret))->call('confirmTwoFactor');
+
+    $returned->assertHasNoErrors()->assertSet('twoFactorEnabled', true);
+    expect($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+test('a wrong code after the return from a confirmation outside the app leaves two factor off', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component] = leaveTwoFactorCodeStepForSso($user);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    $returned = Livewire::test(Security::class);
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId());
+
+    $returned->set('code', 'abcdef')->call('confirmTwoFactor');
+
+    $returned->assertHasErrors(['code' => 'The provided two factor authentication code was invalid.'])
+        ->assertSet('twoFactorEnabled', false);
+    expect($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+});
+
+test('the waiting code step keeps no code and no secret in the session', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [, $secret] = leaveTwoFactorCodeStepForSso($user);
+
+    $waiting = session('identity_confirmation.action_awaiting_redirect');
+
+    expect($waiting['action'])->toBe('confirmTwoFactor')
+        ->and($waiting['state'])->toBe([])
+        ->and(serialize(session()->all()))->not->toContain($secret)
+        ->not->toContain(resolve(Google2FA::class)->getCurrentOtp($secret));
+});
+
+test('a reload after the return disables the unfinished two factor setup', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component] = leaveTwoFactorCodeStepForSso($user);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    Livewire::test(Security::class);
+
+    Livewire::test(Security::class)->assertNoJs()->assertSet('showingSetupModal', false);
+
+    expect($user->refresh()->two_factor_secret)->toBeNull();
+});
+
+test('a return without a valid waiting code step disables the unfinished two factor setup', function (Closure $return): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component] = leaveTwoFactorCodeStepForSso($user);
+
+    $return($component->snapshot['memo']['path']);
 
     Livewire::test(Security::class)
         ->assertNoJs()
         ->assertSet('twoFactorEnabled', false)
         ->assertSet('showingSetupModal', false);
-
     expect($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeFalse()
         ->and($user->two_factor_secret)->toBeNull();
+})->with([
+    'an expired waiting step' => function (string $path): void {
+        test()->travel(601)->seconds();
+        SsoConfirmationMethod::returnTo($path);
+        IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    },
+    'another page' => function (): void {
+        SsoConfirmationMethod::returnTo('/another-page');
+        IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    },
+    'a confirmation at the identity provider that failed' => function (string $path): void {
+        SsoConfirmationMethod::returnTo($path);
+        Livewire::test(Security::class)->assertStatus(302)->assertHeader('Location', route('password.confirm'));
+        IdentityConfirmation::record(ConfirmationMethod::Password);
+    },
+]);
+
+test('a return for another waiting action disables the unfinished two factor setup', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    config()->set('system.identity_confirmation.methods', [ConfirmationMethod::class, SsoConfirmationMethod::class]);
+    config()->set('system.identity_confirmation.password_unless', []);
+    SsoConfirmationMethod::registerRoute();
+    $user = User::factory()->create();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $component = Livewire::test(Security::class)->call('enable');
+    $this->travel(config()->integer('auth.password_timeout') + 1)->seconds();
+    $component->call('enable');
+    $component->dispatch(IdentityConfirmationForm::redirectEvent(), host: $component->instance()->getId(), method: 'sso');
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    Livewire::test(Security::class)->assertSet('showingSetupModal', false);
+
+    expect($user->refresh()->two_factor_secret)->toBeNull();
+});
+
+test('a resumed code step whose confirmation is no longer fresh opens the identity confirmation dialog and shows no secret', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component] = leaveTwoFactorCodeStepForSso($user);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    $returned = Livewire::test(Security::class);
+    $this->travel(config()->integer('auth.password_timeout') + 1)->seconds();
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId());
+
+    $returned->assertDispatchedTo(IdentityConfirmationModal::class, 'show', host: $returned->instance()->getId())
+        ->assertSet('showingSetupModal', false)
+        ->assertSet('manualSetupKey', '')
+        ->assertSet('qrCodeSvg', '');
+});
+
+test('a resumed code step opens no dialog when another tab removed the two factor secret', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    $user = User::factory()->create();
+    [$component] = leaveTwoFactorCodeStepForSso($user);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    $returned = Livewire::test(Security::class);
+    $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null])->save();
+
+    $returned->call('resumeConfirmedAction', $returned->instance()->getId());
+
+    $returned->assertHasNoErrors()
+        ->assertSet('showingSetupModal', false)
+        ->assertSet('showingVerificationStep', false);
+});
+
+test('a waiting code step of another user in the same session does not keep the unfinished setup of the signed-in user', function (): void {
+    $this->skipUnlessFeature(Feature::TwoFactorAuthentication);
+    [$component] = leaveTwoFactorCodeStepForSso(User::factory()->create());
+    $other = User::factory()->create();
+    $other->forceFill([
+        'two_factor_secret' => encrypt('other-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code1'])),
+        'two_factor_confirmed_at' => null,
+    ])->save();
+    $this->actingAs($other);
+    SsoConfirmationMethod::returnTo($component->snapshot['memo']['path']);
+    IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+
+    Livewire::test(Security::class)->assertNoJs()->assertSet('showingSetupModal', false);
+
+    expect($other->refresh()->two_factor_secret)->toBeNull();
 });

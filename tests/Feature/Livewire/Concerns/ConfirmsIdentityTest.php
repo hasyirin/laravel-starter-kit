@@ -308,7 +308,16 @@ test('the waiting action does not continue after a method outside the app', func
         ->assertNoJs()
         ->assertSet('actionAwaitingConfirmation', null)
         ->assertSet('ssoActionRuns', 0);
+    expect(session()->has('identity_confirmation.action_awaiting_redirect'))->toBeFalse();
 })->with([
+    'for another user in the same session' => [function (): void {
+        test()->actingAs(User::factory()->create());
+        IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    }],
+    'from a slot without a user' => [function (): void {
+        session()->forget('identity_confirmation.action_awaiting_redirect.user');
+        IdentityConfirmation::record(SsoConfirmationMethod::Sso);
+    }],
     'after more than 10 minutes' => [function (): void {
         test()->travel(601)->seconds();
         IdentityConfirmation::record(SsoConfirmationMethod::Sso);

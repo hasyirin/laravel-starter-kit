@@ -228,3 +228,73 @@ test('a registered passkey closes the dialog and shows in the table without a re
 
     $page->assertNoJavaScriptErrors();
 });
+
+test('an expired identity confirmation on submit opens the identity dialog, and after it the passkey dialog keeps the name and asks the device', function (): void {
+    $this->skipUnlessFeature(Feature::Passkeys);
+    $this->actingAs(User::factory()->create());
+    $page = visitSecurityTabWithFreshPassword();
+
+    expect($page->script(passkeyModalScript(<<<'SCRIPT'
+        await until(() => window.Passkeys);
+        window.Passkeys.isSupported = () => true;
+        window.devicePrompts = 0;
+        navigator.credentials.create = async () => {
+            window.devicePrompts++;
+            const error = new Error('The device refused the passkey.');
+            error.name = 'NotAllowedError';
+
+            throw error;
+        };
+        plusButton().click();
+        await until(opened);
+        typeName('Old laptop');
+
+        return nameField().value;
+        SCRIPT)))->toBe('Old laptop');
+
+    $this->travel(config()->integer('auth.password_timeout') + 1)->seconds();
+
+    $result = $page->script(passkeyModalScript(<<<'SCRIPT'
+        const passwordField = () => document.querySelector('[wire\\:name="auth.identity-confirmation-modal"] [name="password"]');
+        modal().querySelector('[type="submit"]').click();
+
+        if (! await until(() => passwordField()?.checkVisibility() === true)) {
+            return 'the identity dialog did not open';
+        }
+
+        return {
+            error: errorText().checkVisibility(),
+            prompts: window.devicePrompts,
+        };
+        SCRIPT));
+
+    expect($result)->toBe(['error' => false, 'prompts' => 0]);
+
+    $page->type('[wire\:name="auth.identity-confirmation-modal"] [name="password"]', 'password')
+        ->click('[wire\:name="auth.identity-confirmation-modal"] [data-test="confirm-password-button"]');
+
+    $result = $page->script(passkeyModalScript(<<<'SCRIPT'
+        const passwordField = () => document.querySelector('[wire\\:name="auth.identity-confirmation-modal"] [name="password"]');
+
+        if (! await until(() => passwordField()?.checkVisibility() !== true)) {
+            return 'the identity dialog did not close';
+        }
+
+        const name = nameField()?.value;
+        modal().querySelector('[type="submit"]').click();
+
+        if (! await until(() => window.devicePrompts === 1)) {
+            return 'the device was not asked';
+        }
+
+        return {
+            opened: opened(),
+            name,
+            error: errorText().checkVisibility(),
+        };
+        SCRIPT));
+
+    expect($result)->toBe(['opened' => true, 'name' => 'Old laptop', 'error' => false]);
+
+    $page->assertNoJavaScriptErrors();
+});

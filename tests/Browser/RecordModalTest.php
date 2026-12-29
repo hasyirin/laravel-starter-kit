@@ -16,14 +16,14 @@ use Tests\Fixtures\Models\Notebook;
 use Tests\Fixtures\Policies\NotePolicy;
 
 beforeEach(function (): void {
-    Schema::create('notebooks', function (Blueprint $table): void {
+    Schema::create('fixture_notebooks', function (Blueprint $table): void {
         $table->id();
         $table->boolean('accepts_notes')->default(true);
         $table->timestamps();
         $table->softDeletes();
     });
 
-    Schema::create('notes', function (Blueprint $table): void {
+    Schema::create('fixture_notes', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->string('title');

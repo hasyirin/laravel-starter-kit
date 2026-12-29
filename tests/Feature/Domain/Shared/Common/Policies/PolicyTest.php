@@ -19,7 +19,7 @@ use Tests\Fixtures\States\Ticket\InReview;
 use Tests\Fixtures\States\Ticket\Returned;
 
 beforeEach(function (): void {
-    Schema::create('tickets', function (Blueprint $table): void {
+    Schema::create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');

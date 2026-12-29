@@ -20,7 +20,7 @@ use Tests\Fixtures\States\Ticket\InReview;
 use Tests\Fixtures\States\Ticket\Returned;
 
 beforeEach(function (): void {
-    Schema::create('tickets', function (Blueprint $table): void {
+    Schema::create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');
@@ -92,7 +92,7 @@ test('a step that another request saves first shows a toast and reloads the page
     Ticket::retrieved(function () use (&$changed): void {
         if (! $changed) {
             $changed = true;
-            DB::table('tickets')->update(['state' => 'rejected']);
+            DB::table('fixture_tickets')->update(['state' => 'rejected']);
         }
     });
 

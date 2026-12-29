@@ -14,7 +14,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Tests\Fixtures\Models\Crest;
 
 beforeEach(function (): void {
-    Schema::create('crests', function (Blueprint $table): void {
+    Schema::create('fixture_crests', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->timestamps();

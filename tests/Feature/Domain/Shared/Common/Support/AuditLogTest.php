@@ -21,7 +21,7 @@ use Tests\Fixtures\Models\Dossier;
 use Tests\Fixtures\Models\Ticket;
 
 beforeEach(function (): void {
-    Schema::create('charges', function (Blueprint $table): void {
+    Schema::create('fixture_charges', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->nullableMorphs('billable');
@@ -29,7 +29,7 @@ beforeEach(function (): void {
         $table->softDeletesTz();
     });
 
-    Schema::create('dossiers', function (Blueprint $table): void {
+    Schema::create('fixture_dossiers', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->string('code')->nullable();

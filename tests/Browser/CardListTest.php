@@ -11,7 +11,7 @@ use Tests\Fixtures\Livewire\CardListPage;
 use Tests\Fixtures\Models\Note;
 
 beforeEach(function (): void {
-    Schema::create('notes', function (Blueprint $table): void {
+    Schema::create('fixture_notes', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('notebook_id');
         $table->foreignUuid('parcel_id')->nullable();

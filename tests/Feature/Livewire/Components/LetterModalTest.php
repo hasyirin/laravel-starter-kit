@@ -47,7 +47,7 @@ use Tests\Fixtures\Support\PermitYesNoLetter;
 
 beforeEach(function (): void {
     Storage::fake('media');
-    Schema::create('permits', function (Blueprint $table): void {
+    Schema::create('fixture_permits', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->boolean('hidden')->default(false);

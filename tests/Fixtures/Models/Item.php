@@ -6,6 +6,7 @@ namespace Tests\Fixtures\Models;
 
 use App\Domain\Shared\Common\Concerns\Models\InteractsWithSortOrder;
 use App\Domain\Shared\Common\Models\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @property string|null $secret
  * @property int $sort_order
  */
+#[Table(name: 'fixture_items')]
 class Item extends Model
 {
     use InteractsWithSortOrder;

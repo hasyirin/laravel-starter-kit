@@ -29,7 +29,7 @@ class NotebookParcelDataTable extends DataTable
      */
     protected function relationship(): BelongsToMany
     {
-        return $this->notebook->belongsToMany(Parcel::class, 'notebook_parcel')->withPivot('id');
+        return $this->notebook->belongsToMany(Parcel::class, 'fixture_notebook_parcel')->withPivot('id');
     }
 
     /**

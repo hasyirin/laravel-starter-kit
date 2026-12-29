@@ -45,7 +45,7 @@ beforeEach(function (): void {
     Storage::fake('media');
     Pdf::fake();
     $this->seed(PermissionSeeder::class);
-    Schema::create('permits', function (Blueprint $table): void {
+    Schema::create('fixture_permits', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->boolean('hidden')->default(false);
@@ -53,7 +53,7 @@ beforeEach(function (): void {
         $table->timestampsTz();
         $table->softDeletesTz();
     });
-    Schema::create('parcels', function (Blueprint $table): void {
+    Schema::create('fixture_parcels', function (Blueprint $table): void {
         $table->uuid('id')->primary();
         $table->string('label');
         $table->timestamps();
@@ -161,7 +161,7 @@ test('a search that is a valid uuid is not sent as a key, because a letter sourc
 
     $sql = $queries->join("\n");
 
-    expect($sql)->toContain('"parcels"')
+    expect($sql)->toContain('"fixture_parcels"')
         ->and($sql)->not->toContain($uuid);
 });
 

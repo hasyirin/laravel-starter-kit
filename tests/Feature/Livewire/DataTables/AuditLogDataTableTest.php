@@ -21,7 +21,7 @@ use Tests\Fixtures\Models\Notebook;
 
 beforeEach(function (): void {
     Livewire::withoutLazyLoading();
-    Schema::create('dossiers', function (Blueprint $table): void {
+    Schema::create('fixture_dossiers', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->string('code')->nullable();
@@ -127,7 +127,7 @@ test('the changes column shows only the changed field names by default, cut at 6
 });
 
 test('the changes column runs no query by default for a changed field that points to another record', function (): void {
-    Schema::create('notebooks', function (Blueprint $table): void {
+    Schema::create('fixture_notebooks', function (Blueprint $table): void {
         $table->id();
         $table->timestamps();
         $table->softDeletes();

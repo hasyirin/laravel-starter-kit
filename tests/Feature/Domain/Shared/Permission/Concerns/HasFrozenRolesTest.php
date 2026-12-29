@@ -11,7 +11,7 @@ use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Tests\Fixtures\Models\Snapshot;
 
 beforeEach(function (): void {
-    Schema::create('snapshots', function (Blueprint $table): void {
+    Schema::create('fixture_snapshots', function (Blueprint $table): void {
         $table->id();
         $table->timestamps();
         $table->softDeletes();

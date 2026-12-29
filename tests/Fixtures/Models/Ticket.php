@@ -6,6 +6,7 @@ namespace Tests\Fixtures\Models;
 
 use App\Domain\Shared\Common\Models\Model;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Spatie\ModelStates\HasStates;
 use Tests\Fixtures\States\Ticket\TicketState;
 
@@ -16,6 +17,7 @@ use Tests\Fixtures\States\Ticket\TicketState;
  * @property CarbonImmutable|null $approved_at
  * @property TicketState $state
  */
+#[Table(name: 'fixture_tickets')]
 class Ticket extends Model
 {
     use HasStates;

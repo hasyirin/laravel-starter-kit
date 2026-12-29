@@ -18,7 +18,7 @@ use Tests\Fixtures\Support\PermitRestrictedLetter;
 use Tests\Fixtures\Support\PermitSignedLetter;
 
 beforeEach(function (): void {
-    Schema::create('permits', function (Blueprint $table): void {
+    Schema::create('fixture_permits', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->boolean('hidden')->default(false);

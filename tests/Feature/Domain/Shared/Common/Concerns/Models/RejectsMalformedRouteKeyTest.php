@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Fixtures\Models\Item;
 
 beforeEach(function (): void {
-    Schema::create('items', function (Blueprint $table): void {
+    Schema::create('fixture_items', function (Blueprint $table): void {
         $table->id();
         $table->string('group');
         $table->string('name');
@@ -33,7 +33,7 @@ test('a malformed key is not found and runs no query', function (?string $field,
     expect($queries)->toBeEmpty();
 })->with([
     'the route key' => [null],
-    'the key with its table' => ['items.id'],
+    'the key with its table' => ['fixture_items.id'],
 ])->with([
     'letters' => ['abc'],
     'more digits than a bigint holds' => ['99999999999999999999'],

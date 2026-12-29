@@ -23,7 +23,7 @@ use Tests\Fixtures\States\Ticket\Open;
 use Tests\Fixtures\Transitions\LockFirst;
 
 beforeEach(function (): void {
-    Schema::create('tickets', function (Blueprint $table): void {
+    Schema::create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');
@@ -43,7 +43,7 @@ test('a step without its own class saves the new state', function (): void {
     $ticket->state->transitionTo(InReview::class);
 
     expect($ticket->fresh()?->state)->toBeInstanceOf(InReview::class)
-        ->and(DB::table('tickets')->value('state'))->toBe('in_review');
+        ->and(DB::table('fixture_tickets')->value('state'))->toBe('in_review');
 });
 
 test('a transition class saves its other changes with the new state', function (): void {
@@ -89,7 +89,7 @@ test('a step fails when another request changed the state first', function (): v
 
 test('a step fails when another request deleted the record first', function (): void {
     $ticket = Ticket::query()->create(['title' => 'Leak']);
-    DB::table('tickets')->delete();
+    DB::table('fixture_tickets')->delete();
 
     expect(fn (): mixed => $ticket->state->transitionTo(InReview::class))->toThrow(StaleState::class);
 });
@@ -100,7 +100,7 @@ test('a step fails when another request trashed the record first', function (): 
     $entries = Activity::query()->count();
 
     expect(fn (): mixed => $ticket->state->transitionTo(InReview::class))->toThrow(StaleState::class)
-        ->and(DB::table('tickets')->value('state'))->toBe('open')
+        ->and(DB::table('fixture_tickets')->value('state'))->toBe('open')
         ->and(Activity::query()->count())->toBe($entries);
 });
 
@@ -112,7 +112,7 @@ test('a step on a record that was trashed when loaded saves the new state', func
 
     $trashed->state->transitionTo(InReview::class);
 
-    expect(DB::table('tickets')->value('state'))->toBe('in_review');
+    expect(DB::table('fixture_tickets')->value('state'))->toBe('in_review');
 });
 
 test('a failed step leaves the model as it was', function (): void {
@@ -184,7 +184,7 @@ test('a step on a new model saves the model', function (): void {
     $ticket->state->transitionTo(InReview::class);
 
     expect($ticket->exists)->toBeTrue()
-        ->and(DB::table('tickets')->value('state'))->toBe('in_review');
+        ->and(DB::table('fixture_tickets')->value('state'))->toBe('in_review');
 });
 
 test('a step whose save a listener stops throws and sends no event', function (): void {
@@ -196,13 +196,13 @@ test('a step whose save a listener stops throws and sends no event', function ()
     Ticket::saving(fn (): bool => false);
 
     expect(fn (): mixed => $ticket->state->transitionTo(InReview::class))->toThrow(StateNotSaved::class)
-        ->and(DB::table('tickets')->value('state'))->toBe('open')
+        ->and(DB::table('fixture_tickets')->value('state'))->toBe('open')
         ->and($events)->toBe(0);
 });
 
 test('a step runs its transaction on the connection of its model', function (): void {
     config(['database.connections.secondary' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true]]);
-    Schema::connection('secondary')->create('tickets', function (Blueprint $table): void {
+    Schema::connection('secondary')->create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');
@@ -220,7 +220,7 @@ test('a step runs its transaction on the connection of its model', function (): 
     $ticket->state->transitionTo(InReview::class);
 
     expect($connections)->toBe(['secondary'])
-        ->and(DB::connection('secondary')->table('tickets')->value('state'))->toBe('in_review');
+        ->and(DB::connection('secondary')->table('fixture_tickets')->value('state'))->toBe('in_review');
 });
 
 test('the state changed event waits for the transaction to commit', function (): void {
@@ -245,7 +245,7 @@ test('the state changed event waits for the transaction to commit', function ():
 test('a step locks its earlier rows inside the transaction before the record', function (): void {
     $ticket = Ticket::query()->create(['title' => 'Leak']);
     DB::listen(function (QueryExecuted $query): void {
-        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"tickets"')) {
+        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"fixture_tickets"')) {
             LockFirst::$log[] = 'record select';
         }
     });

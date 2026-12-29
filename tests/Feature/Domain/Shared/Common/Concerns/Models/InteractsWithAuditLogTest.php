@@ -12,7 +12,7 @@ use Tests\Fixtures\Models\Ticket;
 use Tests\Fixtures\States\Ticket\InReview;
 
 beforeEach(function (): void {
-    Schema::create('tickets', function (Blueprint $table): void {
+    Schema::create('fixture_tickets', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
         $table->string('state');
@@ -22,7 +22,7 @@ beforeEach(function (): void {
         $table->softDeletes();
     });
 
-    Schema::create('surveys', function (Blueprint $table): void {
+    Schema::create('fixture_surveys', function (Blueprint $table): void {
         $table->id();
         $table->uuid()->unique();
         $table->string('title');
@@ -96,7 +96,7 @@ test('the audit log records a change to a column that the model did not hold, wi
 });
 
 test('the audit log records a change that the database makes to a column that the model held, with its old value', function (): void {
-    Schema::table('tickets', function (Blueprint $table): void {
+    Schema::table('fixture_tickets', function (Blueprint $table): void {
         $table->string('code')->virtualAs('upper(title)');
     });
     Ticket::query()->create(['title' => 'Leak']);

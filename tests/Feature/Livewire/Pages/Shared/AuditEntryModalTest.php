@@ -12,7 +12,7 @@ use Tests\Fixtures\Livewire\PlainAuditEntryModal;
 use Tests\Fixtures\Models\Dossier;
 
 beforeEach(function (): void {
-    Schema::create('dossiers', function (Blueprint $table): void {
+    Schema::create('fixture_dossiers', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
         $table->string('code')->nullable();

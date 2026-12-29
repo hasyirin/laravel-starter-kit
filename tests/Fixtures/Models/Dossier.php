@@ -6,6 +6,7 @@ namespace Tests\Fixtures\Models;
 
 use App\Domain\Shared\Common\Contracts\Models\HasAuditLabels;
 use App\Domain\Shared\Common\Models\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use SensitiveParameter;
 use Tests\Fixtures\Enums\Folder;
 use Tests\Fixtures\Enums\HtmlLabelSignInResult;
@@ -18,6 +19,7 @@ use Tests\Fixtures\Enums\Urgency;
  * @property string $name
  * @property string|null $code
  */
+#[Table(name: 'fixture_dossiers')]
 class Dossier extends Model implements HasAuditLabels
 {
     protected $fillable = [

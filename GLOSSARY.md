@@ -260,7 +260,7 @@ _Malay_: Entri audit
 **Sign-in log**:
 The record of each sign-in, failed sign-in, sign-out, ended session, expired session, and impersonation, with where each one came from.
 _Avoid_: Login log, access log, authentication log
-_Malay_: Log log masuk
+_Malay_: Rekod log masuk
 
 **Sign-in entry**:
 One event in the sign-in log: the user if known, the event, the result, the time, and where it came from.

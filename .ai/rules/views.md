@@ -23,5 +23,5 @@ Show a date or a time as text with `App\Domain\User\Support\Preferences::current
 ## Clean HTML from users before you print it
 Never print HTML that users wrote, such as the value of `<x-editor>`, with `{!! !!}` as it is. A script or an `onclick` attribute in it runs for every reader. Print it through `str($html)->sanitizeHtml()`. It keeps the formatting and removes scripts, event attributes, and `javascript:` links. See `docs/components/editor.md`.
 
-## Send a form with a secret by POST
-Give each form with a secret field `method="POST"`. This includes a form with `wire:submit` or `x-on:submit`, and `<x-card.group form>`. A secret is a password, a two-factor or recovery code, an SMS code, or a token. If the user submits a form before Livewire starts, the browser sends the form by itself. A GET request then puts each named control in the URL. Do not add `@csrf` or an `action` to a Livewire form, because the browser could then run a real action. `tests/Feature/Views/SecretFormsTest.php` checks the kit views.
+## Send a form with a password, a code, or a token by POST
+Give each form with a password, a one-time code, a recovery code, or a token `method="POST"`. This includes a form with `wire:submit` or `x-on:submit`, and `<x-card.group form>`. If the user submits a form before Livewire starts, the browser sends the form by itself. A GET request then puts each named control in the URL. Do not add `@csrf` or an `action` to a Livewire form, because the browser could then run a real action. `tests/Feature/Views/SecretFormsTest.php` checks the kit views.

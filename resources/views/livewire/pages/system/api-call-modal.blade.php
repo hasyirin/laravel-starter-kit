@@ -81,7 +81,7 @@
                 </div>
 
                 @if($apiCall->call_count > 1)
-                    <flux:callout icon="information-circle">
+                    <flux:callout color="blue" icon="information-circle">
                         <flux:callout.text>{{ __('api/api-calls.counted_calls_note', ['count' => $apiCall->call_count]) }}</flux:callout.text>
                     </flux:callout>
                 @endif

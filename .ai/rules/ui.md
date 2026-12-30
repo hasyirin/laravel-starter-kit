@@ -40,6 +40,12 @@ Space every screen with these values. Most come from the defaults of Flux and th
 
 Use another value only when a screen has a reason that you can name. Then give that reason when you hand in the change.
 
+## Let the cards of a card group fold
+In an `<x-card.group>`, set `accordion` on each card that has a heading. Put the submit button in a card of its own at the end, without a heading and without `accordion`. Then the button always shows. Put an error of the whole form in that last card too. Do the same with a total that the user must see before a save. Keep the cards open at first. Fold a card with `:collapsed` only when most users do not need it.
+
+## Let rows reach the edges of their card
+In a card, use `<flux:table bleed>` for a table. Put any other list with row dividers in `<flux:card.bleed>`, and give each row the side padding of the card. Then the dividers reach both edges, and the text stays in line with the heading.
+
 ## Put the behavior of a component in resources/js/components
 Write the Alpine behavior of a component as a function in `resources/js/components/`. Name the file by the path of the component, for example `input/number.js` for `<x-input.number>`. If more than one component or view uses the function, name the file by its job, such as `repeatable-rows.js`. Register it with `Alpine.data()` in `resources/js/app.js`, before `Livewire.start()`.
 
@@ -70,6 +76,9 @@ Follow the method naming rule of `.ai/rules/php.md` in JavaScript too, with the 
 
 ## Put the buttons of a form at the right end
 End a form or a dialog with its buttons. From `sm` up, put the buttons of a form at the right end. Below `sm`, stack them at full width, with the main button last. A card footer does this by itself. In a card footer, put them in `<flux:card.actions>`. Elsewhere, wrap them in `<div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>`. Put the primary or danger button last, after Cancel or Back. A narrow, centered form, such as an auth page or the two-factor setup dialog, uses full-width buttons instead. A card without fields follows the same rule. A button that acts on the whole card goes in the card footer, such as Enable 2FA or Delete account.
+
+## Color a callout by its meaning
+Use `color="blue"` for a callout that is good to know. Use `variant="warning"` when the user must take care, and `variant="danger"` for an error. Do not leave a callout grey.
 
 ## Label a plus button with the record name only
 A plus icon already says "add". So label a button with a plus icon with only the singular name of its record, such as "User" or "Passkey". Do not write "Add", "New", or "Create" in it. This includes `App\Filament\Actions\CreateAction`, which throws when it has no label. A modal heading has no icon, so it keeps `common/records.add`.

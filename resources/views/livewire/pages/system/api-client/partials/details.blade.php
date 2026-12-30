@@ -90,7 +90,7 @@
         @if($form->allows_any_ip_address)
             <flux:callout variant="warning" icon="exclamation-triangle" :heading="__('api/api-clients.any_ip_address_warning')" class="sm:col-span-2" />
         @elseif($form->allowed_ip_addresses === [])
-            <flux:callout icon="information-circle" :heading="__('api/api-clients.no_ip_address_note')" class="sm:col-span-2" />
+            <flux:callout color="blue" icon="information-circle" :heading="__('api/api-clients.no_ip_address_note')" class="sm:col-span-2" />
         @endif
     </x-card>
 

@@ -80,7 +80,7 @@
                     <x-letter.data-fields :fields="$this->letterType->extraFields()" prefix="form.extra" :values="$form->extra" />
                 @endif
 
-                <div class="flex justify-end gap-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                     <flux:button wire:click="preview">{{ __('letters/letters.preview') }}</flux:button>
                     <flux:button type="submit" variant="primary">{{ __('letters/letters.print') }}</flux:button>
                 </div>

@@ -303,6 +303,41 @@ keep their own corners. :nth-child(... of ...) instead of :has(~ ...) keeps a ch
     }
 }
 
+/* Below sm, the footer actions take a row of their own below any text and stack their buttons at the full width, in source
+order. The row gap adds back the hang of the actions, so 8px shows between the text and the first button. These rules are
+outside a layer, so that they win over the flex utilities of flux:card.actions. */
+@variant max-sm {
+    [data-flux-card-footer]:has(> [data-flux-card-actions]) {
+        row-gap: calc(var(--spacing) * 2 + var(--flux-card-hang-y));
+    }
+
+    [data-flux-card-footer] > [data-flux-card-actions] {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        flex-direction: column;
+        align-items: stretch;
+        margin-inline: 0;
+    }
+
+    /* A button in the footer actions or in a form button row fills the width, also inside a wrapper such as modal.close. A
+    button in a dialog, a popover, a group, or an input inside the row keeps its width. In a group, only the buttons with
+    text grow, so a square button stays square. */
+    :is([data-flux-card-footer] > [data-flux-card-actions], [data-form-buttons])
+        [data-flux-button]:not(
+            :is([data-flux-card-actions], [data-form-buttons]) :is(dialog, [popover], [data-flux-button-group], [data-flux-input], [data-flux-input-group]) *
+        ) {
+        width: 100%;
+    }
+
+    :is([data-flux-card-footer] > [data-flux-card-actions], [data-form-buttons])
+        [data-flux-button-group]
+        > [data-flux-button]:not([data-flux-button-square]):not(
+            :is([data-flux-card-actions], [data-form-buttons]) :is(dialog, [popover], [data-flux-input], [data-flux-input-group]) *
+        ) {
+        flex-grow: 1;
+    }
+}
+
 /* The fade has no length until the first click, so the first paint shows the content without it. A length set later would
 replay a fade that started less than 150ms before, so the first click cancels the fade of each panel that still shows. */
 [data-tabs-animate] > [data-tab-panel] {

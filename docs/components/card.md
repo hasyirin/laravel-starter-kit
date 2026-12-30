@@ -57,14 +57,19 @@ The `actions` slot puts buttons at the right end of the header. Use `size="sm"` 
 
 ## Footer
 
-The `footer` slot sits below the body. Put buttons in a `<flux:card.actions>`, so they line up at the right end.
+The `footer` slot sits below the body. Put buttons in a `<flux:card.actions>`, so they line up at the right end. Put the primary button last.
+
+On a screen narrower than `sm`, the buttons in the footer actions stack in a column and fill the width of the footer. They keep the source order, so the primary button is at the bottom. Text before the actions moves above them. A button inside a wrapper, such as a `<form>`, a tooltip, a modal trigger, or a dropdown trigger, also fills the width. A button in a dialog, a popover, or an input keeps its own width. A button group fills the width, and only its buttons with text grow, so a square button stays square. Between text and the first button, the footer shows 8px. From `sm` up, the buttons stay at the right end. The actions in the header do not change. To change the phone layout of the footer actions, add classes with `!`, such as `max-sm:flex-row!`, because the kit rules win over plain classes.
 
 ```blade
-<x-card heading="Profile">
-    <x-input label="Display name" wire:model="form.display_name" />
+<x-card heading="Shipping">
+    <x-input label="Street" wire:model="form.shipping_street" />
 
     <x-slot:footer>
+        <flux:text>Saved 2 minutes ago.</flux:text>
+
         <flux:card.actions>
+            <flux:button variant="subtle">Back</flux:button>
             <flux:button variant="primary">Save</flux:button>
         </flux:card.actions>
     </x-slot:footer>
@@ -205,6 +210,9 @@ The card builds on parts of Flux that the Flux docs do not cover: CSS variables,
 | `--flux-bleed-top-radius` and `--flux-bleed-bottom-radius`               | `app.css`: content that bleeds to the edge where cards in a group meet             | That content keeps round corners at the seam.       |
 | `--flux-card-body-clip-top-radius` and `--flux-card-body-clip-bottom-radius` | `app.css`: the edge of a flush panel where cards in a group meet               | The edge of the panel is cut at the seam.           |
 | `data-flux-card`, `data-flux-card-header`, `data-flux-card-body`, `data-flux-card-footer`, and `data-flux-card-actions` | `app.css` and `card.js`: find a card and its parts | Folding, the folded look, and the group stop working. |
+| `data-flux-button` and `data-flux-button-square`                         | `app.css`: a button in the footer actions fills the width on a phone, and a square button in a group stays square | A button inside a wrapper stays narrow on a phone, or a square button stretches. |
+| `data-flux-button-group`, `data-flux-input`, and `data-flux-input-group`  | `app.css`: buttons in a group or an input keep their width on a phone              | These buttons stretch on a phone.                   |
+| `--flux-card-hang-y`                                                     | `app.css`: the gap between footer text and the footer actions on a phone            | The gap above the first button is not 8px.          |
 | `data-flux-card-body-variant`                                            | `app.css`: inset panels in a group keep their corners                              | Inset panels in a group get square corners.         |
 | `data-flux-error`                                                        | `card.js`: a folded card opens when an error message appears in it                 | Server errors stay hidden in folded cards.          |
 
@@ -212,6 +220,8 @@ The kit also relies on how Flux draws a card:
 
 - A divided card draws its divider as the bottom border of the header. With `divider="inset"`, Flux draws it on the `::after` of the header instead. A folded header removes both.
 - The faint highlight of a card is the `::after` of the card. A group hides it on every card after the first.
+- Flux lays out a header and a footer as a grid of three columns, and puts the actions in the third column. On a phone, the kit spans the footer actions over all columns, in a row of their own.
+- Flux gives the actions a start margin of 1rem, and an end margin that hangs into a band's corner. On a phone, the kit removes both margins from the footer actions. It also turns their flex row into a column.
 - Flux gives the last header of a card less padding below its text. Folded parts stay in the DOM, so the kit copies that padding for a header with no part shown below it. The kit also rounds the bottom corners of that header, which Flux does not.
 
 ## Disabled

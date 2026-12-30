@@ -159,7 +159,7 @@
                                 <x-input wire:model="address" name="address" type="email" case="lower" :label="__('message/messages.resend_to')" required />
                             @endif
 
-                            <div class="flex justify-end gap-2">
+                            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                                 <flux:button type="submit" variant="primary">{{ __('message/messages.resend') }}</flux:button>
                             </div>
                         </form>

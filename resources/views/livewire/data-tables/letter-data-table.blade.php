@@ -10,7 +10,7 @@
 
                 <x-file-upload wire:model="scan" :rules="\App\Livewire\DataTables\LetterDataTable::SCAN_RULES" />
 
-                <div class="flex justify-end gap-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                     <flux:modal.close>
                         <flux:button variant="ghost">{{ __('common/buttons.cancel') }}</flux:button>
                     </flux:modal.close>

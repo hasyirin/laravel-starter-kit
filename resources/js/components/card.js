@@ -35,6 +35,16 @@ function errorText(root) {
         .join('\n');
 }
 
+function submitsCard(action, root) {
+    if (action.origin?.directive?.value !== 'submit') {
+        return false;
+    }
+
+    const form = action.origin.el;
+
+    return form.contains(root) || parts(root).some((part) => part.contains(form));
+}
+
 function hasOpenDialog(root) {
     return parts(root).some((part) => part.querySelector('dialog[open]'));
 }
@@ -57,6 +67,7 @@ function fragmentTarget(root) {
 
 export default function card() {
     let observer;
+    let stopSubmitWatch;
     let fold = 0;
     let errors = '';
 
@@ -90,6 +101,22 @@ export default function card() {
             });
             observer.observe(root, { attributeFilter: ['data-card-collapsed', 'open'], childList: true, characterData: true, subtree: true });
 
+            // A submit that brings back the same error changes no text, so the observer misses it. onRender runs only after
+            // Livewire applied the response, so after a failed or cancelled request the card stays folded.
+            stopSubmitWatch = window.Livewire.interceptMessage(({ message, onSuccess }) => {
+                if (![...message.actions].some((action) => submitsCard(action, root))) {
+                    return;
+                }
+
+                onSuccess(({ onRender }) =>
+                    onRender(() => {
+                        if (!this.cardOpen && errorText(root) !== '') {
+                            this.revealCard();
+                        }
+                    }),
+                );
+            });
+
             root.addEventListener('click', (event) => {
                 const header = event.target.closest('[data-flux-card-header]');
                 const control = event.target.closest(interactive);
@@ -117,6 +144,7 @@ export default function card() {
 
         destroy() {
             observer.disconnect();
+            stopSubmitWatch();
         },
 
         toggleCard() {

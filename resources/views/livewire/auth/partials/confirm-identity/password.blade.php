@@ -1,4 +1,4 @@
-<form wire:submit="confirmPassword" class="flex flex-col gap-6">
+<form method="POST" wire:submit="confirmPassword" class="flex flex-col gap-6">
     <x-input.password
         wire:model="password"
         name="password"

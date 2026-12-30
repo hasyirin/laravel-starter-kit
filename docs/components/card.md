@@ -130,9 +130,12 @@ An accordion card needs a heading to toggle it, and a body or a footer to fold. 
 A folded card opens by itself when something inside needs the user:
 
 - a field that the browser rejects when the user sends the form
-- a new error message from the server
+- a new error message from the server, after any Livewire update
+- an error message after each `wire:submit` of a form around the card or inside it, also when the message is the same as before
 - a modal that opens
 - a match of find in page, or a link to an element inside the card
+
+After an update that is not a submit, such as `wire:model.live` or polling, the card stays folded when its error message is the same. So the user can fold a card with an error and work in another card. After a request that fails or is cancelled, the card also stays folded.
 
 If your own code calls `checkValidity()`, the browser reports a field the same way. So that call also opens a folded card with a field that fails its check.
 

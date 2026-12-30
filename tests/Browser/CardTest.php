@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Tests\Fixtures\Livewire\CardErrorPage;
 use Tests\Fixtures\Livewire\CardFooterPage;
 
 function cardScript(string $body): string
@@ -18,6 +19,8 @@ function cardScript(string $body): string
             .closest('[data-flux-card]')
             .querySelector(':scope > [data-flux-card-footer]');
         const footerButtons = (heading) => [...footer(heading).querySelectorAll('[data-flux-card-actions] button')];
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const errorShown = (heading) => [...card(heading).querySelectorAll('[data-flux-error]')].map((error) => error.textContent.trim()).join('');
         SCRIPT;
 
     return browserScript("{$helpers}\n{$body}");
@@ -76,6 +79,160 @@ test('a folded card opens when the browser rejects a field inside it', function 
 
         return await until(() => opened('Company'));
         SCRIPT)))->toBeTrue();
+});
+
+test('a folded card opens after each submit that leaves an error in it, also when the error is the same', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        const save = () => document.querySelector('[data-test="save"]').click();
+
+        save();
+        await until(() => errorShown('Code') !== '');
+        await frame();
+
+        toggle('Code').click();
+        await until(() => folded('Code'));
+        save();
+        const openedAfterClick = await until(() => opened('Code'));
+
+        toggle('Code').click();
+
+        return openedAfterClick && await until(() => folded('Code'));
+        SCRIPT)))->toBeTrue();
+
+    $page->keys('[data-test="name"]', 'Enter');
+
+    expect($page->script(cardScript("return await until(() => opened('Code'));")))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a submit leaves folded a card without an error and a card outside the submitted form', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        document.querySelector('[data-test="inner-form"]').requestSubmit();
+        await until(() => errorShown('Inner') !== '');
+        await frame();
+
+        toggle('Inner').click();
+        toggle('Name').click();
+        await until(() => folded('Inner') && folded('Name'));
+
+        document.querySelector('[data-test="save"]').click();
+        await until(() => errorShown('Code') !== '');
+        await frame();
+        await tick();
+
+        return folded('Inner') && errorShown('Inner') !== '' && folded('Name');
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a folded card with the same error stays folded after an update that is not a submit', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        document.querySelector('[data-test="save"]').click();
+        await until(() => errorShown('Code') !== '');
+        await frame();
+        toggle('Code').click();
+
+        return await until(() => folded('Code'));
+        SCRIPT)))->toBeTrue();
+
+    $page->type('[data-test="name"]', 'Ada');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        await until(() => document.querySelector('[data-test="state"]').textContent.trim() === 'Ada|0');
+        await frame();
+        await tick();
+
+        return folded('Code') && errorShown('Code') === 'The code field must be 3 characters.';
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a folded card opens for a new error after an update that is not a submit', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        document.querySelector('[data-test="save"]').click();
+        await until(() => errorShown('Code') !== '');
+        await frame();
+        toggle('Code').click();
+        await until(() => folded('Code'));
+
+        document.querySelector('[data-test="check"]').click();
+
+        return await until(() => opened('Code') && errorShown('Code') === 'Check 1 failed.');
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a folded card with an error stays folded after a submit whose request fails', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        const submit = () => document.querySelector('[data-test="inner-form"]').requestSubmit();
+        const realFetch = window.fetch;
+        let failed = false;
+
+        submit();
+        await until(() => errorShown('Inner') !== '');
+        await frame();
+        toggle('Inner').click();
+        await until(() => folded('Inner'));
+
+        window.fetch = () => {
+            window.fetch = realFetch;
+            failed = true;
+
+            return Promise.reject(new TypeError('The network is down.'));
+        };
+        submit();
+        await until(() => failed);
+        await frame();
+        await tick();
+
+        return folded('Inner');
+        SCRIPT)))->toBeTrue();
+});
+
+test('a folded card opens after each submit of a form inside it that leaves an error', function (): void {
+    Route::livewire('/browser/card-error', CardErrorPage::class)->middleware('web');
+
+    $page = visit('/browser/card-error');
+
+    expect($page->script(cardScript(<<<'SCRIPT'
+        const submit = () => document.querySelector('[data-test="inner-form"]').requestSubmit();
+
+        submit();
+        await until(() => errorShown('Inner') !== '');
+        await frame();
+
+        toggle('Inner').click();
+        await until(() => folded('Inner'));
+        submit();
+
+        return await until(() => opened('Inner'));
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
 });
 
 test('a malformed fragment leaves a card with its default fold', function (): void {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Livewire\Components\Option;
+use App\Livewire\Components\OptionGroup;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\HtmlString;
@@ -64,11 +65,56 @@ test('a nested list shows each group with its label, and keeps flat options outs
 test('a group whose options are all hidden is left out', function (): void {
     $document = HTMLDocument::createFromString((string) $this->blade('<x-select label="Time zone" variant="default" :$options />', ['options' => [
         'Asia' => [Option::make('Asia/Kuala_Lumpur')->label('Kuala Lumpur')->hidden()],
+        OptionGroup::make('Africa', [Option::make('Africa/Cairo')->hidden()]),
         'Europe' => ['Europe/London' => 'London'],
     ]]), LIBXML_NOERROR);
 
     expect(array_map(fn (Element $group): string => $group->getAttribute('label'), iterator_to_array($document->querySelectorAll('optgroup'))))->toBe(['Europe']);
 });
+
+test('option groups can share a label or be named like a number, and keep their place among other options', function (string $variant, string $optionSelector, string $groupSelector, string $groupLabel): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-select label="Claim" :$variant :$options />', ['variant' => $variant, 'options' => [
+        2024 => 'No group',
+        OptionGroup::make('Food', ['lunch' => 'Lunch']),
+        'Travel' => ['taxi' => 'Taxi'],
+        'other' => 'Other',
+        OptionGroup::make('Food', [Option::make('dinner')->label('Dinner')]),
+        OptionGroup::make('2024', ['bonus' => 'Bonus']),
+    ]]), LIBXML_NOERROR);
+
+    expect(array_map(fn (Element $option): array => [$option->closest($groupSelector)?->getAttribute($groupLabel), $option->getAttribute('value')], iterator_to_array($document->querySelectorAll($optionSelector))))
+        ->toBe([[null, '2024'], ['Food', 'lunch'], ['Travel', 'taxi'], [null, 'other'], ['Food', 'dinner'], ['2024', 'bonus']])
+        ->and($document->querySelectorAll($groupSelector))->toHaveCount(4);
+})->with([
+    'a listbox' => ['listbox', 'ui-option[value]', '[data-flux-option-group]', 'aria-label'],
+    'a native select' => ['default', 'select[data-input-control] option[value]', 'optgroup', 'label'],
+]);
+
+test('the label of an option group is escaped', function (string $variant, string $groupSelector, string $groupLabel): void {
+    $label = '"><script>alert(1)</script> Fish & chips';
+
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-select label="Menu" :$variant :$options />', ['variant' => $variant, 'options' => [
+        OptionGroup::make($label, ['cod' => 'Cod']),
+    ]]), LIBXML_NOERROR);
+
+    expect($document->querySelector($groupSelector)?->getAttribute($groupLabel))->toBe($label)
+        ->and($document->querySelector('script'))->toBeNull();
+})->with([
+    'a listbox' => ['listbox', '[data-flux-option-group]', 'aria-label'],
+    'a native select' => ['default', 'optgroup', 'label'],
+]);
+
+test('a default finds its option in each of two groups with one label', function (string $default, string $label): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-select label="Claim" :$options :$default />', ['default' => $default, 'options' => [
+        OptionGroup::make('Food', ['lunch' => 'Lunch']),
+        OptionGroup::make('Food', ['dinner' => 'Dinner']),
+    ]]), LIBXML_NOERROR);
+
+    expect(trim($document->querySelector('ui-checkbox + [data-flux-label]')?->textContent ?? ''))->toBe("Use the default: {$label}");
+})->with([
+    'the first group' => ['lunch', 'Lunch'],
+    'the second group' => ['dinner', 'Dinner'],
+]);
 
 test('search-model needs the listbox', function (string $variant): void {
     expect(fn () => $this->blade("<x-select label=\"User\" variant=\"{$variant}\" search-model=\"search\" />"))->toThrow(ViewException::class, 'search-model needs the listbox variant');

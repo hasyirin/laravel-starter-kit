@@ -31,9 +31,11 @@
     }
 
     $sections = collect($options)
-        ->map(fn (mixed $option, int|string $key): array => is_iterable($option)
-            ? ['label' => (string) $key, 'options' => \App\Livewire\Components\Option::collect($option)]
-            : ['label' => null, 'options' => \App\Livewire\Components\Option::collect([$key => $option])])
+        ->map(fn (mixed $option, int|string $key): array => match (true) {
+            $option instanceof \App\Livewire\Components\OptionGroup => ['label' => $option->label(), 'options' => $option->options()],
+            is_iterable($option) => ['label' => (string) $key, 'options' => \App\Livewire\Components\Option::collect($option)],
+            default => ['label' => null, 'options' => \App\Livewire\Components\Option::collect([$key => $option])],
+        })
         ->reject(fn (array $section): bool => $section['options']->isEmpty());
     $options = $sections->pluck('options')->collapse();
     $searchable = $searchModel !== null || ($searchable ?? $variant === 'listbox');

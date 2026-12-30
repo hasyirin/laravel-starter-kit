@@ -1,5 +1,5 @@
 <div>
-    <x-card body="divided">
+    <x-card>
         <x-slot:heading level="2">
             {{ __('user/settings.delete_account.heading') }}
         </x-slot:heading>

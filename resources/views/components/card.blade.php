@@ -4,6 +4,7 @@
     'subheading' => null,
     'actions' => null,
     'footer' => null,
+    'body' => 'divided',
     'bodyClass' => null,
     'accordion' => false,
     'collapsed' => false,
@@ -49,7 +50,7 @@
     }
 @endphp
 
-<flux:card :attributes="$cardAttributes">
+<flux:card :$body :attributes="$cardAttributes">
     @if($hasHeading || $hasSubheading || $hasActions)
         <flux:card.header :class="$accordion ? 'group/card-header cursor-pointer' : null">
             @if($hasHeading)

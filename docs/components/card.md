@@ -11,10 +11,22 @@
 All `<flux:card>` props work on the card: `variant`, `body`, `divider`, `size`, and `highlight`.
 
 ```blade
-<x-card heading="Profile" variant="muted" body="divided" size="sm">
+<x-card heading="Profile" variant="muted" size="sm">
     <x-input label="Display name" wire:model="form.display_name" />
 </x-card>
 ```
+
+## Body
+
+The card is divided by default: lines split the header, the body, and the footer. The kit passes `body="divided"` to the Flux card, while Flux itself defaults to `seamless`. Pass `body="seamless"` for a card without lines, such as a bar that is not a section. All other body styles of the Flux card also work, such as `separated`, `inset`, and `flush`.
+
+```blade
+<x-card heading="Profile" body="seamless">
+    <x-input label="Display name" wire:model="form.display_name" />
+</x-card>
+```
+
+A divided card with only a body looks the same as a seamless one in the `default` and `filled` variants. In the `muted`, `soft`, and `outline` variants, a divided card is white, so pass `body="seamless"` to keep the fill of the variant. A divided card with `class` padding, such as `p-2!`, adds that padding around the padded body. Pass `body="seamless"` to such a card, so that the class sets the whole padding.
 
 ## Heading and Subheading
 
@@ -91,10 +103,10 @@ The `footer` slot sits below the body. Put buttons in a `<flux:card.actions>`, s
 </x-card>
 ```
 
-The fold works with every `body` style of the Flux card. With `body="divided"`, lines split the header, the body, and the footer.
+The fold works with every `body` style of the Flux card, such as `body="seamless"`.
 
 ```blade
-<x-card heading="Billing" accordion body="divided" body-class="grid gap-6 sm:grid-cols-2">
+<x-card heading="Billing" accordion body="seamless" body-class="grid gap-6 sm:grid-cols-2">
     <x-input label="Company" wire:model="form.billing_company" />
     <x-input label="Tax number" wire:model="form.tax_number" />
 
@@ -228,9 +240,10 @@ In a Livewire component with `App\Livewire\Concerns\CanBeDisabled`, pass `$disab
 | `subheading`      |         | Text under the heading. It is also a slot.                                                  |
 | `accordion`       | `false` | Lets the user fold the body and the footer. Without a heading or a part to fold, the card stays plain. |
 | `collapsed`       | `false` | Folds an accordion card in the HTML from the server. The card follows when the value changes. |
+| `body`            | `divided` | The body style of the Flux card. `seamless` removes the lines. See [Body](#body).      |
 | `body-class`      |         | Classes for the body.                                                                       |
 | `disabled`        | `false` | Disables every kit input inside the card. See [Disabled](#disabled).                        |
-| Flux card props   |         | `variant`, `body`, `divider`, `size`, and `highlight`. See the [Flux card](https://fluxui.dev/components/card). |
+| Flux card props   |         | `variant`, `divider`, `size`, and `highlight`. See the [Flux card](https://fluxui.dev/components/card). |
 
 ### Slots
 

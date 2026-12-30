@@ -1,7 +1,7 @@
 @php($disabled ??= false)
 
 <x-card.group form wire:submit="save" :$disabled>
-    <x-card accordion body="divided" body-class="grid gap-6 sm:grid-cols-2">
+    <x-card accordion body-class="grid gap-6 sm:grid-cols-2">
         <x-slot:heading level="2">
             {{ __('geography/countries.details') }}
         </x-slot:heading>
@@ -21,7 +21,7 @@
         <x-input wire:model="form.alpha_2" :label="__('common/inputs.alpha_2')" maxlength="2" autocomplete="off" />
     </x-card>
 
-    <x-card body="divided">
+    <x-card>
         <x-slot:footer>
             <flux:card.actions>
                 <flux:button :href="route('internal.controls.geography.index', ['tab' => 'countries'])" variant="subtle" wire:navigate>

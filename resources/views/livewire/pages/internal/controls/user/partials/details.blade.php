@@ -4,7 +4,7 @@
 @php($disabled ??= false)
 
 <x-card.group form wire:submit="save" :$disabled>
-    <x-card accordion body="divided" body-class="grid gap-6 sm:grid-cols-2">
+    <x-card accordion body-class="grid gap-6 sm:grid-cols-2">
         <x-slot:heading level="2">
             {{ __('user/users.user_information') }}
         </x-slot:heading>
@@ -89,7 +89,7 @@
         @endisset
     </x-card>
 
-    <x-card accordion body="divided" body-class="grid gap-6 sm:grid-cols-2">
+    <x-card accordion body-class="grid gap-6 sm:grid-cols-2">
         <x-slot:heading level="2">
             {{ __('user/users.placement') }}
         </x-slot:heading>
@@ -124,7 +124,7 @@
         />
     </x-card>
 
-    <x-card accordion body="divided" :collapsed="isset($user)">
+    <x-card accordion :collapsed="isset($user)">
         <x-slot:heading level="2">
             {{ __('user/users.roles') }}
         </x-slot:heading>
@@ -141,7 +141,7 @@
         @endif
     </x-card>
 
-    <x-card accordion body="divided" :collapsed="isset($user)">
+    <x-card accordion :collapsed="isset($user)">
         <x-slot:heading level="2">
             {{ __('user/users.permissions.heading') }}
         </x-slot:heading>
@@ -149,7 +149,7 @@
         @include('livewire.pages.internal.controls.partials.permission-tree')
     </x-card>
 
-    <x-card body="divided">
+    <x-card>
         <x-slot:footer>
             <flux:card.actions>
                 <flux:button :href="$back" variant="subtle" wire:navigate>{{ __('common/buttons.back') }}</flux:button>

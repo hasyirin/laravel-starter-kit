@@ -18,7 +18,7 @@ The kit adds these to Flux:
 
 - A home icon first, which links to the home page of the current area. See Home, below.
 - A trail with more than 4 items folds into a dropdown.
-- A long trail wraps to the next line on a small screen.
+- A long trail wraps to the next line on a small screen. A long label without spaces, such as an email address, breaks inside the page.
 
 ## Conditional Items
 

@@ -14,7 +14,7 @@
 
 @if($currentItem !== null)
     <nav aria-label="{{ __('navigation.breadcrumbs.label') }}" {{ $attributes }}>
-        <flux:breadcrumbs class="flex-wrap">
+        <flux:breadcrumbs class="flex-wrap wrap-anywhere">
             @if($home !== null)
                 <flux:breadcrumbs.item icon="home" :href="$home" wire:navigate aria-label="{{ __('navigation.breadcrumbs.home') }}" />
             @endif

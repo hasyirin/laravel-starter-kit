@@ -17,7 +17,7 @@
         @endif
 
         @if($this->covered)
-            <form wire:submit="confirm" class="flex flex-col gap-6">
+            <form method="POST" wire:submit="confirm" class="flex flex-col gap-6">
                 <x-field name="code">
                     <flux:otp name="code" wire:model="code" length="6" :aria-label="__('common/inputs.sms_code')" class="mx-auto" data-input-control />
                 </x-field>

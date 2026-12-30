@@ -15,6 +15,8 @@ function visitSecurityTabWithFreshPassword(): PendingAwaitablePage
     $page = visit(route('settings', ['tab' => 'security'], absolute: false))
         ->withUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
 
+    expect($page->script(browserScript("return await until(() => location.pathname === '/user/confirm-password' && window.Livewire?.all().length > 0);")))->toBeTrue();
+
     $page->type('[name="password"]', 'password')
         ->click('[data-test="confirm-password-button"]');
 
@@ -64,7 +66,7 @@ test('a click on the Security tab asks for identity confirmation, and a confirma
 
     $page->click('[data-tab="security"]');
 
-    expect($page->script(browserScript("return await until(() => location.pathname === '/user/confirm-password');")))->toBeTrue();
+    expect($page->script(browserScript("return await until(() => location.pathname === '/user/confirm-password' && window.Livewire?.all().length > 0);")))->toBeTrue();
 
     $page->type('[name="password"]', 'password')
         ->click('[data-test="confirm-password-button"]');

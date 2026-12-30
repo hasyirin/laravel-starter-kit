@@ -1,4 +1,4 @@
-<form wire:submit="confirmCode" class="flex flex-col gap-6">
+<form method="POST" wire:submit="confirmCode" class="flex flex-col gap-6">
     <div @if($autofocus ?? false) x-data x-init="$nextTick(() => $el.querySelector('input')?.focus())" @endif>
         <x-field name="code" :label="__('auth/confirm-identity.two_factor.label')" required>
             @if($switchable ?? false)

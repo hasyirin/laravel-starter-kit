@@ -22,7 +22,7 @@
                     </x-textarea>
                 </div>
 
-                <div class="flex justify-end gap-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                     <flux:modal.close>
                         <flux:button variant="primary">{{ __('common/buttons.close') }}</flux:button>
                     </flux:modal.close>
@@ -46,7 +46,7 @@
 
                 <flux:error name="form.tokens" />
 
-                <div class="flex justify-end gap-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                     <flux:modal.close>
                         <flux:button variant="ghost">{{ __('common/buttons.cancel') }}</flux:button>
                     </flux:modal.close>

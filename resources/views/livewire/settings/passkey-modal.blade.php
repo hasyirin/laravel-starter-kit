@@ -11,7 +11,7 @@
 
                     <p x-show="error" x-text="error" x-cloak class="text-sm text-red-600 dark:text-red-400"></p>
 
-                    <div class="flex justify-end gap-2">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:justify-end" data-form-buttons>
                         <flux:modal.close>
                             <flux:button variant="ghost">{{ __('common/buttons.cancel') }}</flux:button>
                         </flux:modal.close>

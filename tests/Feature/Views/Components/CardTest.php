@@ -76,6 +76,18 @@ test('the Flux card props reach the card', function (): void {
     expect([$card?->getAttribute('data-flux-card-variant'), $card?->getAttribute('data-flux-card-body-variant'), $card?->getAttribute('data-flux-card-size')])->toBe(['muted', 'divided', 'sm']);
 });
 
+test('a card is divided by default', function (): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-card heading="Profile">Content</x-card>'), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-flux-card]')?->getAttribute('data-flux-card-body-variant'))->toBe('divided');
+});
+
+test('body sets another Flux body variant', function (string $body): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-card heading="Profile" :$body>Content</x-card>', ['body' => $body]), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-flux-card]')?->getAttribute('data-flux-card-body-variant'))->toBe($body);
+})->with(['seamless', 'separated', 'inset', 'flush']);
+
 test('a card without accordion has no fold behavior and no toggle', function (): void {
     $document = HTMLDocument::createFromString((string) $this->blade('<x-card heading="Profile">Content<x-slot:footer>Saved.</x-slot:footer></x-card>'), LIBXML_NOERROR);
 

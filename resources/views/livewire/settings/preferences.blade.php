@@ -2,7 +2,7 @@
 
 <div class="space-y-6">
     <form wire:submit="save">
-        <x-card body="divided" body-class="grid gap-6 sm:grid-cols-2">
+        <x-card body-class="grid gap-6 sm:grid-cols-2">
             <x-slot:heading level="2">
                 {{ __('user/settings.preferences.heading') }}
             </x-slot:heading>
@@ -29,7 +29,7 @@
         </x-card>
     </form>
 
-    <x-card body="divided">
+    <x-card>
         <x-slot:heading level="2">
             {{ __('user/settings.appearance.heading') }}
         </x-slot:heading>

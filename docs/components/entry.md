@@ -37,7 +37,7 @@ Put entries in the same grid as the inputs of a form. Each entry takes one cell.
 To keep read-only values apart from the inputs of a form, put them in the footer of a divided [card](card.md). The card draws a line above the footer. Wrap the entries in one grid element, because Flux puts each child of a footer in its middle column.
 
 ```blade
-<x-card heading="Details" body="divided" body-class="grid gap-6 sm:grid-cols-2">
+<x-card heading="Details" body-class="grid gap-6 sm:grid-cols-2">
     <x-input label="Name" wire:model="form.name" />
 
     <x-slot:footer>

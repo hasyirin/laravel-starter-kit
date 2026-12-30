@@ -26,6 +26,7 @@ test('a strip puts the segmented bar in a strip card', function (): void {
     $strip = $document->querySelector('[data-tabs-strip] > [data-flux-card]');
 
     expect($strip)->not->toBeNull()
+        ->and($strip?->getAttribute('data-flux-card-body-variant'))->toBe('seamless')
         ->and($strip?->classList->contains('rounded-b-none'))->toBeTrue()
         ->and($strip?->classList->contains('border-b-0'))->toBeTrue()
         ->and($strip?->classList->contains('p-2!'))->toBeTrue()

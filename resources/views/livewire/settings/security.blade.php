@@ -4,7 +4,7 @@
 <div>
     <div class="space-y-6">
         <form method="POST" wire:submit="updatePassword">
-            <x-card body="divided" body-class="grid gap-6 sm:grid-cols-2">
+            <x-card body-class="grid gap-6 sm:grid-cols-2">
                 <x-slot:heading level="2">
                     {{ __('user/settings.password.heading') }}
                 </x-slot:heading>
@@ -36,7 +36,7 @@
         </form>
 
         @if(Feature::TwoFactorAuthentication->enabled())
-            <x-card body="divided">
+            <x-card>
                 <x-slot:heading level="2">
                     {{ __('user/settings.two_factor.heading') }}
                 </x-slot:heading>

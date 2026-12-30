@@ -64,6 +64,33 @@ it('chains optional and label without changing the original field', function ():
         ->and($changed->label)->toBe('Title');
 });
 
+it('keeps the description through optional and label in any order', function (Field $field): void {
+    expect($field->description)->toBe('As on the MyKad.')
+        ->and($field->label)->toBe('Full name')
+        ->and($field->isOptional)->toBeTrue();
+})->with([
+    'description first' => [Field::text('name')->description('As on the MyKad.')->optional()->label('Full name')],
+    'description last' => [Field::text('name')->label('Full name')->optional()->description('As on the MyKad.')],
+    'description between' => [Field::text('name')->optional()->description('As on the MyKad.')->label('Full name')],
+]);
+
+it('adds a description without changing the original field', function (): void {
+    $field = Field::text('title');
+    $changed = $field->description('Keep it short.');
+
+    expect($field->description)->toBeNull()
+        ->and($changed->description)->toBe('Keep it short.');
+});
+
+it('names a described field only by its label', function (): void {
+    $fields = [Field::text('ref')->label('Reference No')->description('From the form.')];
+
+    $errors = Validator::make([], Field::rules($fields), [], Field::attributes($fields))->errors();
+
+    expect(Field::attributes($fields))->toBe(['ref' => 'reference No'])
+        ->and($errors->first('ref'))->toBe('The reference No field is required.');
+});
+
 it('gives group, list and table rules with dot keys', function (): void {
     $rules = Field::rules(groupFields());
 

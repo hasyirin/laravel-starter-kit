@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Letter\Support\Field;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Dom\Node;
 
 function renderDataFields(array $fields, array $values = [], array $locked = []): HTMLDocument
 {
@@ -45,6 +46,68 @@ test('a label comes from the field, or from its name', function (): void {
     $document = renderDataFields([Field::text('applicant_name'), Field::text('title')->label('Subject line')]);
 
     expect($document->body->textContent)->toContain('Applicant Name')->toContain('Subject line');
+});
+
+dataset('field types', [
+    'text' => [Field::text('f'), 'input[wire\:model="form.data.f"]'],
+    'lines' => [Field::lines('f'), 'textarea[wire\:model="form.data.f"]'],
+    'date' => [Field::date('f'), 'ui-date-picker'],
+    'number' => [Field::number('f'), 'input[data-input-control]'],
+    'yes no' => [Field::yesNo('f'), 'ui-switch'],
+    'choice' => [Field::choice('f', ['a' => 'A']), '[wire\:model="form.data.f"]'],
+    'image' => [Field::image('f'), 'ui-file-upload'],
+    'list' => [Field::list('f'), '[data-list-add]'],
+    'table' => [Field::table('f', [Field::text('c')]), '[data-row-add]'],
+    'group' => [Field::group('f', 'Group', [Field::text('c')]), 'ui-switch'],
+]);
+
+test('each field type shows its description under its label', function (Field $field): void {
+    $document = renderDataFields([$field->description('Help for this field.')]);
+    $description = $document->querySelector('[data-flux-description]');
+
+    expect(trim((string) $description?->textContent))->toBe('Help for this field.')
+        ->and($description?->closest('[data-flux-field]')?->querySelector('[data-flux-label]'))->not->toBeNull();
+})->with('field types');
+
+test('the description of a field stands between its label and its input', function (Field $field, string $selector): void {
+    $document = renderDataFields([$field->description('Help for this field.')]);
+    $label = $document->querySelector('[data-flux-label]');
+    $description = $document->querySelector('[data-flux-description]');
+    $input = $document->querySelector($selector);
+
+    expect($label->compareDocumentPosition($description) & Node::DOCUMENT_POSITION_FOLLOWING)->toBeTruthy()
+        ->and($description->compareDocumentPosition($input) & Node::DOCUMENT_POSITION_FOLLOWING)->toBeTruthy();
+})->with([
+    'text' => [Field::text('f'), 'input[wire\:model="form.data.f"]'],
+    'lines' => [Field::lines('f'), 'textarea[wire\:model="form.data.f"]'],
+    'date' => [Field::date('f'), 'ui-date-picker'],
+    'number' => [Field::number('f'), 'input[data-input-control]'],
+    'choice' => [Field::choice('f', ['a' => 'A']), '[wire\:model="form.data.f"]'],
+    'image' => [Field::image('f'), 'ui-file-upload'],
+    'list' => [Field::list('f'), '[data-list-add]'],
+    'table' => [Field::table('f', [Field::text('c')]), '[data-row-add]'],
+]);
+
+test('a field without a description prints no description element', function (Field $field): void {
+    $document = renderDataFields([$field]);
+
+    expect($document->querySelector('[data-flux-description]'))->toBeNull();
+})->with('field types');
+
+test('a described table column shows its description in each row', function (): void {
+    $document = renderDataFields(
+        [Field::table('lines', [Field::text('item')->description('One item.')])],
+        ['lines' => [['item' => 'Pen'], ['item' => 'Ink']]],
+    );
+
+    expect($document->querySelectorAll('[data-flux-description]'))->toHaveCount(2);
+});
+
+test('an optional field with a description shows the text and no required mark', function (): void {
+    $document = renderDataFields([Field::text('note')->optional()->description('Leave it empty if none.')]);
+
+    expect($document->body->textContent)->toContain('Leave it empty if none.')
+        ->and($document->querySelector('[data-input-label] > span[aria-hidden="true"]'))->toBeNull();
 });
 
 test('an optional field is not marked required', function (): void {

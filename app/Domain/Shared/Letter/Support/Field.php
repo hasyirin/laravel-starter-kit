@@ -31,6 +31,7 @@ final readonly class Field
         public array $options = [],
         public array $children = [],
         public bool $isOptional = false,
+        public ?string $description = null,
     ) {}
 
     public static function text(string $name): self
@@ -112,6 +113,7 @@ final readonly class Field
             options: $this->options,
             children: $this->children,
             isOptional: true,
+            description: $this->description,
         );
     }
 
@@ -124,6 +126,20 @@ final readonly class Field
             options: $this->options,
             children: $this->children,
             isOptional: $this->isOptional,
+            description: $this->description,
+        );
+    }
+
+    public function description(string $description): static
+    {
+        return new self(
+            name: $this->name,
+            type: $this->type,
+            label: $this->label,
+            options: $this->options,
+            children: $this->children,
+            isOptional: $this->isOptional,
+            description: $description,
         );
     }
 

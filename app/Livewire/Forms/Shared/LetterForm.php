@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Livewire\Forms\Shared;
 
 use App\Domain\Shared\Letter\Actions\Letter\SaveLetter;
+use App\Domain\Shared\Letter\Enums\FieldType;
 use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
+use App\Domain\Shared\Letter\Support\Field;
+use App\Domain\Shared\Letter\Support\LetterData;
 use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\LetterTypes;
 use App\Domain\Shared\Letter\Support\PrintDetails;
@@ -104,12 +107,8 @@ class LetterForm extends Form
      */
     public function types(): array
     {
-        $printer = $this->printer();
-        $new = ! $this->letter->exists;
-
         return collect(LetterTypes::forSource($this->source))
-            ->filter(fn (LetterType $type): bool => $type->allowedFor($printer))
-            ->filter(fn (LetterType $type, string $key): bool => ! $new || ($type->creatableByHand() && $this->can('create', $this->newLetter($key))))
+            ->filter(fn (LetterType $type, string $key): bool => $this->offers($type, $key))
             ->all();
     }
 
@@ -123,7 +122,11 @@ class LetterForm extends Form
 
     public function chooseType(): void
     {
-        $this->extra = $this->formValues($this->letterType()?->extraFields() ?? [], []);
+        if ($this->letter->exists) {
+            return;
+        }
+
+        $this->extra = $this->savedExtra();
         $this->signer_id = null;
         $this->with_letterhead = false;
         $this->computer_signed = false;
@@ -168,6 +171,19 @@ class LetterForm extends Form
         $types = array_keys($this->types());
 
         return count($types) === 1 ? $types[0] : '';
+    }
+
+    private function offers(LetterType $type, string $key): bool
+    {
+        if (! $type->allowedFor($this->printer())) {
+            return false;
+        }
+
+        if ($this->letter->exists) {
+            return true;
+        }
+
+        return $type->creatableByHand() && $this->can('create', $this->newLetter($key));
     }
 
     private function offered(LetterType $type, string $part): bool
@@ -225,9 +241,56 @@ class LetterForm extends Form
      */
     private function savedExtra(): array
     {
-        $values = $this->letter->exists ? $this->letter->extra : [];
+        $type = $this->letterType();
 
-        return $this->formValues($this->letterType()?->extraFields() ?? [], $values);
+        if (! $type instanceof LetterType) {
+            return [];
+        }
+
+        if ($this->letter->exists) {
+            return $this->formValues($type->extraFields(), $this->letter->extra);
+        }
+
+        if (! $this->source instanceof ($type->source()) || ! $this->offers($type, $this->type)) {
+            return $this->formValues($type->extraFields(), []);
+        }
+
+        return $this->formValues($type->extraFields(), $this->defaultExtra($type));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function defaultExtra(LetterType $type): array
+    {
+        $defaults = $type->extraDefaults($this->source, $this->printer());
+
+        $given = array_values(collect($type->extraFields())
+            ->filter(fn (Field $field): bool => array_key_exists($field->name, $defaults))
+            ->all());
+
+        return LetterData::from($given, $this->withoutImages($given, $defaults))->toArray();
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<array-key, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function withoutImages(array $fields, array $values): array
+    {
+        return collect($fields)
+            ->reject(fn (Field $field): bool => $field->type === FieldType::Image)
+            ->mapWithKeys(function (Field $field) use ($values): array {
+                $value = $values[$field->name] ?? null;
+
+                if ($field->type === FieldType::Group && is_array($value)) {
+                    return [$field->name => $this->withoutImages($field->children, $value)];
+                }
+
+                return [$field->name => $value];
+            })
+            ->all();
     }
 
     /**

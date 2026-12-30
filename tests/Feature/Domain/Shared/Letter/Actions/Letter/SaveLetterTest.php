@@ -38,6 +38,7 @@ use Tests\Fixtures\Support\RecordingNoticeLetter;
 use Tests\Fixtures\Support\RestrictedNoticeLetter;
 use Tests\Fixtures\Support\SignedNoticeLetter;
 use Tests\Fixtures\Support\SilentNoticeLetter;
+use Tests\Fixtures\Support\TableNoticeLetter;
 
 beforeEach(function (): void {
     Storage::fake('media');
@@ -52,6 +53,7 @@ beforeEach(function (): void {
         'labelled' => LabelledFieldsNoticeLetter::class,
         'recording' => RecordingNoticeLetter::class,
         'action_only' => ActionOnlyNoticeLetter::class,
+        'table' => TableNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create();
     $this->printer = User::factory()->create();
@@ -593,4 +595,24 @@ test('a changed override number does not call the numbered hook again', function
     expect($type->calls)->toHaveCount(1)
         ->and($type->calls[0]['reference'])->toBe('N/7')
         ->and($letter->fresh()?->reference_number)->toBe('N/8');
+});
+
+test('a save stores the table rows in the order of the input, also in a table inside a group', function (): void {
+    $extra = [
+        'lines' => [['detail' => ['note' => 'First']], ['detail' => null]],
+        'box' => ['rows' => [['detail' => ['note' => 'First']], ['detail' => null]]],
+    ];
+
+    $letter = saveLetter('table', details(), $extra);
+
+    expect($letter->refresh()->extra)->toBe($extra)
+        ->and(json_decode((string) $letter->getRawOriginal('extra'), true, flags: JSON_THROW_ON_ERROR))->toBe($extra);
+});
+
+test('an error in a table row names the index of the input row', function (): void {
+    $extra = ['lines' => [['detail' => ['note' => 'First']], ['detail' => ['note' => str_repeat('a', 300)]]], 'box' => null];
+
+    expect(fn (): Letter => saveLetter('table', details(), $extra))->toThrow(function (ValidationException $exception): void {
+        expect(array_keys($exception->errors()))->toBe(['lines.1.detail.note']);
+    });
 });

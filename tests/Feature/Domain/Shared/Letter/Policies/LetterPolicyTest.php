@@ -13,6 +13,7 @@ use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\PermitActionOnlyLetter;
+use Tests\Fixtures\Support\PermitDefaultsLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
 use Tests\Fixtures\Support\PermitRestrictedLetter;
@@ -178,4 +179,39 @@ test('create without a type skips letter types that users cannot create by hand'
     config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class, 'permit' => PermitLetter::class]]);
 
     expect($this->user->can('create', $permit->letters()->make()))->toBeTrue();
+});
+
+test('create passes for a type that locks a required extra field only when its default fills the field', function (bool $withRemark): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind($withRemark);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBe($withRemark)
+        ->and($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBe($withRemark);
+})->with(['with a default' => true, 'with an empty default' => false]);
+
+test('create computes the extra defaults only for a type that locks a required extra field', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind(locked: ['note']);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeTrue()
+        ->and($type->calls)->toBe(0);
+});
+
+test('create refuses a type that locks the whole extra part when a required extra field has no default', function (bool $withRemark): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind($withRemark, locked: ['extra']);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBe($withRemark);
+})->with(['with a default' => true, 'with an empty default' => false]);
+
+test('create does not compute the extra defaults when the source refuses the letter', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind();
+    $permit = Permit::query()->create(['name' => 'Locked', 'locked' => true]);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeFalse()
+        ->and($type->calls)->toBe(0);
 });

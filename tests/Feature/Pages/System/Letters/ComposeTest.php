@@ -40,6 +40,7 @@ use Tests\Fixtures\Support\PermitManualLetter;
 use Tests\Fixtures\Support\PermitManualSignedLetter;
 use Tests\Fixtures\Support\PermitNoCopiesLetter;
 use Tests\Fixtures\Support\PermitSignedLetter;
+use Tests\Fixtures\Support\PermitTableManualLetter;
 
 beforeEach(function (): void {
     config(['system.locale' => 'en-MY']);
@@ -176,6 +177,28 @@ test('a letter start fills the print details and the extra values of the letter'
         ->assertSet('form.date', CarbonImmutable::parse('2026-03-04'))
         ->assertSet('form.extra.remark', 'Reminder')
         ->assertSet('form.data.title', 'Open');
+});
+
+test('a letter start keeps the group columns of a table, from the source data and from the letter', function (): void {
+    config(['system.letters.types' => ['table_manual' => PermitTableManualLetter::class]]);
+    $lines = [['item' => 'Pen', 'detail' => ['note' => 'Blue']], ['item' => 'Ink', 'detail' => null]];
+    $letter = $this->permit->letters()->create([
+        'type' => 'table_manual',
+        'date' => '2026-03-04',
+        'reference_number' => 'REF-1',
+        'extra' => ['remark' => 'Reminder', 'guarantor' => null, 'stamp' => null, 'lines' => $lines],
+    ]);
+
+    compose('table_manual')->set('start', 'letter')->set('sourceId', (string) $this->permit->id)->set('letterId', (string) $letter->id)
+        ->assertSet('form.data.rows.0._groups.detail', true)
+        ->assertSet('form.data.rows.1._groups.detail', false)
+        ->assertSet('form.extra.lines.0._groups.detail', true)
+        ->assertSet('form.extra.lines.1._groups.detail', false)
+        ->call('print')
+        ->assertHasNoErrors();
+
+    expect(data_get(manualEntry()->properties, 'data.rows'))->toBe([['item' => 'Pen', 'detail' => ['note' => 'Open']], ['item' => 'Ink', 'detail' => null]])
+        ->and(data_get(manualEntry()->properties, 'extra.lines'))->toBe($lines);
 });
 
 test('a print downloads the letter and writes one audit entry, no letter row, no mark', function (): void {

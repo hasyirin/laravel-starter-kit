@@ -151,6 +151,14 @@ abstract class LetterType
         return [];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function extraDefaults(Model $source, User $user)
+    {
+        return [];
+    }
+
     public function numbering(): NumberingMode
     {
         return NumberingMode::Manual;

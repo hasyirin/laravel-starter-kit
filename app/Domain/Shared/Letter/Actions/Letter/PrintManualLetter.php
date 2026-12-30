@@ -11,6 +11,7 @@ use App\Domain\Shared\Common\Support\PdfFile;
 use App\Domain\Shared\Letter\Actions\Rendering\BuildLetterView;
 use App\Domain\Shared\Letter\Actions\Rendering\RenderLetter;
 use App\Domain\Shared\Letter\Concerns\StoresLetterImages;
+use App\Domain\Shared\Letter\Concerns\ValidatesLetterFields;
 use App\Domain\Shared\Letter\Enums\LetterAuditEvent;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
@@ -37,6 +38,7 @@ class PrintManualLetter
 {
     use Actionable;
     use StoresLetterImages;
+    use ValidatesLetterFields;
 
     /**
      * @param  array<string, mixed>  $data
@@ -107,7 +109,7 @@ class PrintManualLetter
     private function validated(string $part, #[SensitiveParameter] array $values, array $fields, array $owners): array
     {
         try {
-            $validated = validator($values, Field::rules($fields, $owners), attributes: Field::attributes($fields))->validate();
+            $validated = $this->validatedFields($fields, $values, $owners);
         } catch (ValidationException $validationException) {
             throw $this->prefixErrors($validationException, $part);
         }

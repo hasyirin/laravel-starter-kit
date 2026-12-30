@@ -7,10 +7,10 @@ namespace App\Domain\Shared\Letter\Actions\Letter;
 use App\Domain\Shared\Actor\Enums\Act;
 use App\Domain\Shared\Common\Concerns\Actions\Actionable;
 use App\Domain\Shared\Letter\Concerns\StoresLetterImages;
+use App\Domain\Shared\Letter\Concerns\ValidatesLetterFields;
 use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
-use App\Domain\Shared\Letter\Support\Field;
 use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\LetterTypes;
 use App\Domain\Shared\Letter\Support\PrintDetails;
@@ -28,6 +28,7 @@ class SaveLetter
 {
     use Actionable;
     use StoresLetterImages;
+    use ValidatesLetterFields;
 
     /**
      * @param  array<string, mixed>  $extra
@@ -45,7 +46,7 @@ class SaveLetter
 
         $fields = $type->extraFields();
 
-        $validated = validator($extra, Field::rules($fields, [$letter]), attributes: Field::attributes($fields))->validate();
+        $validated = $this->validatedFields($fields, $extra, [$letter]);
 
         validator(['sequence_number' => $details->sequenceNumber], ['sequence_number' => ['nullable', 'integer', 'min:1']])->validate();
 

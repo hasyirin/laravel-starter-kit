@@ -87,6 +87,12 @@ it('has safe defaults', function (): void {
         ->and($type->deletable())->toBeTrue();
 });
 
+test('a letter type fills no extra field by default', function (): void {
+    $user = User::factory()->make();
+
+    expect((new NoticeLetter)->extraDefaults($user, $user))->toBeEmpty();
+});
+
 test('the label is the headline of the config key by default', function (): void {
     config()->set('system.letters.types', ['late_notice' => NoticeLetter::class]);
 

@@ -61,6 +61,9 @@ trait HandlesLetterFields
             $form[$field->name] = match ($field->type) {
                 FieldType::Image => $this->imageItems($value),
                 FieldType::YesNo => $value ?? false,
+                FieldType::Table => is_array($value)
+                    ? collect($value)->map(fn (mixed $row): mixed => is_array($row) ? $this->formValues($field->children, $row) : $row)->values()->all()
+                    : $value,
                 default => $value,
             };
         }

@@ -37,6 +37,7 @@ use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedPrintedLetter;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
+use Tests\Fixtures\Support\TableNoticeLetter;
 use Tests\Fixtures\Support\WordNoticeLetter;
 use Tests\Fixtures\Word\FakeWordEngine;
 
@@ -59,6 +60,7 @@ beforeEach(function (): void {
         'crest' => CrestLetter::class,
         'labelled' => LabelledFieldsNoticeLetter::class,
         'word' => WordNoticeLetter::class,
+        'table' => TableNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create(['name' => 'Acme Sdn Bhd']);
     $this->actor = User::factory()->create();
@@ -383,4 +385,23 @@ test('a failed render hides the letter data in the frame of the print', function
 
     expect($frame['args'][1] ?? null)->toBeInstanceOf(SensitiveParameterValue::class)
         ->and($frame['args'][2] ?? null)->toBeInstanceOf(SensitiveParameterValue::class);
+});
+
+test('a print logs the table rows in the order of the input, also in a table inside a group', function (): void {
+    $extra = [
+        'lines' => [['detail' => ['note' => 'First']], ['detail' => null]],
+        'box' => ['rows' => [['detail' => ['note' => 'First']], ['detail' => null]]],
+    ];
+
+    printManual('table', noticeData(), $extra);
+
+    expect(manualEntries()->sole()->properties['extra'])->toBe($extra);
+});
+
+test('an error in a table row of a print names the index of the input row', function (): void {
+    $extra = ['lines' => [['detail' => ['note' => 'First']], ['detail' => ['note' => str_repeat('a', 300)]]], 'box' => null];
+
+    expect(fn (): PdfFile => printManual('table', noticeData(), $extra))->toThrow(function (ValidationException $exception): void {
+        expect(array_keys($exception->errors()))->toBe(['extra.lines.1.detail.note']);
+    });
 });

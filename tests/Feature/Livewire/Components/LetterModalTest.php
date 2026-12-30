@@ -33,6 +33,7 @@ use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Policies\ToggledLetterPolicy;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\PermitActionOnlyLetter;
+use Tests\Fixtures\Support\PermitDefaultsLetter;
 use Tests\Fixtures\Support\PermitExtraLetter;
 use Tests\Fixtures\Support\PermitGuardedLetter;
 use Tests\Fixtures\Support\PermitHolderLetter;
@@ -608,6 +609,222 @@ test('a locked field keeps its saved value', function (): void {
 
     expect($letter->refresh()->date?->toDateString())->toBe('2026-03-04')
         ->and($letter->extra['remark'])->toBe('Kept');
+});
+
+test('a new letter starts with the extra defaults of its type, in the shape of the inputs', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+
+    $component = openModal()
+        ->assertSet('form.type', 'defaults')
+        ->assertSet('form.extra.remark', 'Permit Open')
+        ->assertSet('form.extra.note', "Prepared by {$this->actor->name}")
+        ->assertSet('form.extra.due', '2026-05-06')
+        ->assertSet('form.extra.items', ['First', 'Second'])
+        ->assertSet('form.extra._groups.guarantor', true)
+        ->assertSet('form.extra.guarantor.name', 'Ali');
+
+    expect($component->get('form.extra'))->not->toHaveKey('unknown');
+});
+
+test('a new letter takes the extra defaults of the chosen type, and a type change drops them', function (): void {
+    config(['system.letters.types.defaults' => PermitDefaultsLetter::class]);
+
+    openModal()
+        ->assertSet('form.extra', [])
+        ->set('form.type', 'defaults')
+        ->assertSet('form.extra.remark', 'Permit Open')
+        ->assertSet('form.extra._groups.guarantor', true)
+        ->set('form.type', 'extra')
+        ->assertSet('form.extra.remark', null)
+        ->assertSet('form.extra._groups.guarantor', false)
+        ->assertSet('form.extra.guarantor.name', null);
+});
+
+test('an image field and an unknown key take no extra default', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+
+    $component = openModal()
+        ->assertSet('form.extra.stamp', [])
+        ->assertSet('form.extra.guarantor.photo', [])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($component->get('form.extra'))->not->toHaveKey('unknown')
+        ->and($this->permit->letters()->firstOrFail()->extra)->not->toHaveKey('unknown')
+        ->and($this->permit->letters()->firstOrFail()->extra['stamp'])->toBeNull();
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function savedDefaultExtra(): array
+{
+    return [
+        'remark' => 'Permit Open',
+        'note' => 'Prepared by '.test()->actor->name,
+        'due' => '2026-05-06',
+        'items' => ['First', 'Second'],
+        'guarantor' => ['name' => 'Ali', 'photo' => null],
+        'stamp' => null,
+        'lines' => [['item' => 'Pen', 'detail' => ['note' => 'Blue']], ['item' => 'Ink', 'detail' => null]],
+    ];
+}
+
+test('a new letter saves the extra defaults, with a group switched on, a list, a date and a table with a group column', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+
+    openModal()
+        ->assertSet('form.extra.lines.0._groups.detail', true)
+        ->assertSet('form.extra.lines.1._groups.detail', false)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->extra)->toBe(savedDefaultExtra());
+});
+
+test('a locked extra field of a new letter saves the default whatever state the browser sends', function (array $crafted): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind(locked: ['remark', 'guarantor', 'items', 'lines']);
+
+    $component = openModal();
+
+    foreach ($crafted as $path => $value) {
+        $component->set($path, $value);
+    }
+
+    $component->call('save')->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->extra)->toBe(savedDefaultExtra());
+})->with([
+    'a changed group child' => [['form.extra.guarantor.name' => 'Changed']],
+    'a group switched off' => [['form.extra._groups.guarantor' => false]],
+    'a changed list' => [['form.extra.items' => ['Crafted']]],
+    'a changed table' => [['form.extra.lines' => [['item' => 'Crafted', '_groups' => ['detail' => true], 'detail' => ['note' => 'Crafted']]]]],
+    'a table group column switched off' => [['form.extra.lines.0._groups.detail' => false]],
+]);
+
+test('a new letter of a type that locks the whole extra part saves the defaults, not the values of the browser', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind(locked: ['extra']);
+
+    openModal()
+        ->set('form.extra.note', 'Crafted')
+        ->set('form.extra.items', ['Crafted'])
+        ->set('form.extra._groups.guarantor', false)
+        ->set('form.extra.lines', [])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->extra)->toBe(savedDefaultExtra());
+});
+
+test('a crafted type that the new letter does not offer gets no extra defaults and is refused', function (array $type): void {
+    config(['system.letters.types.defaults' => PermitDefaultsLetter::class]);
+    $bound = PermitDefaultsLetter::bind(...$type);
+
+    $component = openModal()->set('form.type', 'defaults');
+
+    expect($component->get('form.extra.remark'))->toBeNull()
+        ->and($component->get('form.extra.note'))->toBeNull()
+        ->and($component->get('form.extra.items'))->toBeNull();
+
+    $component->call('save')->assertHasErrors(['form.type']);
+
+    expect($bound->calls)->toBe(0)
+        ->and($this->permit->letters()->count())->toBe(0);
+})->with([
+    'a type of another source' => [['sourceClass' => Organization::class]],
+    'a type that is not allowed' => [['allowed' => false]],
+    'a type that users cannot create by hand' => [['byHand' => false]],
+]);
+
+test('a saved letter keeps a filled group column of a table and a group column that is off', function (): void {
+    config(['system.letters.types.defaults' => PermitDefaultsLetter::class]);
+    $type = PermitDefaultsLetter::bind();
+    $extra = [...savedDefaultExtra(), 'lines' => [['item' => 'Pen', 'detail' => ['note' => 'Kept']], ['item' => 'Ink', 'detail' => null]]];
+    $letter = savedLetter('defaults', ['extra' => $extra]);
+
+    openModal($letter)
+        ->assertSet('form.extra.lines.0._groups.detail', true)
+        ->assertSet('form.extra.lines.1._groups.detail', false)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($letter->refresh()->extra)->toBe($extra)
+        ->and($type->calls)->toBe(0);
+});
+
+test('a new table row without a group switch saves its group column as empty', function (): void {
+    openModal()
+        ->set('form.type', 'table')
+        ->set('form.extra.lines', [['detail' => ['note' => null]]])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->extra)->toBe(['lines' => [['detail' => null]]]);
+});
+
+test('a locked extra field of a new letter saves the default of the source at the save, not the value of the browser', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+
+    $component = openModal()->assertSet('form.extra.remark', 'Permit Open');
+
+    $this->permit->update(['name' => 'Renamed']);
+
+    $component->set('form.extra.remark', 'Crafted')->call('save')->assertHasNoErrors();
+
+    expect($this->permit->letters()->firstOrFail()->extra['remark'])->toBe('Permit Renamed');
+});
+
+test('an unlocked extra field with a default saves what the user typed, and an optional one can be cleared', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+
+    openModal()->set('form.extra.items', ['Typed'])->set('form.extra.note', '')->call('save')->assertHasNoErrors();
+
+    $extra = $this->permit->letters()->firstOrFail()->extra;
+
+    expect($extra['items'])->toBe(['Typed'])
+        ->and($extra['note'])->toBeNull();
+});
+
+test('a saved letter keeps its extra values and does not compute the defaults, also after a crafted type change', function (): void {
+    config(['system.letters.types.defaults' => PermitDefaultsLetter::class]);
+    $type = PermitDefaultsLetter::bind();
+    $extra = ['remark' => 'Kept', 'note' => 'Saved note', 'due' => '2026-01-02', 'items' => ['Old'], 'guarantor' => null, 'stamp' => null, 'lines' => null];
+    $letter = savedLetter('defaults', ['extra' => $extra]);
+
+    openModal($letter)
+        ->assertSet('form.extra.note', 'Saved note')
+        ->assertSet('form.extra._groups.guarantor', false)
+        ->set('form.type', 'extra')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($letter->refresh()->type)->toBe('defaults')
+        ->and($letter->extra)->toBe($extra)
+        ->and($type->calls)->toBe(0);
+});
+
+test('a new letter offers a type that locks a required extra field only when its default fills the field', function (): void {
+    config(['system.letters.types.defaults' => PermitDefaultsLetter::class]);
+
+    expect(openModal()->instance()->types())->toHaveKey('defaults');
+
+    PermitDefaultsLetter::bind(withRemark: false);
+
+    expect(openModal()->instance()->types())->not->toHaveKey('defaults');
+});
+
+test('a bypass-authorization user gets a validation error for a locked required extra field without a default', function (): void {
+    modalActorBypasses(true);
+
+    openModal()
+        ->set('form.type', 'locked')
+        ->set('form.extra.remark', 'Crafted')
+        ->call('save')
+        ->assertHasErrors(['form.extra.remark']);
+
+    expect($this->permit->letters()->count())->toBe(0);
 });
 
 test('a type that offers no carbon copies hides the fields and saves none', function (): void {

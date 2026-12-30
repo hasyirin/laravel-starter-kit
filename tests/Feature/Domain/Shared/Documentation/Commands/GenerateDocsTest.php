@@ -37,6 +37,7 @@ afterEach(function (): void {
 test('it fills the generated sections from the code, and the check passes after that', function (): void {
     config(['system.roles.system-admin' => 'system-admin']);
     File::put("{$this->docs}/permissions.md", "# Permissions\n\n<!-- generated:permission-matrix -->\n<!-- /generated:permission-matrix -->\n");
+    $connection = config('database.default');
 
     $this->artisan('docs:generate', ['--path' => $this->docs])->assertSuccessful();
     $this->artisan('docs:generate', ['--path' => $this->docs, '--check' => true])->assertSuccessful();
@@ -44,7 +45,7 @@ test('it fills the generated sections from the code, and the check passes after 
     expect(File::get("{$this->docs}/permissions.md"))
         ->toStartWith("# Permissions\n\n<!-- generated:permission-matrix -->\n\n| Permission ")
         ->toContain('| `internal.access` ', 'System Administrator')
-        ->and(config('database.default'))->toBe('sqlite');
+        ->and(config('database.default'))->toBe($connection);
 });
 
 test('the database diagram shows a json column as json', function (): void {

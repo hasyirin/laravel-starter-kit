@@ -7,6 +7,7 @@ use App\Domain\Shared\Common\Models\AuditEntry;
 use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
@@ -97,7 +98,14 @@ test('two runs in the same second write two files', function (): void {
 
 test('a value that is not valid UTF-8 is archived with a replacement character', function (): void {
     $this->travelTo(CarbonImmutable::parse('2025-01-01 10:00'));
-    $entry = Activity::query()->create(['description' => "bad \xB1 byte", 'event' => 'updated']);
+
+    try {
+        $entry = Activity::query()->create(['description' => "bad \xB1 byte", 'event' => 'updated']);
+    } catch (QueryException $queryException) {
+        throw_if($queryException->getCode() !== '22021', $queryException);
+
+        $this->markTestSkipped('This database refuses text that is not valid UTF-8, so the log cannot hold such a value.');
+    }
 
     PruneAuditLog::make()->execute(CarbonImmutable::parse('2025-06-01'), 1000);
 

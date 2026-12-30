@@ -50,8 +50,12 @@ test('the search matches the start of the postcode', function (): void {
 });
 
 test('the search finds an upper-case postcode by a lower-case term', function (): void {
+    $sqlite = DB::connection()->getDriverName() === 'sqlite';
+
     // PostgreSQL matches LIKE with case, but SQLite ignores case unless this is on.
-    DB::statement('PRAGMA case_sensitive_like = ON');
+    if ($sqlite) {
+        DB::statement('PRAGMA case_sensitive_like = ON');
+    }
 
     try {
         $postcode = Postcode::factory()->for($this->muar)->create(['code' => 'AB1']);
@@ -61,7 +65,9 @@ test('the search finds an upper-case postcode by a lower-case term', function ()
             ->assertCanSeeTableRecords([$postcode])
             ->assertCanNotSeeTableRecords([$this->muarCode]);
     } finally {
-        DB::statement('PRAGMA case_sensitive_like = OFF');
+        if ($sqlite) {
+            DB::statement('PRAGMA case_sensitive_like = OFF');
+        }
     }
 });
 

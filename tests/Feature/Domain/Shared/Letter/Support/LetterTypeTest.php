@@ -2,15 +2,24 @@
 
 declare(strict_types=1);
 
+use App\Domain\Shared\Letter\Actions\Letter\PrintLetter;
+use App\Domain\Shared\Letter\Actions\Letter\PrintManualLetter;
+use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
+use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\LetterData;
+use App\Domain\Shared\Letter\Support\PrintDetails;
 use App\Domain\Shared\Organization\Models\Organization;
+use App\Domain\User\Models\Profile;
+use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
+use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\MalayNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
+use Tests\Fixtures\Support\RecordingNoticeLetter;
 use Tests\Fixtures\Support\RemarkNoticeLetter;
 
 beforeEach(function (): void {
@@ -118,3 +127,34 @@ test('a letter type formats a date in its format and locale', function (string $
     'English' => [NoticeLetter::class, '1 March 2026'],
     'Malay' => [MalayNoticeLetter::class, '1 Mac 2026'],
 ]);
+
+test('the numbered hook changes nothing by default', function (): void {
+    $letter = Letter::factory()->ofType('notice')->create(['reference_number' => 'REF/1']);
+    $source = $letter->source;
+    assert($source instanceof Organization);
+
+    new NoticeLetter()->numbered($letter, $source, User::factory()->create());
+
+    expect($letter->isDirty())->toBeFalse()
+        ->and($source->isDirty())->toBeFalse()
+        ->and($letter->fresh()?->reference_number)->toBe('REF/1');
+});
+
+test('a preview and a manual letter do not call the numbered hook', function (): void {
+    Pdf::fake();
+    config()->set('system.letters.types', ['recording' => RecordingNoticeLetter::class]);
+    $type = RecordingNoticeLetter::bind(NumberingMode::Automatic);
+    $printer = User::factory()->create();
+    Profile::factory()->for(Organization::factory())->for($printer)->create();
+
+    PrintLetter::make()->execute(Letter::factory()->ofType('recording')->create(), $printer, preview: true);
+    PrintManualLetter::make()->execute(
+        type: $type,
+        data: ['organizationName' => 'Acme', 'works' => null, 'issuedOn' => '2026-03-01'],
+        extra: [],
+        details: new PrintDetails('REF-9', null, $this->date, null, [], false, false),
+        actor: $printer,
+    );
+
+    expect($type->calls)->toBeEmpty();
+});

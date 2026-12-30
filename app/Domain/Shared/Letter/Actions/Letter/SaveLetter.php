@@ -65,6 +65,8 @@ class SaveLetter
      */
     private function save(Letter $letter, LetterType $type, string $key, Model $source, User $user, PrintDetails $details, array $validated): Letter
     {
+        $unnumbered = $letter->getRawOriginal('reference_number') === null;
+
         $letter->type = $key;
         $letter->source()->associate($source);
         $letter->date = $details->date;
@@ -84,6 +86,10 @@ class SaveLetter
         $this->syncSigner($letter, $details->signer);
 
         $this->number($letter, $type, $user, $details);
+
+        if ($unnumbered && $letter->reference_number !== null) {
+            $type->numbered($letter, $source, $user);
+        }
 
         return $letter;
     }

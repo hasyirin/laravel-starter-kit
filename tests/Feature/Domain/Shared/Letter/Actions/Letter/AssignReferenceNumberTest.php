@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
 use App\Domain\Shared\Letter\Actions\Letter\AssignReferenceNumber;
+use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use Hasyirin\RunningNumber\Models\RunningNumber;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedNoticeLetter;
+use Tests\Fixtures\Support\RecordingNoticeLetter;
 use Tests\Fixtures\Support\YearlyNoticeLetter;
 
 beforeEach(function (): void {
@@ -19,6 +22,7 @@ beforeEach(function (): void {
         'numbered' => NumberedNoticeLetter::class,
         'notice' => NoticeLetter::class,
         'yearly' => YearlyNoticeLetter::class,
+        'recording' => RecordingNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create();
     $this->printer = User::factory()->create();
@@ -185,4 +189,99 @@ test('a letter that already has a reference number but no date gets today', func
     assignNumber($letter);
 
     expect($letter->fresh()?->date?->toDateString())->toBe('2026-05-06');
+});
+
+test('the first number calls the numbered hook once with the stored number, the source and the printer', function (): void {
+    $type = RecordingNoticeLetter::bind();
+    $letter = Letter::factory()->ofType('recording')->create();
+    $source = $letter->source;
+
+    assignNumber($letter);
+
+    expect($type->calls)->toHaveCount(1)
+        ->and($type->calls[0]['reference'])->toBe('N/1')
+        ->and($type->calls[0]['stored'])->toBe('N/1')
+        ->and($type->calls[0]['source'])->toBe($source)
+        ->and($type->calls[0]['printer'])->toBe($this->printer);
+});
+
+test('without a loaded source the numbered hook gets the source of the letter', function (): void {
+    $type = RecordingNoticeLetter::bind();
+    $letter = Letter::factory()->ofType('recording')->create();
+
+    assignNumber($letter);
+
+    expect($type->calls[0]['source']->is($letter->source))->toBeTrue();
+});
+
+test('a reprint does not call the numbered hook', function (): void {
+    $type = RecordingNoticeLetter::bind();
+    $letter = Letter::factory()->ofType('recording')->create();
+
+    assignNumber($letter);
+    assignNumber($letter);
+    assignNumber(Letter::query()->findOrFail($letter->id));
+
+    expect($type->calls)->toHaveCount(1);
+});
+
+test('a typed reference number at the print does not call the numbered hook', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::Manual);
+
+    assignNumber(Letter::factory()->ofType('recording')->create(['reference_number' => 'REF/9']));
+
+    expect($type->calls)->toBeEmpty();
+});
+
+test('a throw in the numbered hook at the print leaves no number and does not move the sequence', function (): void {
+    $type = RecordingNoticeLetter::bind(reaction: fn (): never => throw ValidationException::withMessages(['letter' => 'Not ready']));
+    $letter = Letter::factory()->ofType('recording')->create();
+
+    expect(fn (): Letter => assignNumber($letter))->toThrow(ValidationException::class, 'Not ready');
+
+    $type->reaction = null;
+
+    expect($letter->reference_number)->toBeNull()
+        ->and($letter->sequence_number)->toBeNull()
+        ->and($letter->isDirty())->toBeFalse()
+        ->and($letter->fresh()?->reference_number)->toBeNull()
+        ->and(assignNumber(Letter::factory()->ofType('recording')->create())->reference_number)->toBe('N/1');
+});
+
+test('a change that the numbered hook makes to the source stays, and the caller sees it', function (): void {
+    RecordingNoticeLetter::bind(reaction: fn (Letter $letter, Model $source): bool => $source->update(['name' => 'Numbered']));
+    $letter = Letter::factory()->ofType('recording')->create();
+    $source = $letter->source;
+
+    assignNumber($letter);
+
+    expect($source?->getAttribute('name'))->toBe('Numbered')
+        ->and($source?->fresh()?->getAttribute('name'))->toBe('Numbered');
+});
+
+test('a change that the numbered hook makes to the source rolls back when the hook throws after it', function (): void {
+    RecordingNoticeLetter::bind(reaction: function (Letter $letter, Model $source): void {
+        $source->update(['name' => 'Numbered']);
+
+        throw new RuntimeException('Stop');
+    });
+    $letter = Letter::factory()->ofType('recording')->create();
+    $name = $letter->source?->getAttribute('name');
+
+    expect(fn (): Letter => assignNumber($letter))->toThrow(RuntimeException::class, 'Stop');
+    expect($letter->source?->fresh()?->getAttribute('name'))->toBe($name);
+});
+
+test('a letter whose source no longer exists is refused, gets no number and does not move the sequence', function (): void {
+    $type = RecordingNoticeLetter::bind();
+    $letter = Letter::factory()->ofType('recording')->create();
+    Organization::query()->whereKey($letter->source_id)->forceDelete();
+
+    expect(fn (): Letter => assignNumber($letter))->toThrow(LogicException::class, "The source of letter [{$letter->id}] no longer exists.");
+
+    expect($letter->reference_number)->toBeNull()
+        ->and($letter->sequence_number)->toBeNull()
+        ->and($letter->fresh()?->reference_number)->toBeNull()
+        ->and($type->calls)->toBeEmpty()
+        ->and(assignNumber(Letter::factory()->ofType('recording')->create())->reference_number)->toBe('N/1');
 });

@@ -146,6 +146,11 @@ abstract class LetterType
         return (string) $number;
     }
 
+    /**
+     * @return void
+     */
+    public function numbered(Letter $letter, Model $source, User $printer) {}
+
     public function sourceAbility(string $letterAbility): string
     {
         return match ($letterAbility) {

@@ -61,12 +61,48 @@ abstract class LetterType
      * @param  Builder<User>  $users
      * @return Builder<User>
      */
-    public function signers(Builder $users, User $printer): Builder
+    public function signers(Builder $users, User $printer, ?Model $source = null): Builder
     {
         return $users;
     }
 
+    /**
+     * @return Builder<User>
+     */
+    public static function signerQuery(User $printer, bool $acrossOrganizations)
+    {
+        $organizationId = $printer->profile?->organization_id;
+
+        $users = User::query()
+            ->whereHas('profile', fn (Builder $profile): Builder => $profile
+                ->whereNotNull('position_id')
+                ->unless($acrossOrganizations, fn (Builder $own): Builder => $own->where('organization_id', $organizationId)))
+            ->orderBy('name');
+
+        if (! $acrossOrganizations && $organizationId === null) {
+            return $users->whereKey([]);
+        }
+
+        return $users;
+    }
+
     public function allowedFor(User $printer): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return bool
+     */
+    public function creatableByHand()
+    {
+        return true;
+    }
+
+    /**
+     * @return bool
+     */
+    public function deletable()
     {
         return true;
     }
@@ -115,6 +151,14 @@ abstract class LetterType
         return [];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function extraDefaults(Model $source, User $user)
+    {
+        return [];
+    }
+
     public function numbering(): NumberingMode
     {
         return NumberingMode::Manual;
@@ -145,6 +189,11 @@ abstract class LetterType
     {
         return (string) $number;
     }
+
+    /**
+     * @return void
+     */
+    public function numbered(Letter $letter, Model $source, User $printer) {}
 
     public function sourceAbility(string $letterAbility): string
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Actor\Enums\Act;
 use App\Domain\Shared\Letter\Actions\Letter\AssignReferenceNumber;
 use App\Domain\Shared\Letter\Actions\Letter\SaveLetter;
+use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Letter\Support\LetterTypes;
@@ -27,14 +28,17 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Tests\Fixtures\Support\ActionOnlyNoticeLetter;
 use Tests\Fixtures\Support\ExtraNoticeLetter;
 use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedNoticeLetter;
 use Tests\Fixtures\Support\OverrideNoticeLetter;
+use Tests\Fixtures\Support\RecordingNoticeLetter;
 use Tests\Fixtures\Support\RestrictedNoticeLetter;
 use Tests\Fixtures\Support\SignedNoticeLetter;
 use Tests\Fixtures\Support\SilentNoticeLetter;
+use Tests\Fixtures\Support\TableNoticeLetter;
 
 beforeEach(function (): void {
     Storage::fake('media');
@@ -47,6 +51,9 @@ beforeEach(function (): void {
         'numbered' => NumberedNoticeLetter::class,
         'override' => OverrideNoticeLetter::class,
         'labelled' => LabelledFieldsNoticeLetter::class,
+        'recording' => RecordingNoticeLetter::class,
+        'action_only' => ActionOnlyNoticeLetter::class,
+        'table' => TableNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create();
     $this->printer = User::factory()->create();
@@ -179,6 +186,15 @@ test('computer signed forces the letterhead', function (): void {
 test('a letter type that is not allowed for the user is refused', function (): void {
     expect(fn (): Letter => saveLetter('restricted', details()))->toThrow(LogicException::class);
     expect(Letter::query()->count())->toBe(0);
+});
+
+test('the app saves a letter of a type that users cannot create by hand', function (): void {
+    $letter = saveLetter('action_only', details());
+
+    saveLetter('action_only', numberDetails('REF/2'), letter: $letter);
+
+    expect($letter->fresh()->type)->toBe('action_only')
+        ->and($letter->fresh()->reference_number)->toBe('REF/2');
 });
 
 test('a source that does not fit the letter type is refused', function (): void {
@@ -490,4 +506,113 @@ test('a missing extra field is named by its label in the message', function (): 
     app()->setLocale('ms');
 
     expect(labelledSaveErrors()['remark'])->toBe(['Medan remark for the office diperlukan.']);
+});
+
+test('a typed reference number at a save calls the numbered hook once with the stored number, the source and the user', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::Manual);
+
+    $letter = saveLetter('recording', numberDetails('REF/1'));
+
+    expect($type->calls)->toHaveCount(1)
+        ->and($type->calls[0]['letter'])->toBe($letter)
+        ->and($type->calls[0]['reference'])->toBe('REF/1')
+        ->and($type->calls[0]['stored'])->toBe('REF/1')
+        ->and($type->calls[0]['source'])->toBe($this->organization)
+        ->and($type->calls[0]['printer'])->toBe($this->printer);
+});
+
+test('a second save and a changed reference number do not call the numbered hook', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::Manual);
+    $letter = saveLetter('recording', numberDetails('REF/1'));
+
+    saveLetter('recording', numberDetails('REF/1'), letter: $letter);
+    saveLetter('recording', numberDetails('REF/2'), letter: $letter);
+
+    expect($type->calls)->toHaveCount(1);
+});
+
+test('a cleared reference number does not call the numbered hook, and the next reference number calls it again', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::Manual);
+    $letter = saveLetter('recording', numberDetails('REF/1'));
+
+    saveLetter('recording', numberDetails(), letter: $letter);
+
+    expect($type->calls)->toHaveCount(1);
+
+    saveLetter('recording', numberDetails('REF/3'), letter: $letter);
+
+    expect($type->calls)->toHaveCount(2)
+        ->and($type->calls[1]['reference'])->toBe('REF/3');
+});
+
+test('a save without a reference number does not call the numbered hook', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::AutomaticWithOverride);
+
+    saveLetter('recording', numberDetails());
+
+    expect($type->calls)->toBeEmpty();
+});
+
+test('an override number at a save calls the numbered hook, and the later print does not', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::AutomaticWithOverride);
+
+    $letter = saveLetter('recording', numberDetails(sequenceNumber: 7));
+    AssignReferenceNumber::make()->execute($letter, $this->printer);
+
+    expect($type->calls)->toHaveCount(1)
+        ->and($type->calls[0]['reference'])->toBe('N/7')
+        ->and($type->calls[0]['stored'])->toBe('N/7');
+});
+
+test('a throw in the numbered hook at a save stores no new letter', function (): void {
+    RecordingNoticeLetter::bind(NumberingMode::Manual, fn (): never => throw ValidationException::withMessages(['letter' => 'Not ready']));
+
+    expect(fn (): Letter => saveLetter('recording', numberDetails('REF/1')))->toThrow(ValidationException::class, 'Not ready');
+    expect(Letter::query()->count())->toBe(0);
+});
+
+test('a throw in the numbered hook at a save keeps the saved letter unchanged', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::Manual);
+    $letter = saveLetter('recording', new PrintDetails(null, null, CarbonImmutable::parse('2026-03-04'), null, [new CarbonCopy('Finance')], false, false));
+    $type->reaction = fn (): never => throw ValidationException::withMessages(['letter' => 'Not ready']);
+
+    expect(fn (): Letter => saveLetter('recording', new PrintDetails('REF/2', null, CarbonImmutable::parse('2026-05-05'), null, [new CarbonCopy('Legal')], true, false), letter: $letter))
+        ->toThrow(ValidationException::class, 'Not ready');
+
+    $saved = $letter->fresh();
+    expect($saved?->reference_number)->toBeNull()
+        ->and($saved?->date?->toDateString())->toBe('2026-03-04')
+        ->and($saved?->carbon_copies)->toEqual([new CarbonCopy('Finance')])
+        ->and($saved?->with_letterhead)->toBeFalse();
+});
+
+test('a changed override number does not call the numbered hook again', function (): void {
+    $type = RecordingNoticeLetter::bind(NumberingMode::AutomaticWithOverride);
+    $letter = saveLetter('recording', numberDetails(sequenceNumber: 7));
+
+    saveLetter('recording', numberDetails(sequenceNumber: 8), letter: $letter);
+
+    expect($type->calls)->toHaveCount(1)
+        ->and($type->calls[0]['reference'])->toBe('N/7')
+        ->and($letter->fresh()?->reference_number)->toBe('N/8');
+});
+
+test('a save stores the table rows in the order of the input, also in a table inside a group', function (): void {
+    $extra = [
+        'lines' => [['detail' => ['note' => 'First']], ['detail' => null]],
+        'box' => ['rows' => [['detail' => ['note' => 'First']], ['detail' => null]]],
+    ];
+
+    $letter = saveLetter('table', details(), $extra);
+
+    expect($letter->refresh()->extra)->toBe($extra)
+        ->and(json_decode((string) $letter->getRawOriginal('extra'), true, flags: JSON_THROW_ON_ERROR))->toBe($extra);
+});
+
+test('an error in a table row names the index of the input row', function (): void {
+    $extra = ['lines' => [['detail' => ['note' => 'First']], ['detail' => ['note' => str_repeat('a', 300)]]], 'box' => null];
+
+    expect(fn (): Letter => saveLetter('table', details(), $extra))->toThrow(function (ValidationException $exception): void {
+        expect(array_keys($exception->errors()))->toBe(['lines.1.detail.note']);
+    });
 });

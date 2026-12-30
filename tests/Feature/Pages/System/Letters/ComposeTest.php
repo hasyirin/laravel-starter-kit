@@ -33,12 +33,14 @@ use Tests\Fixtures\Models\Parcel;
 use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Support\ParcelLetter;
+use Tests\Fixtures\Support\PermitHolderLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitManualLetter;
 use Tests\Fixtures\Support\PermitManualSignedLetter;
 use Tests\Fixtures\Support\PermitNoCopiesLetter;
 use Tests\Fixtures\Support\PermitSignedLetter;
+use Tests\Fixtures\Support\PermitTableManualLetter;
 
 beforeEach(function (): void {
     config(['system.locale' => 'en-MY']);
@@ -177,6 +179,28 @@ test('a letter start fills the print details and the extra values of the letter'
         ->assertSet('form.data.title', 'Open');
 });
 
+test('a letter start keeps the group columns of a table, from the source data and from the letter', function (): void {
+    config(['system.letters.types' => ['table_manual' => PermitTableManualLetter::class]]);
+    $lines = [['item' => 'Pen', 'detail' => ['note' => 'Blue']], ['item' => 'Ink', 'detail' => null]];
+    $letter = $this->permit->letters()->create([
+        'type' => 'table_manual',
+        'date' => '2026-03-04',
+        'reference_number' => 'REF-1',
+        'extra' => ['remark' => 'Reminder', 'guarantor' => null, 'stamp' => null, 'lines' => $lines],
+    ]);
+
+    compose('table_manual')->set('start', 'letter')->set('sourceId', (string) $this->permit->id)->set('letterId', (string) $letter->id)
+        ->assertSet('form.data.rows.0._groups.detail', true)
+        ->assertSet('form.data.rows.1._groups.detail', false)
+        ->assertSet('form.extra.lines.0._groups.detail', true)
+        ->assertSet('form.extra.lines.1._groups.detail', false)
+        ->call('print')
+        ->assertHasNoErrors();
+
+    expect(data_get(manualEntry()->properties, 'data.rows'))->toBe([['item' => 'Pen', 'detail' => ['note' => 'Open']], ['item' => 'Ink', 'detail' => null]])
+        ->and(data_get(manualEntry()->properties, 'extra.lines'))->toBe($lines);
+});
+
 test('a print downloads the letter and writes one audit entry, no letter row, no mark', function (): void {
     compose()->set('form.reference_number', 'REF-9')
         ->set('form.data.title', 'Permit title')
@@ -267,6 +291,46 @@ test('a signer must have a position and be in the list', function (): void {
 
     expect(array_keys($component->instance()->signers()))->toBe([$withPosition->id]);
     $component->set('form.signer_id', $without->id)->call('print')->assertHasErrors(['form.signer_id']);
+});
+
+function composeSigner(string $name): User
+{
+    $user = User::factory()->create(['name' => $name]);
+    Profile::factory()->for(test()->organization)->for($user)->for(Position::factory()->for(test()->organization)->create())->create();
+
+    return $user;
+}
+
+test('a blank start lists the signer that the source leaves out, and a source or a letter start does not', function (): void {
+    config(['system.letters.types' => ['holder' => PermitHolderLetter::class]]);
+    composeSigner('Open Holder');
+    composeSigner('Kept');
+    $letter = $this->permit->letters()->create(['type' => 'holder']);
+
+    compose('holder')->assertSee('Open Holder');
+    compose('holder')->set('start', 'source')->set('sourceId', (string) $this->permit->id)
+        ->assertDontSee('Open Holder')
+        ->assertSee('Kept');
+    compose('holder')->set('start', 'letter')->set('sourceId', (string) $this->permit->id)->set('letterId', (string) $letter->id)
+        ->assertDontSee('Open Holder')
+        ->assertSee('Kept');
+});
+
+test('a change of the source builds the signer list again and refuses a signer that it leaves out', function (): void {
+    config(['system.letters.types' => ['holder' => PermitHolderLetter::class]]);
+    $holder = composeSigner('Open Holder');
+    composeSigner('Harbour Holder');
+    $harbour = Permit::query()->create(['name' => 'Harbour']);
+
+    $component = compose('holder')->set('start', 'source')->set('sourceId', (string) $harbour->id)
+        ->assertSee('Open Holder')
+        ->assertDontSee('Harbour Holder')
+        ->set('sourceId', (string) $this->permit->id)
+        ->assertSee('Harbour Holder')
+        ->assertDontSee('Open Holder');
+
+    $component->set('form.extra.remark', 'R')->set('form.signer_id', $holder->id)->call('preview')->assertHasErrors(['form.signer_id']);
+    $component->call('print')->assertHasErrors(['form.signer_id']);
 });
 
 test('a required signer is checked', function (): void {

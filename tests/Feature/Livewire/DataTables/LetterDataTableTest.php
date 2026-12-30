@@ -7,6 +7,7 @@ use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
+use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Livewire\Components\FileUpload;
@@ -26,6 +27,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Policies\ToggledLetterPolicy;
+use Tests\Fixtures\Support\PermitActionOnlyLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitNumberedLetter;
@@ -62,6 +64,16 @@ function tableLetter(string $type = 'permit', ?Permit $source = null, array $att
 function letterTable(?Permit $source = null): Testable
 {
     return Livewire::withoutLazyLoading()->test(LetterDataTable::class, ['source' => $source ?? test()->permit]);
+}
+
+function tableActorBypasses(bool $bypass): void
+{
+    if (! $bypass) {
+        return;
+    }
+
+    test()->seed(PermissionSeeder::class);
+    grantPermissions(test()->actor, config()->string('system.permissions.bypass-authorization'));
 }
 
 test('the table lists the letters of its source only', function (): void {
@@ -135,6 +147,17 @@ test('the create action follows the letter policy', function (): void {
     letterTable()->assertActionHidden(TestAction::make('create')->table());
 });
 
+test('the create action shows only while a type is left that the user may create by hand', function (bool $bypass): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class, 'restricted' => PermitRestrictedLetter::class]]);
+    tableActorBypasses($bypass);
+
+    letterTable()->assertActionHidden(TestAction::make('create')->table());
+
+    config(['system.letters.types.permit' => PermitLetter::class]);
+
+    letterTable()->assertActionVisible(TestAction::make('create')->table());
+})->with(['a user with the permissions' => false, 'a bypass-authorization user' => true]);
+
 test('the create action opens the letter modal', function (): void {
     letterTable()->callAction(TestAction::make('create')->table())->assertDispatchedTo(LetterModal::class, 'show');
 });
@@ -190,6 +213,20 @@ test('a letter of an unknown type shows its key as the type and can only be dele
 
     expect(Letter::query()->find($letter->id))->toBeNull();
 });
+
+test('a letter of a type that users cannot delete by hand cannot be deleted', function (bool $bypass): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class]]);
+    tableActorBypasses($bypass);
+    $letter = tableLetter('action_only');
+
+    letterTable()
+        ->assertActionVisible(TestAction::make('edit')->table($letter))
+        ->assertActionHidden(TestAction::make('delete')->table($letter))
+        ->call('mountAction', 'delete', [], ['recordKey' => (string) $letter->id, 'table' => true])
+        ->call('callMountedAction');
+
+    expect(Letter::query()->find($letter->id))->not->toBeNull();
+})->with(['a user with the permissions' => false, 'a bypass-authorization user' => true]);
 
 test('the row click runs the edit action', function (): void {
     $letter = tableLetter();

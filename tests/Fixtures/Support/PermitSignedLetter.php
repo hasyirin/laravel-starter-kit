@@ -7,6 +7,7 @@ namespace Tests\Fixtures\Support;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class PermitSignedLetter extends PermitLetter
 {
@@ -24,7 +25,7 @@ class PermitSignedLetter extends PermitLetter
      * @param  Builder<User>  $users
      * @return Builder<User>
      */
-    public function signers(Builder $users, User $printer): Builder
+    public function signers(Builder $users, User $printer, ?Model $source = null): Builder
     {
         return $users->where('name', '!=', 'Excluded Signer');
     }

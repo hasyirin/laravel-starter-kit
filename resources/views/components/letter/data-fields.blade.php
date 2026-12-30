@@ -13,6 +13,7 @@
         @php
             $key = $prefix.'.'.$field->name;
             $label = $field->displayLabel();
+            $description = $field->description;
             $fieldDisabled = $disabled || in_array($field->name, $locked, true);
             $required = ! $field->isOptional;
             $current = data_get($values, $field->name);
@@ -20,20 +21,21 @@
         @endphp
 
         @if($type === 'text')
-            <x-input :$label :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-input :$label :$description :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'lines')
-            <x-textarea :$label :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-textarea :$label :$description :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'date')
-            <x-input.date :$label :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-input.date :$label :$description :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'number')
-            <x-input.number :$label :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-input.number :$label :$description :$required :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'yes-no')
-            <x-switch :$label :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-switch :$label :$description :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'choice')
-            <x-select :$label :$required :options="$field->options" :disabled="$fieldDisabled" wire:model="{{ $key }}" />
+            <x-select :$label :$description :$required :options="$field->options" :disabled="$fieldDisabled" wire:model="{{ $key }}" />
         @elseif($type === 'image')
             <x-file-upload
                 :$label
+                :$description
                 :$required
                 :rules="['mimetypes:'.implode(',', \App\Domain\Shared\Letter\Support\Field::RASTER_TYPES), 'max:'.\App\Domain\Shared\Letter\Support\Field::MAX_IMAGE_KILOBYTES]"
                 :disabled="$fieldDisabled"
@@ -44,7 +46,7 @@
                 $groupOn = (bool) data_get($values, '_groups.'.$field->name);
             @endphp
             <div class="space-y-6">
-                <x-switch :$label :disabled="$fieldDisabled" wire:model.live="{{ $prefix }}._groups.{{ $field->name }}" />
+                <x-switch :$label :$description :disabled="$fieldDisabled" wire:model.live="{{ $prefix }}._groups.{{ $field->name }}" />
                 @if($groupOn)
                     <x-letter.data-fields :fields="$field->children" :prefix="$key" :values="$current ?? []" :disabled="$fieldDisabled" />
                 @endif
@@ -56,7 +58,7 @@
             @php
                 $rows = is_array($current) ? array_keys($current) : [];
             @endphp
-            <x-field :$label :$required :name="$key" no-error-message>
+            <x-field :$label :$description :$required :name="$key" no-error-message>
                 <div class="space-y-2" x-data="repeatableRows(@js($key))">
                     @foreach($rows as $index)
                         <div class="flex items-start gap-2" wire:key="{{ $key }}.{{ $index }}">
@@ -87,7 +89,7 @@
                 $rows = is_array($current) ? array_keys($current) : [];
                 $blankRow = collect($field->children)->mapWithKeys(fn ($column): array => [$column->name => null])->all();
             @endphp
-            <x-field :$label :$required :name="$key" no-error-message>
+            <x-field :$label :$description :$required :name="$key" no-error-message>
                 <div class="space-y-4" x-data="repeatableRows(@js($key))">
                     @foreach($rows as $index)
                         <div class="flex items-start gap-2 rounded-lg border border-zinc-200 p-4 dark:border-white/10" wire:key="{{ $key }}.{{ $index }}">

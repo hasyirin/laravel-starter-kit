@@ -13,3 +13,4 @@ A user has a language (`users.language`) and a locale (`users.locale`). The lang
 - Laravel has one locale for the words, and the app sets it to the language. Code that formats a date for a user must use `App\Domain\User\Support\Preferences`, which reads the locale of the user, not the locale of Laravel.
 - Laravel writes the language of each request to `app.locale`. So the default language has its own config key, `system.language`, which no request changes.
 - A letter still takes its language from the locale of its letter type, not from the user.
+- A report takes its language from the locale of its preferences, unless the app passes a language.

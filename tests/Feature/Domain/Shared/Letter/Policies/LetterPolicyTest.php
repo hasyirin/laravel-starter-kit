@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Support\NoticeLetter;
+use Tests\Fixtures\Support\PermitActionOnlyLetter;
+use Tests\Fixtures\Support\PermitDefaultsLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
 use Tests\Fixtures\Support\PermitRestrictedLetter;
@@ -53,6 +55,7 @@ test('each letter ability follows the source policy', function (string $ability,
 ]);
 
 test('create reads the source from the unsaved letter', function (): void {
+    config(['system.letters.types' => ['notice' => PermitLetter::class]]);
     $open = Permit::query()->create(['name' => 'Open']);
     $locked = Permit::query()->create(['name' => 'Locked', 'locked' => true]);
 
@@ -154,3 +157,71 @@ test('a letter of an unknown type passes only view, with view and update on the 
     'delete on a locked source' => ['delete', ['locked' => true], false],
     'delete on a hidden source' => ['delete', ['hidden' => true], true],
 ]);
+
+test('a letter type that users cannot create or delete by hand passes view, print, and update only', function (string $ability, bool $allowed): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class]]);
+    $letter = Permit::query()->create(['name' => 'Open'])->letters()->create(['type' => 'action_only']);
+
+    expect($this->user->can($ability, $letter))->toBe($allowed);
+})->with([
+    'view' => ['view', true],
+    'print' => ['print', true],
+    'create' => ['create', false],
+    'update' => ['update', true],
+    'delete' => ['delete', false],
+]);
+
+test('create without a type skips letter types that users cannot create by hand', function (): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class]]);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBeFalse();
+
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class, 'permit' => PermitLetter::class]]);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBeTrue();
+});
+
+test('create passes for a type that locks a required extra field only when its default fills the field', function (bool $withRemark): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind($withRemark);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBe($withRemark)
+        ->and($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBe($withRemark);
+})->with(['with a default' => true, 'with an empty default' => false]);
+
+test('create computes the extra defaults only for a type that locks a required extra field', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind(locked: ['note']);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeTrue()
+        ->and($type->calls)->toBe(0);
+});
+
+test('create refuses a type that locks the whole extra part when a required extra field has no default', function (bool $withRemark): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    PermitDefaultsLetter::bind($withRemark, locked: ['extra']);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBe($withRemark);
+})->with(['with a default' => true, 'with an empty default' => false]);
+
+test('create does not compute the extra defaults when the source refuses the letter', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind();
+    $permit = Permit::query()->create(['name' => 'Locked', 'locked' => true]);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeFalse()
+        ->and($type->calls)->toBe(0);
+});
+
+test('create refuses a type whose source class is not the class of the source', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind(sourceClass: User::class);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeFalse()
+        ->and($type->calls)->toBe(0);
+});

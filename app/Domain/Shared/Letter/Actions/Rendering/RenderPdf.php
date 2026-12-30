@@ -22,11 +22,11 @@ final class RenderPdf
     /**
      * @param  array<string, mixed>  $viewData
      */
-    public function execute(string $view, #[SensitiveParameter] array $viewData, Preferences $preferences, bool $draft = false): PdfBuilder
+    public function execute(string $view, #[SensitiveParameter] array $viewData, Preferences $preferences, bool $draft = false, ?string $language = null): PdfBuilder
     {
         $html = context()->scope(
             fn (): string => $this->withLocale(
-                (string) Locale::getPrimaryLanguage($preferences->locale),
+                $language ?? (string) Locale::getPrimaryLanguage($preferences->locale),
                 fn (): string => view()->first([$view], $viewData)->render(),
             ),
             hidden: ['timezone' => $preferences->timezone, 'locale' => $preferences->locale, 'letter_draft' => $draft],

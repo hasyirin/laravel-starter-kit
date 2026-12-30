@@ -51,22 +51,44 @@ class LetterPolicy
 
     public function delete(User $user, Letter $letter): bool
     {
+        if (LetterTypes::tryFind($letter->type)?->deletable() === false) {
+            return false;
+        }
+
         return $this->allowedBySource($user, $letter, 'delete');
     }
 
     private function creates(User $user, LetterType $type, Model $source): bool
     {
-        $lockedRequired = collect($type->extraFields())->contains(
-            fn (Field $field): bool => in_array($field->name, $type->lockedFields(), true) && ! $field->isOptional && $field->type !== FieldType::Group,
-        );
-
-        $signerRequired = $type->signer() === SignerRequirement::Required;
-
-        if (! $type->allowedFor($user) || $lockedRequired || ($signerRequired && $user->cannot($type->sourceAbility('print'), $source))) {
+        if (! $source instanceof ($type->source())) {
             return false;
         }
 
-        return $user->can($type->sourceAbility('create'), $source);
+        $signerRequired = $type->signer() === SignerRequirement::Required;
+
+        if (! $type->allowedFor($user) || ! $type->creatableByHand() || ($signerRequired && $user->cannot($type->sourceAbility('print'), $source))) {
+            return false;
+        }
+
+        return $user->can($type->sourceAbility('create'), $source) && ! $this->leavesLockedFieldEmpty($user, $type, $source);
+    }
+
+    private function leavesLockedFieldEmpty(User $user, LetterType $type, Model $source): bool
+    {
+        $locked = $type->lockedFields();
+        $extraLocked = in_array('extra', $locked, true);
+
+        $lockedRequired = collect($type->extraFields())->filter(
+            fn (Field $field): bool => ($extraLocked || in_array($field->name, $locked, true)) && ! $field->isOptional && $field->type !== FieldType::Group,
+        );
+
+        if ($lockedRequired->isEmpty()) {
+            return false;
+        }
+
+        $defaults = $type->extraDefaults($source, $user);
+
+        return $lockedRequired->contains(fn (Field $field): bool => $field->type === FieldType::Image || blank($defaults[$field->name] ?? null));
     }
 
     private function allowedBySource(User $user, Letter $letter, string $ability): bool

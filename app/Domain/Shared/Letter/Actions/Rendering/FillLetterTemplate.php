@@ -16,6 +16,7 @@ use App\Domain\Shared\Letter\Support\LetterView;
 use App\Domain\Shared\Letter\Support\WordLetterType;
 use App\Domain\Shared\Word\Support\WordTemplate;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -29,12 +30,20 @@ class FillLetterTemplate
 {
     use Actionable;
 
-    public function execute(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter): WordFile
+    public function execute(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, ?Model $source = null): WordFile
     {
-        $template = WordTemplate::open($type->template());
+        $path = $type->templateFor($source);
+
+        if (! in_array($path, $type->templates(), true)) {
+            $key = LetterTypes::keyOf($type);
+
+            throw new LogicException("{$key}: templateFor() gives the Word template [{$path}], but templates() does not list it, so the template check does not cover it.");
+        }
+
+        $template = WordTemplate::open($path);
         $places = $template->places();
 
-        LetterPlaces::check($type, $places);
+        LetterPlaces::check($type, $places, $path);
 
         /** @var Collection<int, string> $imageFiles */
         $imageFiles = collect();
@@ -86,7 +95,7 @@ class FillLetterTemplate
                 FieldType::List => $template->blocks($key, array_values(collect($this->items($value))
                     ->map(fn (#[SensitiveParameter] string $item): array => [$key.'.item' => $item])
                     ->all())),
-                FieldType::Table => $this->fillTable($template, $type, $field, $key, $value),
+                FieldType::Table => $this->fillTable($template, $type, $field, $key, $value, $places),
                 FieldType::Image => $this->fillImage($template, $key, $value, $places, $imageFiles),
                 FieldType::Text, FieldType::Lines, FieldType::Date, FieldType::Number, FieldType::YesNo, FieldType::Choice => $template->values([$key => $this->text($type, $field, $value)]),
             };
@@ -109,9 +118,14 @@ class FillLetterTemplate
         return $template;
     }
 
-    private function fillTable(WordTemplate $template, WordLetterType $type, Field $table, string $key, #[SensitiveParameter] mixed $value): WordTemplate
+    /**
+     * @param  list<string>  $places
+     */
+    private function fillTable(WordTemplate $template, WordLetterType $type, Field $table, string $key, #[SensitiveParameter] mixed $value, array $places): WordTemplate
     {
-        $rowPlace = array_key_first($this->cells($type, $table->children, null, $key.'.'));
+        $rowPlace = collect($this->cells($type, $table->children, null, $key.'.'))
+            ->keys()
+            ->first(fn (string $place): bool => in_array($place, $places, true));
 
         if ($rowPlace === null) {
             return $template;

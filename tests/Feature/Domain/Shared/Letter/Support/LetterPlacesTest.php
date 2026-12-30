@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Support\Field;
 use App\Domain\Shared\Letter\Support\LetterPlaces;
+use Tests\Fixtures\Support\PermitTemplatesLetter;
 use Tests\Fixtures\Support\PermitWordLetter;
 
 beforeEach(function (): void {
@@ -264,3 +265,101 @@ test('the check names the type key and every problem', function (): void {
         .'the block ${computerSigned} has no end ${/computerSigned}.',
     );
 });
+
+/**
+ * @return list<Field>
+ */
+function letterPlacesOptionalFields(): array
+{
+    return [
+        Field::text('title'),
+        Field::image('crest')->optional(),
+        Field::list('items'),
+        Field::group('works', 'Works', [
+            Field::text('contractor'),
+            Field::image('logo')->optional(),
+            Field::group('site', 'Site', [Field::text('name')]),
+            Field::table('lines', [Field::text('name')]),
+        ]),
+        Field::table('rows', [Field::text('name'), Field::number('amount')]),
+    ];
+}
+
+function letterPlacesOptionalType(bool $carbonCopies = false): PermitTemplatesLetter
+{
+    return new PermitTemplatesLetter(everyFieldPlace: false, fields: letterPlacesOptionalFields(), carbonCopies: $carbonCopies);
+}
+
+test('a type that does not require every field place fits a template without field places', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase());
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('title', 'crest:60:60', 'works', 'works.logo:20:20', 'works.lines.name', '/works', 'rows.amount'));
+})->throwsNoExceptions();
+
+test('a missing reserved place fails when field places are optional', function (string $place): void {
+    $places = collect(letterPlacesBase())->reject(fn (string $name): bool => $name === $place)->values()->all();
+
+    LetterPlaces::check(letterPlacesOptionalType(), $places);
+})->with(['referenceNumber', 'date', 'signerName'])->throws(LogicException::class, 'is missing');
+
+test('the carbon copy block stays required when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(carbonCopies: true), letterPlacesBase('carbonCopy.name'));
+})->throws(LogicException::class, 'permit-word: the Word template does not fit the letter type: the place ${carbonCopy} is missing; the place ${/carbonCopy} is missing.');
+
+test('an unknown place fails when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('unknown'));
+})->throws(LogicException::class, 'the place ${unknown} is not a place of the letter type');
+
+test('a child place without its block fails when field places are optional', function (array $places, string $problem): void {
+    expect(fn () => LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase(...$places)))
+        ->toThrow(LogicException::class, "permit-word: the Word template does not fit the letter type: {$problem}.");
+})->with([
+    'group child' => [['works.contractor'], 'the place ${works.contractor} has no block ${works} around it'],
+    'list item' => [['items.item'], 'the place ${items.item} has no block ${items} around it'],
+    'image in a group' => [['works.logo:20:20'], 'the place ${works.logo} has no block ${works} around it'],
+    'table column in a group' => [['works.lines.name'], 'the place ${works.lines.name} has no block ${works} around it'],
+    'nested group child' => [['works', 'works.site.name', '/works'], 'the place ${works.site.name} has no block ${works.site} around it'],
+    'nested group without its outer block' => [['works.site', 'works.site.name', '/works.site'], 'the place ${works.site} has no block ${works} around it; the place ${works.site.name} has no block ${works} around it; the place ${/works.site} has no block ${works} around it'],
+]);
+
+test('a block start without its end fails when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('items', 'items.item'));
+})->throws(LogicException::class, 'permit-word: the Word template does not fit the letter type: the block ${items} has no end ${/items}; the place ${items.item} has no block ${items} around it.');
+
+test('a block end before its start fails when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('/items', 'items.item', 'items'));
+})->throws(LogicException::class, 'the block end ${/items} comes before its start ${items}');
+
+test('a problem names the template file when the type has several templates', function (): void {
+    $type = new PermitTemplatesLetter(templatePaths: ['/letters/first.docx', '/letters/second.docx'], path: '/letters/first.docx', fields: [Field::text('title')], carbonCopies: false);
+
+    LetterPlaces::check($type, letterPlacesBase(), '/letters/second.docx');
+})->throws(LogicException::class, 'permit-word: the Word template [second.docx] does not fit the letter type: the place ${title} is missing.');
+
+test('the templates of an optional-place type together hold every field place', function (): void {
+    $type = new PermitTemplatesLetter(everyFieldPlace: false, fields: [Field::text('title'), Field::image('crest'), Field::list('items')], carbonCopies: false);
+
+    LetterPlaces::checkCoverage($type, [
+        letterPlacesBase('title', 'crest:60:60'),
+        letterPlacesBase('items', 'items.item', '/items'),
+    ]);
+})->throwsNoExceptions();
+
+test('a field place that no template holds fails', function (): void {
+    $type = new PermitTemplatesLetter(everyFieldPlace: false, fields: [Field::text('title'), Field::list('items'), Field::table('rows', [Field::text('name')])], carbonCopies: false);
+
+    LetterPlaces::checkCoverage($type, [letterPlacesBase('title'), letterPlacesBase('items', '/items')]);
+})->throws(LogicException::class, 'permit-word: the Word templates do not hold every field place of the letter type: the place ${items.item} is in no template; the place ${rows.name} is in no template.');
+
+test('a list block without its item place fails when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('items', '/items'));
+})->throws(LogicException::class, 'permit-word: the Word template does not fit the letter type: the list block ${items} has no item place ${items.item}.');
+
+test('a group block with only fixed text fits when field places are optional', function (): void {
+    LetterPlaces::check(letterPlacesOptionalType(), letterPlacesBase('works', '/works'));
+})->throwsNoExceptions();
+
+test('a list block without its item place fails in a type that requires every field place', function (): void {
+    $type = new PermitWordLetter(fields: [Field::list('items')], carbonCopies: false);
+
+    LetterPlaces::check($type, letterPlacesBase('items', '/items'));
+})->throws(LogicException::class, 'permit-word: the Word template does not fit the letter type: the place ${items.item} is missing.');

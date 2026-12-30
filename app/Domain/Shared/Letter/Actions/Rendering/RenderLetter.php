@@ -11,6 +11,7 @@ use App\Domain\Shared\Letter\Support\LetterView;
 use App\Domain\Shared\Letter\Support\WordLetterType;
 use App\Domain\Shared\Word\Actions\ConvertWordToPdf;
 use App\Domain\User\Support\Preferences;
+use Illuminate\Database\Eloquent\Model;
 use Locale;
 use SensitiveParameter;
 
@@ -18,10 +19,10 @@ class RenderLetter
 {
     use Actionable;
 
-    public function execute(LetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft): string
+    public function execute(LetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft, ?Model $source = null): string
     {
         if ($type instanceof WordLetterType) {
-            return $this->word($type, $data, $extra, $letter, $draft);
+            return $this->word($type, $data, $extra, $letter, $draft, $source);
         }
 
         return RenderPdf::make()
@@ -29,9 +30,9 @@ class RenderLetter
             ->generatePdfContent();
     }
 
-    private function word(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft): string
+    private function word(WordLetterType $type, #[SensitiveParameter] LetterData $data, #[SensitiveParameter] LetterData $extra, LetterView $letter, bool $draft, ?Model $source): string
     {
-        $document = FillLetterTemplate::make()->execute($type, $data, $extra, $letter);
+        $document = FillLetterTemplate::make()->execute(type: $type, data: $data, extra: $extra, letter: $letter, source: $source);
         $pdf = ConvertWordToPdf::make()->execute($document->name, $document)->content;
 
         if (! $draft) {

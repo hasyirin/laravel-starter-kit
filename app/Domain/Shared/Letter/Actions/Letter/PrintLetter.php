@@ -53,7 +53,7 @@ class PrintLetter
             printer: $printer,
         );
 
-        $content = RenderLetter::make()->execute(type: $type, data: $data, extra: $extra, letter: $view, draft: $preview);
+        $content = RenderLetter::make()->execute(type: $type, data: $data, extra: $extra, letter: $view, draft: $preview, source: $source);
 
         $file = PdfFile::named($letter->reference_number, "letter-{$letter->id}", $content);
 

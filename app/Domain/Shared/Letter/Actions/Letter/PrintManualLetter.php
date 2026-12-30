@@ -82,7 +82,7 @@ class PrintManualLetter
             printer: $actor,
         );
 
-        $content = RenderLetter::make()->execute(type: $type, data: $dataView, extra: $extraView, letter: $view, draft: $preview);
+        $content = RenderLetter::make()->execute(type: $type, data: $dataView, extra: $extraView, letter: $view, draft: $preview, source: $source);
 
         if (! $preview) {
             $this->log(

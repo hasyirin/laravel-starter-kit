@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use Tests\Fixtures\Support\PermitTemplatesLetter;
 use Tests\Fixtures\Support\PermitWordLetter;
 
 beforeEach(function (): void {
@@ -434,3 +435,50 @@ test('a template that does not fit the type is refused before the fill', functio
 
     fillLetterWord($type);
 })->throws(LogicException::class, 'permit-word: the Word template does not fit the letter type: the place ${unknown} is not a place of the letter type.');
+
+test('an optional-place type fills a template that leaves out a text field, a list, a group, a table, and an image', function (): void {
+    $type = new PermitTemplatesLetter(
+        everyFieldPlace: false,
+        path: makeLetterWordTemplate($this->directory, letterWordContent(['Body'])),
+        fields: [
+            Field::text('title'),
+            Field::list('items'),
+            Field::group('works', 'Works', [Field::text('contractor')]),
+            Field::table('lines', [Field::text('name')]),
+            Field::image('crest'),
+        ],
+        carbonCopies: false,
+    );
+
+    $file = fillLetterWord($type, [
+        'title' => 'Permit',
+        'items' => ['One'],
+        'works' => ['contractor' => 'Acme'],
+        'lines' => [['name' => 'Chair']],
+        'crest' => letterWordUpload('crest.png', File::get(base_path('tests/Fixtures/Files/pixel.png'))),
+    ]);
+
+    expect(letterWordParagraphs($this->directory, $file))->toBe(['Ref REF/1', 'Date 1 March 2026', 'Signer Aminah', 'Body'])
+        ->and(letterWordXml($this->directory, $file))->not->toContain('${')->not->toContain('<v:imagedata');
+});
+
+test('a table whose first column place is absent fills by the next column', function (): void {
+    $type = new PermitTemplatesLetter(
+        everyFieldPlace: false,
+        path: makeLetterWordTemplate($this->directory, letterWordContent([[['Amount'], ['${lines.amount}']]])),
+        fields: [Field::table('lines', [Field::text('name'), Field::number('amount')])],
+        carbonCopies: false,
+    );
+
+    $file = fillLetterWord($type, ['lines' => [['name' => 'Chair', 'amount' => 2], ['name' => 'Lamp', 'amount' => 1]]]);
+
+    expect(preg_match_all('/<w:tr[ >]/', letterWordXml($this->directory, $file)))->toBe(3)
+        ->and(array_slice(letterWordParagraphs($this->directory, $file), 3))->toBe(['Amount', '2', '1']);
+});
+
+test('a template that templates() does not list is refused', function (): void {
+    $path = makeLetterWordTemplate($this->directory, letterWordContent());
+    $type = new PermitTemplatesLetter(templatePaths: [$this->directory.'/other.docx'], path: $path, carbonCopies: false);
+
+    fillLetterWord($type);
+})->throws(LogicException::class, 'permit-word: templateFor() gives the Word template [');

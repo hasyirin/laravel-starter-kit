@@ -31,10 +31,13 @@ use Tests\Fixtures\Support\ExtraNoticeLetter;
 use Tests\Fixtures\Support\MalayNoticeLetter;
 use Tests\Fixtures\Support\NumberedPrintedLetter;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
+use Tests\Fixtures\Support\SourceTemplateNoticeLetter;
 use Tests\Fixtures\Support\WordNoticeLetter;
 use Tests\Fixtures\Word\FakeWordEngine;
+use Tests\Fixtures\Word\ReservedPlacesTemplate;
 
 beforeEach(function (): void {
+    $this->directory = storage_path('framework/testing/'.str()->uuid7());
     config(['system.locale' => 'en-MY']);
     Schema::create('fixture_crests', function (Blueprint $table): void {
         $table->id();
@@ -55,6 +58,10 @@ beforeEach(function (): void {
     $this->organization = Organization::factory()->create(['name' => 'Acme Sdn Bhd']);
     $this->printer = User::factory()->create();
     Profile::factory()->for($this->organization)->for($this->printer)->create();
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->directory);
 });
 
 function printable(string $type, array $attributes = []): Letter
@@ -417,3 +424,19 @@ test('a real print numbers the items', function (): void {
 
     expect(strtolower($text))->toContain('reminder')->and($text)->toContain('1.')->toContain('2.');
 })->group('chrome');
+
+test('the print of a Word letter uses the template of its source', function (string $sourceName, string $expected): void {
+    $engine = FakeWordEngine::bind();
+    File::ensureDirectoryExists($this->directory);
+    new ReservedPlacesTemplate()->write("{$this->directory}/branch.docx", 'Branch template');
+    app()->instance(SourceTemplateNoticeLetter::class, new SourceTemplateNoticeLetter(['Branch Sdn Bhd' => "{$this->directory}/branch.docx"]));
+    config(['system.letters.types' => [...config()->array('system.letters.types'), 'chosen' => SourceTemplateNoticeLetter::class]]);
+    $this->organization->update(['name' => $sourceName]);
+
+    printLetter(printable('chosen'));
+
+    expect($engine->lastText())->toContain('Our reference: W/1', $expected);
+})->with([
+    'a source with its own template' => ['Branch Sdn Bhd', 'Branch template'],
+    'a source with the default template' => ['Acme Sdn Bhd', 'Contractor: Example Works'],
+]);

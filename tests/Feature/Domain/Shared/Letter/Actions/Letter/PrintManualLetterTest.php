@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -37,11 +38,14 @@ use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedPrintedLetter;
 use Tests\Fixtures\Support\PrintedNoticeLetter;
+use Tests\Fixtures\Support\SourceTemplateNoticeLetter;
 use Tests\Fixtures\Support\TableNoticeLetter;
 use Tests\Fixtures\Support\WordNoticeLetter;
 use Tests\Fixtures\Word\FakeWordEngine;
+use Tests\Fixtures\Word\ReservedPlacesTemplate;
 
 beforeEach(function (): void {
+    $this->directory = storage_path('framework/testing/'.str()->uuid7());
     config(['system.locale' => 'en-MY']);
     Schema::create('fixture_crests', function (Blueprint $table): void {
         $table->id();
@@ -65,6 +69,10 @@ beforeEach(function (): void {
     $this->organization = Organization::factory()->create(['name' => 'Acme Sdn Bhd']);
     $this->actor = User::factory()->create();
     Profile::factory()->for($this->organization)->for($this->actor)->create();
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->directory);
 });
 
 function manualDetails(?User $signer = null, array $copies = [], ?string $reference = 'REF-9'): PrintDetails
@@ -405,3 +413,20 @@ test('an error in a table row of a print names the index of the input row', func
         expect(array_keys($exception->errors()))->toBe(['extra.lines.1.detail.note']);
     });
 });
+
+test('a manual Word letter uses the template of its source, and a blank one the template for no source', function (bool $withSource, string $expected): void {
+    $engine = FakeWordEngine::bind();
+    File::ensureDirectoryExists($this->directory);
+    new ReservedPlacesTemplate()->write("{$this->directory}/source.docx", 'Source template');
+    new ReservedPlacesTemplate()->write("{$this->directory}/blank.docx", 'Blank template');
+    app()->instance(SourceTemplateNoticeLetter::class, new SourceTemplateNoticeLetter(['Acme Sdn Bhd' => "{$this->directory}/source.docx"], "{$this->directory}/blank.docx"));
+    config(['system.letters.types' => [...config()->array('system.letters.types'), 'chosen' => SourceTemplateNoticeLetter::class]]);
+    $data = new WordNoticeLetter()->data($this->organization, CarbonImmutable::parse('2026-03-01'));
+
+    printManual('chosen', $data, ['remark' => 'Reminder'], source: $withSource ? $this->organization : null);
+
+    expect($engine->lastText())->toContain('Our reference: REF-9', $expected);
+})->with([
+    'from a source' => [true, 'Source template'],
+    'blank' => [false, 'Blank template'],
+]);

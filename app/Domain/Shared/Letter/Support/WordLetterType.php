@@ -4,11 +4,36 @@ declare(strict_types=1);
 
 namespace App\Domain\Shared\Letter\Support;
 
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 abstract class WordLetterType extends LetterType
 {
     abstract public function template(): string;
+
+    /**
+     * @return string
+     */
+    public function templateFor(?Model $source)
+    {
+        return $this->template();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function templates()
+    {
+        return [$this->template()];
+    }
+
+    /**
+     * @return bool
+     */
+    public function requiresEveryFieldPlace()
+    {
+        return true;
+    }
 
     final public function view(): never
     {

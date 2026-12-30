@@ -15,6 +15,8 @@ final class LetterPlaces
 
     private const string IMAGE = 'image';
 
+    private const string LIST_ITEM = 'list item';
+
     private const string NESTED_TABLE = 'nested table';
 
     private const array RESERVED_NAMES = ['referenceNumber', 'date', 'signerName', 'signerPosition', 'carbonCopies', 'carbonCopy', 'computerSigned', 'handSigned', 'extra'];
@@ -50,17 +52,10 @@ final class LetterPlaces
     /**
      * @param  list<string>  $places
      */
-    public static function check(WordLetterType $type, array $places): void
+    public static function check(WordLetterType $type, array $places, ?string $template = null): void
     {
         $expected = self::places($type);
-        $images = self::fieldPlaces($type)->filter(fn (string $kind): bool => $kind === self::IMAGE);
-        $ordered = collect($places)
-            ->map(function (string $place) use ($images): string {
-                $name = str($place)->before(':')->value();
-
-                return $images->has($name) ? $name : $place;
-            })
-            ->values();
+        $ordered = self::ordered($type, $places);
         $present = $ordered->unique();
 
         $problems = collect()
@@ -78,7 +73,41 @@ final class LetterPlaces
                 ->diff($present)
                 ->map(fn (string $place): string => "the place \${{$place}} is missing"))
             ->merge(self::unpairedBlocks($expected, $present))
-            ->merge(self::misplacedBlocks($expected, $ordered));
+            ->merge(self::misplacedBlocks($expected, $ordered))
+            ->merge(self::placesWithoutBlock($expected, $present))
+            ->merge(self::listsWithoutItem($type, $expected, $present));
+
+        if ($problems->isEmpty()) {
+            return;
+        }
+
+        $key = LetterTypes::keyOf($type);
+        $named = $template !== null && collect($type->templates())->unique()->count() > 1;
+        $subject = $named ? 'the Word template ['.basename($template).']' : 'the Word template';
+
+        throw new LogicException("{$key}: {$subject} does not fit the letter type: ".$problems->implode('; ').'.');
+    }
+
+    /**
+     * @param  list<list<string>>  $templatePlaces
+     */
+    public static function checkCoverage(WordLetterType $type, array $templatePlaces): void
+    {
+        throw_if($templatePlaces === [], LogicException::class, LetterTypes::keyOf($type).': templates() lists no Word template.');
+
+        if ($type->requiresEveryFieldPlace()) {
+            return;
+        }
+
+        $present = collect($templatePlaces)
+            ->flatMap(fn (array $places): Collection => self::ordered($type, $places))
+            ->unique();
+
+        $problems = self::fieldPlaces($type)
+            ->reject(fn (string $kind): bool => $kind === self::NESTED_TABLE)
+            ->keys()
+            ->diff($present)
+            ->map(fn (string $place): string => "the place \${{$place}} is in no template");
 
         if ($problems->isEmpty()) {
             return;
@@ -86,7 +115,24 @@ final class LetterPlaces
 
         $key = LetterTypes::keyOf($type);
 
-        throw new LogicException("{$key}: the Word template does not fit the letter type: ".$problems->implode('; ').'.');
+        throw new LogicException("{$key}: the Word templates do not hold every field place of the letter type: ".$problems->implode('; ').'.');
+    }
+
+    /**
+     * @param  list<string>  $places
+     * @return Collection<int, string>
+     */
+    private static function ordered(WordLetterType $type, array $places): Collection
+    {
+        $images = self::fieldPlaces($type)->filter(fn (string $kind): bool => $kind === self::IMAGE);
+
+        return collect($places)
+            ->map(function (string $place) use ($images): string {
+                $name = str($place)->before(':')->value();
+
+                return $images->has($name) ? $name : $place;
+            })
+            ->values();
     }
 
     /**
@@ -94,9 +140,10 @@ final class LetterPlaces
      */
     private static function places(WordLetterType $type): Collection
     {
+        $required = $type->requiresEveryFieldPlace();
         $fields = self::fieldPlaces($type)
             ->reject(fn (string $kind): bool => $kind === self::NESTED_TABLE)
-            ->map(fn (): bool => true);
+            ->map(fn (): bool => $required);
 
         return collect(self::reserved($type))->merge($fields);
     }
@@ -124,7 +171,7 @@ final class LetterPlaces
                 FieldType::Image => [$key => self::IMAGE],
                 FieldType::List => $inTable
                     ? [$key => self::PLACE]
-                    : [$key => self::PLACE, '/'.$key => self::PLACE, $key.'.item' => self::PLACE],
+                    : [$key => self::PLACE, '/'.$key => self::PLACE, $key.'.item' => self::LIST_ITEM],
                 FieldType::Group => $inTable
                     ? self::placesOf($field->children, $key.'.', true)->all()
                     : self::placesOf($field->children, $key.'.', false)
@@ -169,6 +216,42 @@ final class LetterPlaces
                     default => [],
                 };
             })
+            ->all());
+    }
+
+    /**
+     * @param  Collection<string, bool>  $expected
+     * @param  Collection<int, string>  $present
+     * @return list<string>
+     */
+    private static function placesWithoutBlock(Collection $expected, Collection $present): array
+    {
+        $optionalBlocks = self::blocks($expected)->reject(fn (string $block): bool => $expected->get($block) === true);
+
+        return array_values($present
+            ->filter(fn (string $place): bool => $expected->has($place))
+            ->flatMap(fn (string $place): array => $optionalBlocks
+                ->filter(fn (string $block): bool => str_starts_with(ltrim($place, '/'), $block.'.'))
+                ->reject(fn (string $block): bool => $present->contains($block) && $present->contains('/'.$block))
+                ->map(fn (string $block): string => "the place \${{$place}} has no block \${{$block}} around it")
+                ->all())
+            ->all());
+    }
+
+    /**
+     * @param  Collection<string, bool>  $expected
+     * @param  Collection<int, string>  $present
+     * @return list<string>
+     */
+    private static function listsWithoutItem(WordLetterType $type, Collection $expected, Collection $present): array
+    {
+        return array_values(self::fieldPlaces($type)
+            ->filter(fn (string $kind, string $item): bool => $kind === self::LIST_ITEM && $expected->get($item) !== true)
+            ->keys()
+            ->map(fn (string $item): string => str($item)->beforeLast('.item')->value())
+            ->filter(fn (string $list): bool => $present->contains($list) || $present->contains('/'.$list))
+            ->reject(fn (string $list): bool => $present->contains($list.'.item'))
+            ->map(fn (string $list): string => "the list block \${{$list}} has no item place \${{$list}.item}")
             ->all());
     }
 

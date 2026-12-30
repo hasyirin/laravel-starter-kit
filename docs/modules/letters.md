@@ -78,7 +78,7 @@ class PermitApprovalLetter extends LetterType
 }
 ```
 
-The field types are text, lines, date, number, yes or no, choice, list, table, image, and group. Make a field optional with `optional()`. Set its label with `label()`. A group holds child fields. A group that has no filled child counts as absent. A yes or no child set to no does not count as filled.
+The field types are text, lines, date, number, yes or no, choice, list, table, image, and group. Make a field optional with `optional()`. Set its label with `label()`. Add a help text to a field with `description()`. The form shows it with the input, and a letter never prints it. A group holds child fields. A group that has no filled child counts as absent. A yes or no child set to no does not count as filled.
 
 The form shows a label as written. For a label in the page language, write `->label(__('key'))`. A message names a field as inside a sentence. It writes the first word in lower case, unless a later letter of that word is a capital, as in "MyKad". The other words keep their case. A field without a label gets its name in lower case in a message. To keep an acronym, give the field a label. A letter never prints a label.
 
@@ -98,26 +98,115 @@ An uploaded extra image belongs to the letter. After a save commits, `SaveLetter
 
 Override these methods only when the letter type needs them.
 
-| Method                   | Default                 | Meaning                                                                                                                 |
-| ------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `label()`                | the headline of the key | The name of the letter type in the letter form, the letters table, and the compose page.                                |
-| `locale()`               | `system.locale`         | The locale of the text and of the date.                                                                                 |
-| `dateFormat()`           | `d MMMM y`              | The ICU format of the letter date.                                                                                      |
-| `signer()`               | optional                | `SignerRequirement::Required`, `SignerRequirement::Optional`, or `SignerRequirement::Hidden`.                           |
-| `signers()`              | all users               | Narrows the users who can sign.                                                                                         |
-| `allowedFor()`           | everyone                | Says which printers may use the letter type. See [Access](#access).                                                     |
-| `keepsPrints()`          | false                   | If true, each print is stored as a kept print.                                                                          |
-| `letterhead()`           | none                    | A fixed `Letterhead` or `LetterheadView`. It wins over the stored letterheads. Blade letter types only.                 |
-| `template()`             | none                    | The path of the Word template. Word letter types only, and required there. See **Write a Word Letter Type**.            |
-| `offersCarbonCopies()`   | true                    | Shows the carbon copy fields in the letter form and on the compose page. If false, the letter prints no carbon copies.  |
-| `offersLetterhead()`     | true                    | Shows the letterhead switch in the letter form.                                                                         |
-| `offersComputerSigned()` | false                   | Shows the computer-signed switch in the letter form.                                                                    |
-| `lockedFields()`         | none                    | Names of extra fields and form parts that the user cannot change.                                                       |
-| `extraFields()`          | none                    | Fields that the user types for one letter, for example a remark. The view gets them as `$extra`.                        |
+| Method                      | Default                 | Meaning                                                                                                                                                 |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label()`                   | the headline of the key | The name of the letter type in the letter form, the letters table, and the compose page.                                                                |
+| `locale()`                  | `system.locale`         | The locale of the text and of the date.                                                                                                                 |
+| `dateFormat()`              | `d MMMM y`              | The ICU format of the letter date.                                                                                                                      |
+| `signer()`                  | optional                | `SignerRequirement::Required`, `SignerRequirement::Optional`, or `SignerRequirement::Hidden`.                                                           |
+| `signers()`                 | all users               | Narrows the users who can sign. See [Signers](#signers).                                                                                                |
+| `allowedFor()`              | everyone                | Says which printers may use the letter type. See [Access](#access).                                                                                     |
+| `creatableByHand()`         | true                    | If false, a user cannot create a letter of this type. See [Letters That Only the App Makes or Keeps](#letters-that-only-the-app-makes-or-keeps).        |
+| `deletable()`               | true                    | If false, a user cannot delete a letter of this type.                                                                                                   |
+| `numbered()`                | does nothing            | Runs when a letter gets its reference number. See [Run Code When a Letter Gets Its Number](#run-code-when-a-letter-gets-its-number).                    |
+| `keepsPrints()`             | false                   | If true, each print is stored as a kept print.                                                                                                          |
+| `letterhead()`              | none                    | A fixed `Letterhead` or `LetterheadView`. It wins over the stored letterheads. Blade letter types only.                                                 |
+| `template()`                | none                    | The path of the Word template. Word letter types only, and required there. See [Choose a Template for Each Source](#choose-a-template-for-each-source). |
+| `templateFor()`             | `template()`            | The Word template for one source. Word letter types only.                                                                                               |
+| `templates()`               | `template()` only       | The paths of all the Word templates of the type. Word letter types only.                                                                                |
+| `requiresEveryFieldPlace()` | true                    | If false, a Word template can leave out field places. Word letter types only.                                                                           |
+| `offersCarbonCopies()`      | true                    | Shows the carbon copy fields in the letter form and on the compose page. If false, the letter prints no carbon copies.                                  |
+| `offersLetterhead()`        | true                    | Shows the letterhead switch in the letter form.                                                                                                         |
+| `offersComputerSigned()`    | false                   | Shows the computer-signed switch in the letter form.                                                                                                    |
+| `lockedFields()`            | none                    | Names of extra fields and form parts that the user cannot change.                                                                                       |
+| `extraFields()`             | none                    | Fields that the user types for one letter, for example a remark. The view gets them as `$extra`.                                                        |
+| `extraDefaults()`           | none                    | The first values of the extra fields of a new letter. See [Default Values of Extra Fields](#default-values-of-extra-fields).                            |
 
 A new letter gets today as its date, in `system.timezone`. A letter printed without a date also uses today in `system.timezone`.
 
 `offersLetterhead()` and `letterhead()` are final in a Word letter type. A Word letter type has no kit letterhead.
+
+#### Signers
+
+The signer list starts from the users who have a position, sorted by name. In the letter form, these are only users of the organization of the printer. If the printer has no organization, the list is empty. `signers()` narrows this list.
+
+`signers()` gets the letter source as the third argument. The source is null on a blank manual letter. This example leaves out the applicant of the permit:
+
+```php
+public function signers(Builder $users, User $printer, ?Model $source = null): Builder
+{
+    if ($source instanceof Permit) {
+        $users->whereKeyNot($source->applicant_id);
+    }
+
+    return $users;
+}
+```
+
+Only narrow the query. Never add an `orWhere`, because it adds users that the kit left out.
+
+`SaveLetter` does not call `signers()`. It only checks that a newly chosen signer has a position. An app action that makes many letters starts from `LetterType::signerQuery()`, so that it follows the same list as the form. Set `acrossOrganizations` to true to include the users of all organizations.
+
+```php
+$users = LetterType::signerQuery($printer, acrossOrganizations: false);
+
+$signer = $type->signers($users, $printer, $permit)->whereKey($signerId)->firstOrFail();
+```
+
+Make a new query for each letter, because `signers()` changes the query.
+
+#### Default Values of Extra Fields
+
+`extraDefaults()` gives the first values of the extra fields. It returns them by field name, in the form that `data()` uses.
+
+```php
+public function extraDefaults(Model $source, User $user): array
+{
+    return ['remark' => $source->remark];
+}
+```
+
+- The letter form uses the defaults for a new letter only, also after a change of the type. A saved letter keeps its own values. The compose page does not use the defaults.
+- A field that is not locked is prefilled, and the user can change it.
+- A locked field shows the default. At the save, the kit takes the value from the server again, not from the browser.
+- A locked required field without a default refuses the type for a new letter. This also holds when `lockedFields()` holds `extra`, which locks all extra fields.
+- The kit ignores the default of an image field and a key that is not a field. So a locked required image field always refuses the type.
+- The method can run several times in one request. Keep it cheap.
+
+#### Letters That Only the App Makes or Keeps
+
+Use these methods when an app action makes or removes the letters of a type.
+
+- If `creatableByHand()` is false, a user cannot create a letter of the type. The letter form does not offer the type for a new letter.
+- If `deletable()` is false, a user cannot delete a letter of the type.
+
+Both also hold for a user with `bypass-authorization`. Letters that exist stay, and a user can still change and print them. The compose page still offers the type.
+
+`SaveLetter` and `DeleteLetter` do not check these methods. So an app action can still make or delete the letter. `LetterPolicy` refuses `create` or `delete` for such a type, so do not authorize the app action with that ability.
+
+#### Run Code When a Letter Gets Its Number
+
+The kit calls `numbered()` each time the reference number of a letter goes from empty to a value:
+
+- At the first print of a letter with an automatic number.
+- At a save that stores a typed reference number or an override number.
+
+It does not call `numbered()` at a reprint, at a preview, or for a manual letter. It does not call it when a number changes or is cleared. A number that is typed again after a clear calls it again.
+
+This example moves the source to its next state:
+
+```php
+public function numbered(Letter $letter, Model $source, User $printer): void
+{
+    $source->state->transitionTo(Issued::class);
+}
+```
+
+`numbered()` runs in the transaction of the number. If it throws, the letter gets no number, and a save stores nothing. At a print, a letter whose source no longer exists gets no number. A direct caller of `SaveLetter` that catches the throw reads the letter again before a retry. Otherwise the letter object still holds the number, and the retry does not call `numbered()`.
+
+If `numbered()` throws an `Illuminate\Validation\ValidationException`, the user sees its message. At a save, the letter form shows the message at the number field. If the key names the signer or an extra field, the message shows at that field. At a print, the message shows as a toast.
+
+The first print holds the letter data from before `numbered()`. The kit builds the letter data first, and then it gives the number.
 
 ### 3. Write the View
 
@@ -207,6 +296,33 @@ class PermitNoticeLetter extends WordLetterType
 
 Register the class in `system.letters.types`, as in **Register the Letter Type**.
 
+### Choose a Template for Each Source
+
+A Word letter type can have more than one template. `templateFor()` chooses the template from the letter source. The source is null on a blank manual letter. `templates()` lists all the paths.
+
+```php
+public function templateFor(?Model $source): string
+{
+    if ($source instanceof Permit && $source->conditions !== null) {
+        return resource_path('templates/letters/permit-notice-conditions.docx');
+    }
+
+    return $this->template();
+}
+
+public function templates(): array
+{
+    return [
+        $this->template(),
+        resource_path('templates/letters/permit-notice-conditions.docx'),
+    ];
+}
+```
+
+Each path that `templateFor()` returns must be in `templates()`. Otherwise the fill throws a `LogicException`.
+
+By default, each template must hold every field place. If `requiresEveryFieldPlace()` returns false, the [Place Check](#place-check) changes.
+
 A Word letter type has no view. It has no letterhead choice and no kit letterhead. Put the letterhead in the header of the Word template. The template author places the whole letter: the reference number, the date, the data, the signer, and the carbon copies.
 
 ### Reserved Places
@@ -256,7 +372,7 @@ In a table cell, a list column joins its items with line breaks. A group column 
 
 ### Place Check
 
-`LetterPlaces::check()` compares the places of the Word template with the fields of the letter type. It refuses the template when it finds one of these problems:
+`LetterPlaces::check()` compares the places of one Word template with the fields of the letter type. It refuses the template when it finds one of these problems:
 
 - An unknown place.
 - A missing required place.
@@ -266,7 +382,14 @@ In a table cell, a list column joins its items with line breaks. A group column 
 - A block marker that appears twice.
 - A place of a child outside the block of its parent.
 
-`FillLetterTemplate` runs the same check before it fills the template. `tests/Feature/Domain/Shared/Letter/WordLetterTemplatesTest.php` checks the template of every registered Word letter type. An app inherits this test, so a wrong template fails the build.
+If `requiresEveryFieldPlace()` returns false, a template can leave out field places. These rules still hold:
+
+- The required reserved places stay required.
+- A place of a child needs the block of its parent.
+- A list block needs its item place `${name.item}`.
+- Each field place must be in at least one template of `templates()`. `LetterPlaces::checkCoverage()` checks this in the test below, not at a print.
+
+`FillLetterTemplate` runs `LetterPlaces::check()` on the chosen template before it fills it. `tests/Feature/Domain/Shared/Letter/WordLetterTemplatesTest.php` checks every template of every registered Word letter type. It also checks that together the templates hold every field place. An app inherits this test, so a wrong template fails the build.
 
 ### Template Rules
 
@@ -441,7 +564,13 @@ return $pdf->download('sales.pdf');
 </x-letterhead>
 ```
 
-`$placement` is a `Placement`, for example `Placement::of($user->profile)`. The component finds the best letterhead for it. `RenderPdf` takes the view, the view data, the preferences (timezone and locale), and an optional draft flag.
+`$placement` is a `Placement`, for example `Placement::of($user->profile)`. The component finds the best letterhead for it. `RenderPdf` takes the view, the view data, the preferences (timezone and locale), an optional draft flag, and an optional language.
+
+Without `language`, the language of the text comes from the locale of the preferences. With `language`, the text is in that language, and the dates stay in the locale. Pass a language that the app supports.
+
+```php
+$pdf = RenderPdf::make()->execute('pdf.sales', ['sales' => $sales], Preferences::current(), language: 'ms');
+```
 
 Put the view in the folder resources/views/pdf, for example resources/views/pdf/sales.blade.php. The letter stylesheet `resources/css/letter.css` scans this folder for Tailwind classes. A view in another folder gets only the classes that the letter views and components already use. Run `bun run build` after you add a view or a class.
 
@@ -479,9 +608,17 @@ public function sourceAbility(string $letterAbility): string
 
 `LetterPolicy` also asks `LetterType::allowedFor()` for `print`, `create`, and `update`. A user that the letter type does not allow can still view the letter. That user cannot print it, preview it, upload its signed scan, or change it. The letters table hides these actions.
 
-`allowedFor()` limits who may use a letter type. It does not stop the cleanup of old letters. So `delete` needs only the source ability. If a letter type later refuses everyone, its letters can still be deleted.
+`allowedFor()` limits who may use a letter type. It does not stop the cleanup of old letters. So `delete` needs only the source ability. If a letter type later refuses everyone, its letters can still be deleted. A letter type with a false `deletable()` also refuses `delete`.
 
-`create` also refuses a letter type that the user cannot save. This is a type with a required signer when the user cannot `print`, or a type that locks a required extra field. `create` without a type passes when one letter type of the source passes. So the letters table shows its create button only when the type list of the form has a type.
+`create` also refuses these letter types:
+
+- A type whose `creatableByHand()` is false.
+- A type with a required signer, when the user cannot `print`.
+- A type that locks a required extra field for which `extraDefaults()` gives no value.
+
+`create` without a type passes when one letter type of the source passes. The letters table shows its create button only when the user may create, and one type is allowed and creatable by hand.
+
+A user with `bypass-authorization` passes `LetterPolicy`. The kit still applies `allowedFor()`, `creatableByHand()`, and `deletable()` to that user in the letters table and the letter form. The other two `create` refusals do not apply. So the form can offer a type with a locked required field without a default, and the save then gives a validation error.
 
 A letter of an unknown type has a key that is not in `system.letters.types` any more, for example after a letter type was removed. Such a letter passes only `view` and `delete`. `view` needs the `view` and the `update` ability of the source. `delete` needs only the `update` ability. An unknown type has no `sourceAbility()` mapping, so the policy cannot map `view` to an ability that only staff have. So the policy also asks for `update`, because in many apps only staff can `update` a source. It keeps `view`, because a user who can `update` the source cannot always `view` it. The letters table shows its raw key as the type. `DeleteLetter` does not release its number.
 
@@ -515,7 +652,7 @@ Each print writes an audit entry with the event `printed-manual-letter`. Through
 
 `PruneAuditLog` archives old entries, then deletes their media and rows. See `AUDIT_RETENTION_DAYS` in `config/system.php`. Do not use the `activitylog:clean` command of the package. It deletes rows by query and leaves the images of manual letters.
 
-The signer list on this page holds all staff with a position, in any organization.
+The signer list on this page holds all staff with a position, in any organization. `signers()` of the letter type can narrow it.
 
 ## Fonts
 
@@ -661,10 +798,19 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a number that repeats the reference of a deleted letter is refused and not used
 - the key uses the organization of a deleted signature profile
 - a letter that already has a reference number but no date gets today
+- the first number calls the numbered hook once with the stored number, the source and the printer
+- without a loaded source the numbered hook gets the source of the letter
+- a reprint does not call the numbered hook
+- a typed reference number at the print does not call the numbered hook
+- a throw in the numbered hook at the print leaves no number and does not move the sequence
+- a change that the numbered hook makes to the source stays, and the caller sees it
+- a change that the numbered hook makes to the source rolls back when the hook throws after it
+- a letter whose source no longer exists is refused, gets no number and does not move the sequence
 
 ### DeleteLetter
 
 - deleting a letter soft deletes it
+- the app deletes a letter of a type that users cannot delete by hand
 - a delete in the current cycle records an undo
 - a deleted number is not given again
 - a delete after the cycle ended records nothing and keeps the number
@@ -704,6 +850,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a failed Word conversion throws, keeps the number, and the retry uses it
 - a real print keeps the downloaded bytes
 - a real print numbers the items
+- the print of a Word letter uses the template of its source
 
 ### PrintManualLetter
 
@@ -733,6 +880,9 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a manual Word print writes its audit entry, logs no letterhead, and has no draft mark
 - a manual Word preview writes no audit entry and has the draft mark
 - a failed render hides the letter data in the frame of the print
+- a print logs the table rows in the order of the input, also in a table inside a group
+- an error in a table row of a print names the index of the input row
+- a manual Word letter uses the template of its source, and a blank one the template for no source
 
 ### SaveLetter
 
@@ -748,6 +898,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a letter type that hides the signer refuses a signer
 - computer signed forces the letterhead
 - a letter type that is not allowed for the user is refused
+- the app saves a letter of a type that users cannot create by hand
 - a source that does not fit the letter type is refused
 - the type of a saved letter cannot change
 - the source of a saved letter cannot change
@@ -781,6 +932,16 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - an override number below 1 is refused
 - clearing a typed reference number clears the sequence key
 - a missing extra field is named by its label in the message
+- a typed reference number at a save calls the numbered hook once with the stored number, the source and the user
+- a second save and a changed reference number do not call the numbered hook
+- a cleared reference number does not call the numbered hook, and the next reference number calls it again
+- a save without a reference number does not call the numbered hook
+- an override number at a save calls the numbered hook, and the later print does not
+- a throw in the numbered hook at a save stores no new letter
+- a throw in the numbered hook at a save keeps the saved letter unchanged
+- a changed override number does not call the numbered hook again
+- a save stores the table rows in the order of the input, also in a table inside a group
+- an error in a table row names the index of the input row
 
 ### UploadSignedScan
 
@@ -845,6 +1006,9 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - HTML and a place in a table cell stay literal text
 - an empty table removes its row and keeps the header row
 - a template that does not fit the type is refused before the fill
+- an optional-place type fills a template that leaves out a text field, a list, a group, a table, and an image
+- a table whose first column place is absent fills by the next column
+- a template that templates() does not list is refused
 
 ### RenderLetter
 
@@ -861,6 +1025,9 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - it renders a view to a pdf
 - it marks a draft
 - it formats dates in the letter locale and time zone
+- it takes the text language from the letter locale without a language
+- it renders the text in the given language and the date in the letter locale
+- it restores the request language after a failed render in another language
 - it prints html in letter data as text
 - it uses the Chrome in the app folder when the folder exists
 - it uses the default Chrome folder when the app folder has none
@@ -916,6 +1083,13 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - create without a type skips letter types that are not allowed for the user
 - create fails for a letter type the user cannot save, with or without the type
 - a letter of an unknown type passes only view, with view and update on the source, and delete, with update
+- a letter type that users cannot create or delete by hand passes view, print, and update only
+- create without a type skips letter types that users cannot create by hand
+- create passes for a type that locks a required extra field only when its default fills the field
+- create computes the extra defaults only for a type that locks a required extra field
+- create refuses a type that locks the whole extra part when a required extra field has no default
+- create does not compute the extra defaults when the source refuses the letter
+- create refuses a type whose source class is not the class of the source
 
 ### LetterheadPolicy
 
@@ -926,6 +1100,9 @@ The names of the tests of the module. A failing test fails the build, so each ru
 
 - it declares a field with a name, a type and children
 - it chains optional and label without changing the original field
+- it keeps the description through optional and label in any order
+- it adds a description without changing the original field
+- it names a described field only by its label
 - it gives group, list and table rules with dot keys
 - it refuses an image column in a table
 - it refuses an image field in a group column of a table
@@ -1005,6 +1182,19 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a field with a reserved name is refused
 - a table column that is a table is refused
 - the check names the type key and every problem
+- a type that does not require every field place fits a template without field places
+- a missing reserved place fails when field places are optional
+- the carbon copy block stays required when field places are optional
+- an unknown place fails when field places are optional
+- a child place without its block fails when field places are optional
+- a block start without its end fails when field places are optional
+- a block end before its start fails when field places are optional
+- a problem names the template file when the type has several templates
+- the templates of an optional-place type together hold every field place
+- a field place that no template holds fails
+- a list block without its item place fails when field places are optional
+- a group block with only fixed text fits when field places are optional
+- a list block without its item place fails in a type that requires every field place
 
 ### LetterType
 
@@ -1015,10 +1205,17 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - it refuses a value that fails its field rule
 - it maps letter abilities to source abilities
 - it has safe defaults
+- a letter type fills no extra field by default
 - the label is the headline of the config key by default
 - a letter type can override its label
 - it names a group member by its label when a value fails its rule
 - a letter type formats a date in its format and locale
+- the numbered hook changes nothing by default
+- a preview and a manual letter do not call the numbered hook
+- the base signer query has the users with a position in the organization of the printer, by name
+- the base signer query across organizations has the users with a position in every organization
+- the base signer query has no user for a printer without an organization, unless across organizations
+- a letter type without an override keeps the signers with a source
 
 ### LetterTypes
 
@@ -1057,6 +1254,11 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - the Word template of each registered Word letter type fits its letter type
 - the committed kit example Word template has the places that its generator writes
 - a fill of the kit example leaves no unfilled place and keeps only the signing block of the print
+- each template of a type that requires every field place must hold every field place
+- the templates of an optional-place type fit when together they hold every field place
+- a field place that no template of an optional-place type holds fails the check
+- a type with the default reports a missing field place once
+- a type whose templates() lists no template fails the check
 
 <!-- /generated:test-rules -->
 
@@ -1077,6 +1279,12 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a choice lists its options
 - an image renders the file upload bound to the field
 - a label comes from the field, or from its name
+- each field type shows its description under its label
+- the description of a field stands between its label and its input
+- a description with HTML shows as plain text
+- a field without a description prints no description element
+- a described table column shows its description in each row
+- an optional field with a description shows the text and no required mark
 - an optional field is not marked required
 - a required field inside a group or a table row is marked required
 - a locked field is disabled and the others are not
@@ -1125,6 +1333,7 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a source id or a search that does not fit the key type is not sent as a key
 - a search that is a valid uuid is not sent as a key, because a letter source has an integer key
 - a letter start fills the print details and the extra values of the letter
+- a letter start keeps the group columns of a table, from the source data and from the letter
 - a print downloads the letter and writes one audit entry, no letter row, no mark
 - an unreadable letter is an error on the type
 - a preview downloads a draft and writes no audit entry
@@ -1134,6 +1343,8 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - an upload ends on the audit entry
 - the same upload prints again after a fix
 - a signer must have a position and be in the list
+- a blank start lists the signer that the source leaves out, and a source or a letter start does not
+- a change of the source builds the signer list again and refuses a signer that it leaves out
 - a required signer is checked
 - a system administrator without an organization can pick a signer and print a type that needs one
 - a system administrator can pick staff and departments of another organization

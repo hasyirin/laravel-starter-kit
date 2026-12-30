@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Common\Support\WordFile;
-use App\Domain\Shared\Letter\Actions\FillLetterTemplate;
+use App\Domain\Shared\Letter\Actions\Rendering\FillLetterTemplate;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Letter\Support\LetterData;
 use App\Domain\Shared\Letter\Support\LetterPlaces;

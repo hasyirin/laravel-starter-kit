@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\DataTables\Internal\Organization;
 
-use App\Domain\Shared\Letter\Actions\DeleteLetterhead;
+use App\Domain\Shared\Letter\Actions\Letterhead\DeleteLetterhead;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Filament\Actions\CreateAction;

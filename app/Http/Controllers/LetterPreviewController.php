@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Domain\Shared\Letter\Actions\PrintLetter;
+use App\Domain\Shared\Letter\Actions\Letter\PrintLetter;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\User\Models\User;
 use Illuminate\Http\Response;

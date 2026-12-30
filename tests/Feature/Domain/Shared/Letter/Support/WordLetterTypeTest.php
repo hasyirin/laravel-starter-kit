@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Domain\Shared\Letter\Actions\BuildLetterView;
-use App\Domain\Shared\Letter\Actions\ResolveLetterhead;
+use App\Domain\Shared\Letter\Actions\Letterhead\ResolveLetterhead;
+use App\Domain\Shared\Letter\Actions\Rendering\BuildLetterView;
 use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
 use Tests\Fixtures\Support\PermitWordLetter;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms\Shared;
 
-use App\Domain\Shared\Letter\Actions\SaveLetter;
+use App\Domain\Shared\Letter\Actions\Letter\SaveLetter;
 use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;

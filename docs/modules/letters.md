@@ -662,11 +662,6 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - the key uses the organization of a deleted signature profile
 - a letter that already has a reference number but no date gets today
 
-### BuildLetterView
-
-- a type that offers carbon copies prints the stored carbon copies
-- a type that offers no carbon copies prints none, even when the letter has stored carbon copies
-
 ### DeleteLetter
 
 - deleting a letter soft deletes it
@@ -675,43 +670,6 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a delete after the cycle ended records nothing and keeps the number
 - a delete of a typed reference number records nothing
 - a delete of a letter of an unknown type records nothing
-
-### FillLetterTemplate
-
-- the reserved places fill with the reference number, date, signer name, and signer position
-- a letter without a reference number, a signer, or a position fills them empty
-- the file takes the reference number as its name, or the type key without one
-- the signer name place can be left out when the signer is hidden
-- the carbon copies block is kept once and the carbon copy block repeats for each carbon copy
-- the carbon copies block is removed when there are no carbon copies
-- the carbon copy block without a wrapper is removed when there are no carbon copies
-- a type without carbon copies ignores the carbon copies of the letter
-- a computer-signed print keeps the computer-signed block and removes the hand-signed block
-- text, number, date, and choice fields fill their places
-- a line break in a lines field becomes a Word line break
-- a yes/no field fills with yes or no in the language of the type locale
-- an empty optional value fills with an empty string
-- extra fields fill their extra places
-- HTML and a place in a value stay literal text
-- an image fills its place with the size in the place and leaves no temporary file
-- a WebP image is converted to PNG
-- a fill that fails after an image is written leaves no temporary file
-- an empty optional image fills nothing
-- a list repeats its block for each item and an empty list removes the block
-- a group block is kept once with its children when filled and removed when absent
-- a group that holds a list and an image fills them inside the kept block
-- a table repeats its row for each item and fills list and group columns
-- HTML and a place in a table cell stay literal text
-- an empty table removes its row and keeps the header row
-- a template that does not fit the type is refused before the fill
-
-### FindLetterhead
-
-- the letterhead for the branch and department wins
-- the branch letterhead wins over the department letterhead, and the department letterhead over the organization letterhead
-- two departments with the same name in two branches get their own letterheads
-- a placement without a branch or department matches only organization-wide letterheads
-- no match gives null
 
 ### PrintLetter
 
@@ -776,35 +734,6 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a manual Word preview writes no audit entry and has the draft mark
 - a failed render hides the letter data in the frame of the print
 
-### RenderLetter
-
-- a Blade letter renders through Chrome with the draft mark of a preview
-- a Word letter fills its template and converts it without Chrome
-- a Word preview has the draft mark in the language of the type
-- a Word print has no draft mark
-- a failed Word conversion throws
-- a Word render leaves no temporary Word file, also when the conversion fails
-- a real Word preview is a PDF with the letter text and the draft mark
-
-### RenderPdf
-
-- it renders a view to a pdf
-- it marks a draft
-- it formats dates in the letter locale and time zone
-- it prints html in letter data as text
-- it uses the Chrome in the app folder when the folder exists
-- it uses the default Chrome folder when the app folder has none
-- it loads no local file
-- it hides the view data in its own frame of the trace of a failed render
-
-### ResolveLetterhead
-
-- the letterhead of the letter type wins
-- the signer placement wins over the printer placement
-- the printer placement is used without a signer
-- the printer placement is used when the signer placement has no letterhead
-- no match gives null
-
 ### SaveLetter
 
 - saving keeps the source, the type, the reference number, the date, and the carbon copies
@@ -853,6 +782,26 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - clearing a typed reference number clears the sequence key
 - a missing extra field is named by its label in the message
 
+### UploadSignedScan
+
+- a new signed scan replaces the old one
+
+### FindLetterhead
+
+- the letterhead for the branch and department wins
+- the branch letterhead wins over the department letterhead, and the department letterhead over the organization letterhead
+- two departments with the same name in two branches get their own letterheads
+- a placement without a branch or department matches only organization-wide letterheads
+- no match gives null
+
+### ResolveLetterhead
+
+- the letterhead of the letter type wins
+- the signer placement wins over the printer placement
+- the printer placement is used without a signer
+- the printer placement is used when the signer placement has no letterhead
+- no match gives null
+
 ### SaveLetterhead
 
 - saving keeps the placement, the name, and one header and one footer image
@@ -862,6 +811,61 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - a placement without a branch or department is unique too
 - another placement, or a placement freed by a delete, is allowed
 - saving a letterhead again keeps its own placement
+
+### BuildLetterView
+
+- a type that offers carbon copies prints the stored carbon copies
+- a type that offers no carbon copies prints none, even when the letter has stored carbon copies
+
+### FillLetterTemplate
+
+- the reserved places fill with the reference number, date, signer name, and signer position
+- a letter without a reference number, a signer, or a position fills them empty
+- the file takes the reference number as its name, or the type key without one
+- the signer name place can be left out when the signer is hidden
+- the carbon copies block is kept once and the carbon copy block repeats for each carbon copy
+- the carbon copies block is removed when there are no carbon copies
+- the carbon copy block without a wrapper is removed when there are no carbon copies
+- a type without carbon copies ignores the carbon copies of the letter
+- a computer-signed print keeps the computer-signed block and removes the hand-signed block
+- text, number, date, and choice fields fill their places
+- a line break in a lines field becomes a Word line break
+- a yes/no field fills with yes or no in the language of the type locale
+- an empty optional value fills with an empty string
+- extra fields fill their extra places
+- HTML and a place in a value stay literal text
+- an image fills its place with the size in the place and leaves no temporary file
+- a WebP image is converted to PNG
+- a fill that fails after an image is written leaves no temporary file
+- an empty optional image fills nothing
+- a list repeats its block for each item and an empty list removes the block
+- a group block is kept once with its children when filled and removed when absent
+- a group that holds a list and an image fills them inside the kept block
+- a table repeats its row for each item and fills list and group columns
+- HTML and a place in a table cell stay literal text
+- an empty table removes its row and keeps the header row
+- a template that does not fit the type is refused before the fill
+
+### RenderLetter
+
+- a Blade letter renders through Chrome with the draft mark of a preview
+- a Word letter fills its template and converts it without Chrome
+- a Word preview has the draft mark in the language of the type
+- a Word print has no draft mark
+- a failed Word conversion throws
+- a Word render leaves no temporary Word file, also when the conversion fails
+- a real Word preview is a PDF with the letter text and the draft mark
+
+### RenderPdf
+
+- it renders a view to a pdf
+- it marks a draft
+- it formats dates in the letter locale and time zone
+- it prints html in letter data as text
+- it uses the Chrome in the app folder when the folder exists
+- it uses the default Chrome folder when the app folder has none
+- it loads no local file
+- it hides the view data in its own frame of the trace of a failed render
 
 ### StampDraftMark
 
@@ -874,10 +878,6 @@ The names of the tests of the module. A failing test fails the build, so each ru
 - bytes that are not a PDF throw a runtime exception that wraps the FPDI error
 - a draft mark without text throws
 - a draft mark with no Windows-1252 form throws
-
-### UploadSignedScan
-
-- a new signed scan replaces the old one
 
 ### Letter
 

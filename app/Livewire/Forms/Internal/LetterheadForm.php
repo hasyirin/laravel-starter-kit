@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms\Internal;
 
-use App\Domain\Shared\Letter\Actions\SaveLetterhead;
+use App\Domain\Shared\Letter\Actions\Letterhead\SaveLetterhead;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\Field;
 use App\Domain\Shared\Media\Enums\MediaCollection;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Components;
 
 use App\Domain\Shared\Actor\Models\Action;
-use App\Domain\Shared\Letter\Actions\ResolveLetterhead;
+use App\Domain\Shared\Letter\Actions\Letterhead\ResolveLetterhead;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\LetterheadView;

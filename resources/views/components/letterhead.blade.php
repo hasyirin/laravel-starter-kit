@@ -5,7 +5,7 @@
 ])
 
 @php
-    use App\Domain\Shared\Letter\Actions\FindLetterhead;
+    use App\Domain\Shared\Letter\Actions\Letterhead\FindLetterhead;
     use App\Domain\Shared\Media\Enums\MediaCollection;
     use App\Domain\Shared\Letter\Models\Letterhead;
     use App\Domain\Shared\Letter\Support\LetterheadView;

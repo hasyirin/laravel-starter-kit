@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
-use App\Domain\Shared\Letter\Actions\SaveLetter;
+use App\Domain\Shared\Letter\Actions\Letter\SaveLetter;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\CarbonCopy;

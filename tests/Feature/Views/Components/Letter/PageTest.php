@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Domain\Shared\Letter\Actions\RenderPdf;
+use App\Domain\Shared\Letter\Actions\Rendering\RenderPdf;
 use App\Domain\User\Support\Preferences;
 use Dom\Element;
 use Dom\HTMLDocument;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\DataTables;
 
-use App\Domain\Shared\Letter\Actions\DeleteLetter;
-use App\Domain\Shared\Letter\Actions\PrintLetter;
-use App\Domain\Shared\Letter\Actions\UploadSignedScan;
+use App\Domain\Shared\Letter\Actions\Letter\DeleteLetter;
+use App\Domain\Shared\Letter\Actions\Letter\PrintLetter;
+use App\Domain\Shared\Letter\Actions\Letter\UploadSignedScan;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\LetterTypes;
 use App\Domain\Shared\Media\Enums\MediaCollection;

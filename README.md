@@ -174,6 +174,8 @@ composer dev
 
 This runs `php artisan dev`. It starts `php artisan serve`, Horizon, the Vite dev server, and Pail when the `pcntl` extension is on. Horizon runs instead of `queue:listen`, so restart its tab after you change job code.
 
+To pull a new kit version into an app, follow [Upgrades](docs/upgrades/README.md).
+
 ## Quality Checks
 
 | Command                | Description                                                                                                                 |

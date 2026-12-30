@@ -205,3 +205,11 @@ The default labels: each triage role uses its own name as the label. See `docs/a
 ### Domain docs
 
 Single-context: `GLOSSARY.md` at the repo root, the starter kit's ADRs in `docs/adr/kit/`, and the app's own ADRs in `docs/adr/`. See `docs/agents/domain.md`.
+
+## Kit upgrades
+
+Apps pull this kit with git.
+
+- In the kit, a change that breaks an app or needs work in an app adds its entry to `docs/upgrades/next.md` in the same commit.
+- In an app, when you pull the kit, follow `docs/upgrades/README.md`.
+- In an app, keep `docs/kit.md` as the rules at its top say.

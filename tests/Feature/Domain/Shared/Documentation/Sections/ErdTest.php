@@ -7,6 +7,27 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+beforeEach(function (): void {
+    $this->connection = config('database.default');
+
+    config([
+        'database.connections.erd' => [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'use_native_json' => true,
+            'use_native_jsonb' => true,
+        ],
+        'database.default' => 'erd',
+    ]);
+});
+
+afterEach(function (): void {
+    config(['database.default' => $this->connection]);
+    DB::purge('erd');
+});
+
 test('the diagram shows each table with its columns, simple types, and keys', function (): void {
     Schema::create('fixture_shelves', function (Blueprint $table): void {
         $table->id();
@@ -87,13 +108,17 @@ test('each column shows a simple type instead of the SQLite type', function (str
     'a type with a simple name' => ['text', 'text'],
 ]);
 
-test('the diagram leaves out the tables of the framework', function (string $table): void {
+test('the diagram leaves out the tables of the framework', function (): void {
+    $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+
     $erd = new Erd()->render([]);
 
-    expect($erd)
-        ->toContain('    users {')
-        ->not->toContain("    {$table} {");
-})->with(['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'password_reset_tokens', 'sessions']);
+    expect($erd)->toContain('    users {');
+
+    foreach (['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'password_reset_tokens', 'sessions'] as $table) {
+        expect($erd)->not->toContain("    {$table} {");
+    }
+});
 
 test('polymorphic column pairs have no line, so the diagram lists them below it', function (): void {
     Schema::create('fixture_comments', function (Blueprint $table): void {

@@ -6,7 +6,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | --- | --- |
 | app/Domain/**/Actions/** | .ai/rules/actions.md |
 | app/** | .ai/rules/app.md |
-| app/Livewire/DataTables/** | .ai/rules/data-tables.md |
+| app/Livewire/DataTables/**, app/Livewire/Pages/**, resources/views/livewire/** | .ai/rules/data-tables.md |
 | docs/** | .ai/rules/docs.md |
 | app/Domain/**/Factories/*.php | .ai/rules/factories.md |
 | app/Livewire/Forms/** | .ai/rules/forms.md |

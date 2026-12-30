@@ -98,6 +98,12 @@ test('other attributes reach the Flux root of a navbar', function (): void {
         ->and($document->querySelector('[data-flux-navbar]')?->classList->contains('overflow-x-auto'))->toBeTrue();
 });
 
+test('a navbar scrolls sideways', function (): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs.navbar :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $this->tabs]), LIBXML_NOERROR);
+
+    expect($document->querySelector('[data-flux-navbar]')?->classList->contains('overflow-x-auto'))->toBeTrue();
+});
+
 test('no tab in a navbar uses wire:navigate', function (): void {
     expect((string) $this->blade('<x-tabs.navbar :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $this->tabs]))->not->toContain('wire:navigate');
 });

@@ -11,6 +11,7 @@
 
 @if($tabs !== [])
     <flux:navbar
+        scrollable
         :attributes="$attributes->merge(['aria-label' => $ariaLabel, 'x-data' => 'tabs', 'data-tabs-key' => $queryAs, 'data-tabs-default' => $defaultSlug])"
     >
         @include('partials.tabs.nav-items', ['tabs' => $tabs, 'currentTab' => $currentTab, 'item' => 'flux::navbar.item'])

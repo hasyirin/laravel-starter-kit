@@ -17,7 +17,7 @@ test('card tabs default to a segmented bar without a strip', function (): void {
 
     expect($document->querySelector('[data-tabs-strip]'))->toBeNull()
         ->and($document->querySelector('[data-flux-card]'))->toBeNull()
-        ->and($document->querySelector('[data-flux-tabs]')?->classList->contains('bg-zinc-800/5'))->toBeTrue();
+        ->and($document->querySelector('div:has(> ui-tabs-scroll-area [data-flux-tabs])')?->classList->contains('bg-zinc-800/5'))->toBeTrue();
 });
 
 test('a strip puts the segmented bar in a strip card', function (): void {
@@ -32,7 +32,7 @@ test('a strip puts the segmented bar in a strip card', function (): void {
         ->and($strip?->classList->contains('p-2!'))->toBeTrue()
         ->and($strip?->classList->contains('py-0!'))->toBeFalse()
         ->and($document->querySelectorAll('[data-flux-card] [data-flux-tabs] [data-tab]')->length)->toBe(4)
-        ->and($strip?->querySelector('[data-flux-tabs]')?->classList->contains('bg-zinc-800/5'))->toBeTrue()
+        ->and($strip?->querySelector('div:has(> ui-tabs-scroll-area [data-flux-tabs])')?->classList->contains('bg-zinc-800/5'))->toBeTrue()
         ->and($document->querySelector('[data-flux-card] [data-flux-navbar]'))->toBeNull();
 });
 
@@ -54,7 +54,7 @@ test('an underline variant without a strip renders the default bar bare', functi
 
     expect($document->querySelector('[data-flux-card]'))->toBeNull()
         ->and($bar)->not->toBeNull()
-        ->and($bar?->classList->contains('bg-zinc-800/5'))->toBeFalse();
+        ->and($document->querySelector('div:has(> ui-tabs-scroll-area [data-flux-tabs])')?->classList->contains('bg-zinc-800/5'))->toBeFalse();
 });
 
 test('another variant goes to the Flux tabs bar', function (): void {

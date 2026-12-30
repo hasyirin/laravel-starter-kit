@@ -29,6 +29,29 @@ function isModifiedClick(event) {
     return event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
 }
 
+function reveal(root, slug) {
+    const item = [...root.querySelectorAll('[data-tab]')].find((element) => element.dataset.tab === slug);
+    const area = root.closest('ui-tabs-scroll-area') ?? root;
+
+    if (!item || area.scrollWidth <= area.clientWidth) {
+        return;
+    }
+
+    const fade = area.localName === 'ui-tabs-scroll-area' ? 6 * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
+    const clearWidth = area.clientWidth - fade;
+    const box = item.getBoundingClientRect();
+    const left = box.left - area.getBoundingClientRect().left;
+    const right = left + box.width;
+
+    if (left >= 0 && right <= clearWidth) {
+        return;
+    }
+
+    const centered = (left + right - area.clientWidth) / 2;
+
+    area.scrollLeft += Math.min(Math.max(centered, right - clearWidth), left);
+}
+
 export default function tabs() {
     return {
         init() {
@@ -36,6 +59,36 @@ export default function tabs() {
             let latestClick = 0;
             let dimTimer;
             const linkOf = (event) => event.target.closest?.('[data-tab][href]');
+            const revealCurrent = () => reveal(root, this.$wire.tab || root.dataset.tabsDefault);
+
+            // Back and forward set the property before the morph moves the mark, so reveal the watched slug, not the marked tab.
+            this.$wire.$watch('tab', (slug) => reveal(root, slug || root.dataset.tabsDefault));
+
+            const area = root.closest('ui-tabs-scroll-area');
+
+            // A bar that appears later, a web font, and a new badge all change sizes, so each size change reveals again.
+            this.resizeObserver = new ResizeObserver(revealCurrent);
+            [area ?? root, root, ...root.querySelectorAll('[data-tab]')].forEach((element) => this.resizeObserver.observe(element));
+
+            // Flux keeps the fade position in an inline style, and a morph removes it.
+            this.styleObserver = new MutationObserver(() => {
+                if (!area.style.getPropertyValue('--flux-scroll-percentage')) {
+                    area.updateScrollVariable();
+                }
+            });
+
+            if (area) {
+                this.styleObserver.observe(area, { attributeFilter: ['style'] });
+            }
+
+            // A mouse press must not move the bar under the pointer, so only keyboard focus reveals. Flux moves the focus on arrow keys without :focus-visible, but marks it with data-focus.
+            root.addEventListener('focusin', (event) => {
+                const item = event.target.closest?.('[data-tab]');
+
+                if (item?.matches(':focus-visible, [data-focus]')) {
+                    reveal(root, item.dataset.tab);
+                }
+            });
 
             // Other components can change the URL without this bar rendering again.
             const refreshHref = (event) => {
@@ -71,6 +124,8 @@ export default function tabs() {
                 const slug = item.dataset.tab;
                 const defaultSlug = root.dataset.tabsDefault;
 
+                reveal(root, slug);
+
                 if (isSelected(item)) {
                     return;
                 }
@@ -102,9 +157,15 @@ export default function tabs() {
                         const current = this.$wire.tab || root.dataset.tabsDefault;
 
                         root.querySelectorAll('[data-tab]').forEach((other) => markSelected(other, other.dataset.tab === current));
+                        reveal(root, current);
                     }
                 });
             });
+        },
+
+        destroy() {
+            this.resizeObserver.disconnect();
+            this.styleObserver.disconnect();
         },
     };
 }

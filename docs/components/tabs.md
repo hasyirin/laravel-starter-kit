@@ -153,6 +153,14 @@ All bars take the same props. `aria-label` gives the bar a name for screen reade
 
 Other attributes go to the Flux component, except `x-data`: the bar has its own Alpine behavior. For a bar in a card, see [Card Tabs](card.tabs.md).
 
+### Narrow Screens
+
+`<x-tabs>` and `<x-tabs.navbar>` scroll sideways when their tabs do not fit, so the page does not get wider than the screen. The edge of the `<x-tabs>` bar fades out. The bar scrolls the current tab into view, clear of the fade. It does this when the page opens, after a click, and when the tab changes in another way, such as with the Back button.
+
+The bar also scrolls again when its size or the size of a tab changes. So a bar in a dialog, a folded card, or a hidden panel shows its current tab when it appears. A tab that gets keyboard focus scrolls into view too. A mouse press does not move the bar, and a bar that the user scrolled stays where it is until a size changes.
+
+A `class` on `<x-tabs>` goes on the inner bar, inside the scroll area. So put a layout class, such as a margin or a width, on an element around the bar. In a flex or grid row, give that element `min-w-0`, or the row keeps the full width of the tabs and the page gets wider.
+
 ## Content
 
 `<x-tabs.content>` renders the content of `$tabPanels`. The content of a tab is a Livewire component or a view:
@@ -274,6 +282,20 @@ A switch renders the component that owns the tab set again. So put each tab set 
 
 One component holds one tab set. A second set on the same level needs its own component and its own key.
 
+## Flux Internals
+
+The bars build on parts of Flux that the Flux docs do not cover. A Flux update can change them without notice. The kit uses them in `resources/views/components/tabs.blade.php` and `resources/js/components/tabs.js`. After you upgrade Flux, search for each name in `vendor/livewire/flux-pro/stubs/resources/views/flux/tabs.blade.php`, `vendor/livewire/flux/stubs/resources/views/flux/navbar/index.blade.php`, and `vendor/livewire/flux-pro/dist/flux.js`. Then check the bars on a phone screen.
+
+| Internal | Where the kit uses it | What breaks when it changes |
+|----------|-----------------------|-----------------------------|
+| `scrollable` and `scrollable:fade` on `flux:tabs`, and `scrollable` on `flux:navbar` | `tabs.blade.php` and `navbar.blade.php`: the bar scrolls sideways | The page gets wider than a phone screen. |
+| The `ui-tabs-scroll-area` element around `ui-tabs` | `tabs.js`: the element that the bar scrolls | The current tab does not scroll into view. |
+| The block `div` that Flux puts around the scroll area, with the grey background of `segmented` | `tabs.blade.php`: `flow-root` on it, and the `w-fit` wrapper of a segmented bar | A segmented bar fills the full width, or the underline moves down 4px. |
+| The fade: a mask over the last 6rem of the scroll area | `tabs.js`: a tab in the last 6rem counts as hidden | The current tab stops under the fade. |
+| `--flux-scroll-percentage`, an inline style on the scroll area, and its `updateScrollVariable()` method | `tabs.js`: sets the style again after a Livewire morph removes it | The fade comes back over the last tabs after each server update. |
+| `data-flux-tab` and `data-selected` on a tab, `data-current` on a navbar item | `tabs.js`: marks the clicked tab | The mark does not move on a click. |
+| `data-focus` on a tab that has keyboard focus | `tabs.js`: Flux moves the focus on arrow keys without `:focus-visible`, so the bar reads this attribute | Arrow keys leave the focused tab under the fade. |
+
 ## Reference
 
 ### Tab
@@ -321,7 +343,7 @@ One component holds one tab set. A second set on the same level needs its own co
 | `query-as`    | `tab`   | The URL key, `$queryTabAs` from the trait.                      |
 | `aria-label`  |         | The name of the bar for screen readers.                         |
 
-All other attributes go to the Flux component, such as `variant` and `class`. Do not set `x-data`.
+All other attributes go to the Flux component, such as `variant` and `class`. Do not set `x-data`. On `<x-tabs>`, a `class` goes on the inner bar. See [Narrow Screens](#narrow-screens).
 
 ### Content Props
 

@@ -86,7 +86,19 @@ A list in place of a label makes a group. The key is the label of the group, and
 ]" />
 ```
 
-One list can mix options and groups, and they keep their order. If all the options of a group are hidden, the select leaves out the group. Only `<x-select>` takes groups.
+The keys of an array are unique, so two groups cannot share a label there. PHP also turns a label such as "2024" into a number, which can then replace an option with the same key. When the labels come from data, such as names that users type, use `OptionGroup::make()`. It takes the label as a string, and then the options:
+
+```blade
+@use(App\Livewire\Components\OptionGroup)
+
+<x-select label="Budget" wire:model="form.budget" placeholder="Choose a budget" :options="[
+    OptionGroup::make('Marketing', [1 => 'Events', 2 => 'Print']),
+    OptionGroup::make('Marketing', [3 => 'Online']),
+    OptionGroup::make('2024', [4 => 'Carried over']),
+]" />
+```
+
+One list can mix options and both kinds of group, and they keep their order. If all the options of a group are hidden, the select leaves out the group. Only `<x-select>` takes groups.
 
 ### Options in the Slot
 

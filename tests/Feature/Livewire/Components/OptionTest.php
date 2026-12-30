@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Livewire\Components\Option;
+use App\Livewire\Components\OptionGroup;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Tests\Fixtures\Enums\Plan;
 use Tests\Fixtures\Enums\Priority;
@@ -72,4 +74,8 @@ test('collect makes an option of each label by value, enum case, and option, and
     expect($labels(['MY' => 'Malaysia', 2024 => 2024, 7 => null]))->toBe([['MY', 'Malaysia'], [2024, '2024'], [7, '7']])
         ->and($labels(Plan::options()))->toBe([['free', 'Free plan'], ['pro', 'Pro plan'], ['team', '<strong>Team</strong> plan']])
         ->and($labels([Plan::Free, Option::make('legacy')->hidden(), Option::make('team')->label('Team')]))->toBe([['free', 'Free plan'], ['team', 'Team']]);
+});
+
+test('a list of options takes no option group, so a component without groups cannot drop one', function (): void {
+    expect(fn (): Collection => Option::collect([OptionGroup::make('Food', ['lunch' => 'Lunch'])]))->toThrow(TypeError::class, 'OptionGroup given');
 });

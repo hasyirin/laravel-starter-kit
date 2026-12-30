@@ -180,7 +180,7 @@ Put each card directly in the group. A card inside another element does not join
 
 ## Form
 
-`form` renders the group as a `<form>`, so one submit sends the fields of all cards. Put the submit button in a card of its own, so that folding a card never hides it. This example submits to `$refresh`. Use your save method instead.
+`form` renders the group as a `<form>`, so one submit sends the fields of all cards. Put the submit button in a card of its own, so that folding a card never hides it. This example submits to `$refresh`. Use your save method instead. If a card holds a password, a code, or a token, add `method="POST"` to the group.
 
 ```blade
 <x-card.group form wire:submit="$refresh">

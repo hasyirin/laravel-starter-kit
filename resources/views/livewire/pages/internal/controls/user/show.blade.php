@@ -9,22 +9,24 @@
     <div class="space-y-8">
         <x-breadcrumbs :items="$this->breadcrumbs" />
 
-        <div class="flex items-center gap-4">
-            <flux:avatar size="lg" :name="$user->name" :initials="$user->initials" />
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div class="flex min-w-0 items-center gap-4">
+                <flux:avatar size="lg" :name="$user->name" :initials="$user->initials" />
 
-            <div>
-                <div class="flex items-center gap-2">
-                    <flux:heading size="xl" class="mb-0!">{{ $user->name }}</flux:heading>
+                <div class="min-w-0 wrap-anywhere">
+                    <div class="flex items-center gap-2">
+                        <flux:heading size="xl" class="mb-0!">{{ $user->name }}</flux:heading>
 
-                    @if($user->status === UserStatus::Deactivated)
-                        <flux:badge size="sm" :color="$user->status->color()">{{ $user->status->label() }}</flux:badge>
-                    @endif
+                        @if($user->status === UserStatus::Deactivated)
+                            <flux:badge size="sm" :color="$user->status->color()">{{ $user->status->label() }}</flux:badge>
+                        @endif
+                    </div>
+
+                    <flux:subheading>{{ $this->subheading }}</flux:subheading>
                 </div>
-
-                <flux:subheading>{{ $this->subheading }}</flux:subheading>
             </div>
 
-            <div class="ms-auto flex gap-2">
+            <div class="flex flex-col gap-2 not-has-[*]:hidden sm:ms-auto sm:flex-row">
                 @if(Impersonation::allows(auth()->user(), $user))
                     <flux:button
                         icon="user-circle"

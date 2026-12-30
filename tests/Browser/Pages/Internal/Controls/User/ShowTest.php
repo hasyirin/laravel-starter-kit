@@ -399,3 +399,44 @@ test('End session in the deferred Sessions tab continues after a confirmation ou
     expect(UserSession::query()->whereKey($session->id)->exists())->toBeFalse()
         ->and(UserSession::query()->whereKey($other->id)->exists())->toBeTrue();
 });
+
+test('on a phone, a long name and email stay inside the page and the header buttons stack below them', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $actor = User::factory()->create();
+    grantPermissions($actor, 'internal.access', 'internal.controls.users.view', 'internal.controls.users.update', 'internal.controls.users.update-status', 'internal.controls.users.impersonate');
+    $subject = User::factory()->create([
+        'name' => 'Muhammad Abdullah Wolfeschlegelsteinhausenbergerdorff bin Abdul Rahman',
+        'email' => str_repeat('a', 48).'@example.com',
+    ]);
+    $this->actingAs($actor);
+
+    $page = visit(route('internal.controls.users.show', $subject, absolute: false))->resize(375, 812);
+
+    expect($page->script(browserScript(<<<'SCRIPT'
+        const button = (name) => document.querySelector(`[data-test="${name}-button"]`);
+        const heading = () => [...document.querySelectorAll('[data-flux-heading]')].find((element) => element.textContent.includes('Wolfeschlegel'));
+
+        await until(() => innerWidth === 375 && button('deactivate')?.checkVisibility() === true);
+
+        const inside = (element) => element.getBoundingClientRect().left >= 0 && element.getBoundingClientRect().right <= innerWidth;
+        const [impersonate, deactivate] = [button('impersonate'), button('deactivate')].map((element) => element.getBoundingClientRect());
+
+        return {
+            fits: document.documentElement.scrollWidth <= innerWidth,
+            headingInside: inside(heading()),
+            subheadingInside: inside(heading().parentElement.nextElementSibling),
+            buttonsInside: inside(button('impersonate')) && inside(button('deactivate')),
+            belowName: impersonate.top >= heading().getBoundingClientRect().bottom,
+            stacked: deactivate.top >= impersonate.bottom && deactivate.width === impersonate.width,
+        };
+        SCRIPT)))->toBe([
+        'fits' => true,
+        'headingInside' => true,
+        'subheadingInside' => true,
+        'buttonsInside' => true,
+        'belowName' => true,
+        'stacked' => true,
+    ]);
+
+    $page->assertNoJavaScriptErrors();
+});

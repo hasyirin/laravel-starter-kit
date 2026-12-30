@@ -109,6 +109,26 @@ test('other attributes reach the Flux root of a tab bar', function (): void {
         ->and($document->querySelector('[data-flux-tabs]')?->classList->contains('inline-flex'))->toBeTrue();
 });
 
+test('a tab bar sits in a scroll area with a fade', function (): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $this->tabs]), LIBXML_NOERROR);
+
+    $area = $document->querySelector('ui-tabs-scroll-area');
+
+    expect($area?->querySelector('[data-flux-tabs]'))->not->toBeNull()
+        ->and($area?->classList->contains('overflow-auto'))->toBeTrue()
+        ->and($area?->getAttribute('class'))->toContain('mask-r-from-');
+});
+
+test('only a segmented tab bar sits in a wrapper as wide as its tabs', function (?string $variant, bool $fitted): void {
+    $document = HTMLDocument::createFromString((string) $this->blade('<x-tabs :tabs="$tabs" :current-tab="$tabs[0]" :variant="$variant" />', ['tabs' => $this->tabs, 'variant' => $variant]), LIBXML_NOERROR);
+
+    expect($document->querySelector('.w-fit.max-w-full ui-tabs-scroll-area') instanceof Element)->toBe($fitted);
+})->with([
+    'underline' => [null, false],
+    'segmented' => ['segmented', true],
+    'pills' => ['pills', false],
+]);
+
 test('no tab in a tab bar uses wire:navigate', function (): void {
     expect((string) $this->blade('<x-tabs :tabs="$tabs" :current-tab="$tabs[0]" />', ['tabs' => $this->tabs]))->not->toContain('wire:navigate');
 });

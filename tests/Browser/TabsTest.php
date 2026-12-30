@@ -3,10 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Pest\Browser\Api\AwaitableWebpage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\Fixtures\Livewire\Tabs\DefaultTabHost;
 use Tests\Fixtures\Livewire\Tabs\DottedTabsPage;
+use Tests\Fixtures\Livewire\Tabs\LateFontTabsPage;
 use Tests\Fixtures\Livewire\Tabs\ManualTabsPage;
+use Tests\Fixtures\Livewire\Tabs\ManyTabsPage;
 use Tests\Fixtures\Livewire\Tabs\TabsPage;
+
+use function Amp\delay;
 
 const TABS_PAGE = '/docs/components/tabs';
 
@@ -453,4 +459,281 @@ test('a tab set without the trait shows only the default panel on an empty tab a
 
         return { atOpen, afterChange: shownPanels() };
         SCRIPT)))->toBe(['atOpen' => ['documents'], 'afterChange' => ['owner']]);
+});
+
+function phoneBarScript(string $body): string
+{
+    $helpers = <<<'SCRIPT'
+        const scroller = (key) => {
+            const bar = document.querySelector(`[data-tabs-key="${key}"]`);
+
+            return bar.closest('ui-tabs-scroll-area') ?? bar;
+        };
+        const fadeStart = (key) => {
+            const area = scroller(key);
+            const maskImage = getComputedStyle(area).maskImage;
+
+            if (maskImage === 'none') {
+                return area.clientWidth;
+            }
+
+            const mask = maskImage.match(/max\(100% - ([\d.]+)px, ([\d.]+)%\)/);
+
+            if (! mask) {
+                throw new Error(`The fade mask has an unknown notation: ${maskImage}`);
+            }
+
+            return Math.max(area.clientWidth - Number(mask[1]), area.clientWidth * Number(mask[2]) / 100);
+        };
+        const clearOfFade = (key, slug) => {
+            const view = scroller(key).getBoundingClientRect();
+            const box = tab(key, slug).getBoundingClientRect();
+
+            return box.left >= view.left - 1 && box.right <= view.left + fadeStart(key) + 1;
+        };
+        const tabUnderFade = async (key) => {
+            await document.fonts.ready;
+
+            return [...document.querySelectorAll(`[data-tabs-key="${key}"] [data-tab]`)].find((item) => ! clearOfFade(key, item.dataset.tab)).dataset.tab;
+        };
+        const pageStill = () => window.scrollX === 0 && window.scrollY === 0 && document.documentElement.scrollWidth <= window.innerWidth;
+        SCRIPT;
+
+    return tabsScript("{$helpers}\n{$body}");
+}
+
+function visitManyTabsOnPhone(string $bar, string $path = ''): AwaitableWebpage
+{
+    Route::livewire('/browser/many-tabs/{bar}', ManyTabsPage::class)->middleware('web');
+
+    $page = visit("/browser/many-tabs/{$bar}")->resize(360, 720);
+
+    return $path === '' ? $page : $page->navigate($path);
+}
+
+test('a tab bar with many tabs scrolls inside a phone screen and keeps the page as wide as the screen', function (string $bar): void {
+    $page = visitManyTabsOnPhone($bar);
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        return { scrolls: scroller('tab').scrollWidth > scroller('tab').clientWidth, pageStill: pageStill() };
+        SCRIPT)))->toBe(['scrolls' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+})->with(['underline', 'segmented', 'pills', 'navbar']);
+
+test('a deep link to a late tab scrolls the tab clear of the fade without a page scroll', function (string $bar): void {
+    $page = visitManyTabsOnPhone($bar, "/browser/many-tabs/{$bar}?tab=tab-7");
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        return { clear: await until(() => clearOfFade('tab', 'tab-7')), pageStill: pageStill() };
+        SCRIPT)))->toBe(['clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+})->with(['underline', 'segmented', 'pills', 'navbar']);
+
+test('a click on a tab under the fade scrolls the tab clear of the fade without a page scroll', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        const slug = await tabUnderFade('tab');
+        tab('tab', slug).click();
+        const clearAtOnce = clearOfFade('tab', slug);
+        await until(() => shown('tab', slug));
+
+        return { clearAtOnce, clear: clearOfFade('tab', slug), pageStill: pageStill() };
+        SCRIPT)))->toBe(['clearAtOnce' => true, 'clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a tab that the server selects scrolls clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        document.querySelector('[data-open-last]').click();
+
+        return { clear: await until(() => shown('tab', 'tab-8') && clearOfFade('tab', 'tab-8')), pageStill: pageStill() };
+        SCRIPT)))->toBe(['clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('back scrolls the tab of the earlier step clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    $page->script(phoneBarScript(<<<'SCRIPT'
+        tab('tab', 'tab-2').click();
+        await until(() => shown('tab', 'tab-2'));
+        scroller('tab').scrollLeft = scroller('tab').scrollWidth;
+        await tick();
+        SCRIPT));
+
+    $page->back();
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        return { clear: await until(() => shown('tab', 'tab-1') && clearOfFade('tab', 'tab-1')), pageStill: pageStill() };
+        SCRIPT)))->toBe(['clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a failed switch scrolls the current tab back clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        scroller('tab').scrollLeft = scroller('tab').scrollWidth;
+        await tick();
+        window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+
+        tab('tab', 'tab-8').click();
+
+        return await until(() => tab('tab', 'tab-1').getAttribute('aria-selected') === 'true' && clearOfFade('tab', 'tab-1'));
+        SCRIPT)))->toBeTrue();
+});
+
+test('a tab bar that fits keeps no fade after its component renders again', function (string $render): void {
+    Route::livewire('/browser/many-tabs/{bar}', ManyTabsPage::class)->middleware('web');
+
+    $page = visit('/browser/many-tabs/underline')->resize(1280, 720)->navigate('/browser/many-tabs/underline');
+
+    expect($page->script(phoneBarScript(<<<SCRIPT
+        const masks = [];
+        Livewire.hook('morphed', () => requestAnimationFrame(() => masks.push(getComputedStyle(scroller('tab')).maskImage)));
+        const fadedAtOpen = getComputedStyle(scroller('tab')).maskImage !== 'none';
+
+        {$render}
+        await until(() => masks.length > 0);
+        await tick();
+
+        return { fadedAtOpen, masks: [...new Set(masks)], mask: getComputedStyle(scroller('tab')).maskImage };
+        SCRIPT)))->toBe(['fadedAtOpen' => false, 'masks' => ['none'], 'mask' => 'none']);
+
+    $page->assertNoJavaScriptErrors();
+})->with([
+    'a switch' => ["tab('tab', 'tab-2').click();"],
+    'a refresh' => ['Livewire.find(rootOf("tab").getAttribute("wire:id")).$refresh();'],
+]);
+
+test('the last tab stays clear of the fade after the server answers', function (string $open): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    expect($page->script(phoneBarScript(<<<SCRIPT
+        {$open}
+        await until(() => shown('tab', 'tab-8'));
+        await tick();
+
+        return { clear: clearOfFade('tab', 'tab-8'), pageStill: pageStill() };
+        SCRIPT)))->toBe(['clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+})->with([
+    'a click' => ["tab('tab', 'tab-8').click();"],
+    'a server switch' => ["document.querySelector('[data-open-last]').click();"],
+]);
+
+test('arrow keys scroll a focused tab under the fade clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    $slug = $page->script(phoneBarScript(<<<'SCRIPT'
+        return await tabUnderFade('tab');
+        SCRIPT));
+
+    $page->keys('[data-open-last]', 'Shift+Tab')
+        ->keys(':focus', array_fill(0, (int) str($slug)->after('tab-')->toString() - 1, 'ArrowRight'));
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        return { focused: document.activeElement.dataset.tab, clear: await until(() => clearOfFade('tab', document.activeElement.dataset.tab)), pageStill: pageStill() };
+        SCRIPT)))->toBe(['focused' => $slug, 'clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('tab key focus on a navbar item out of view scrolls the item into view', function (): void {
+    $page = visitManyTabsOnPhone('navbar');
+
+    $page->keys('[data-open-last]', 'Shift+Tab');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        return { focused: document.activeElement.dataset.tab, clear: await until(() => clearOfFade('tab', 'tab-8')), pageStill: pageStill() };
+        SCRIPT)))->toBe(['focused' => 'tab-8', 'clear' => true, 'pageStill' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a mouse press on a tab under the fade leaves the bar where it is until the click', function (): void {
+    $page = visitManyTabsOnPhone('underline');
+
+    $start = $page->script(phoneBarScript(<<<'SCRIPT'
+        await document.fonts.ready;
+        const area = scroller('tab');
+        area.scrollLeft += tab('tab', 'tab-4').getBoundingClientRect().right - area.getBoundingClientRect().left - (area.clientWidth - 40);
+        await tick();
+        document.addEventListener('click', () => { window.scrollAtClick ??= area.scrollLeft; }, { capture: true });
+
+        return area.scrollLeft;
+        SCRIPT));
+
+    $page->click('[data-tab="tab-4"]');
+
+    expect($page->script('() => window.scrollAtClick'))->toBe($start);
+});
+
+test('a render of the component keeps the bar where the user scrolled it', function (): void {
+    $page = visitManyTabsOnPhone('underline', '/browser/many-tabs/underline?tab=tab-7');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        await until(() => clearOfFade('tab', 'tab-7'));
+        scroller('tab').scrollLeft = 0;
+        await tick();
+
+        await Livewire.find(rootOf('tab').getAttribute('wire:id')).$refresh();
+        await tick();
+
+        return scroller('tab').scrollLeft;
+        SCRIPT)))->toBe(0);
+});
+
+test('a bar in a dialog that opens later scrolls its tab clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('dialog', '/browser/many-tabs/dialog?tab=tab-7');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        await tick();
+        document.querySelector('dialog').showModal();
+
+        return await until(() => clearOfFade('tab', 'tab-7'));
+        SCRIPT)))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+test('a tab that grows after the bar scrolls stays clear of the fade', function (): void {
+    $page = visitManyTabsOnPhone('underline', '/browser/many-tabs/underline?tab=tab-7');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        await until(() => clearOfFade('tab', 'tab-7'));
+        tab('tab', 'tab-6').append(' with a much longer label');
+
+        return await until(() => clearOfFade('tab', 'tab-7'));
+        SCRIPT)))->toBeTrue();
+});
+
+test('a deep-linked tab stays clear of the fade when the web font loads after the bar scrolls', function (): void {
+    Route::get('/browser/late-font', function (): BinaryFileResponse {
+        delay(1);
+
+        return response()->file(resource_path('fonts/letter/sans/regular.woff2'), ['Content-Type' => 'font/woff2', 'Cache-Control' => 'no-store']);
+    });
+    Route::livewire('/browser/late-font-tabs', LateFontTabsPage::class)->middleware('web');
+
+    $page = visitManyTabsOnPhone('underline', '/browser/late-font-tabs?tab=tab-7');
+
+    expect($page->script(phoneBarScript(<<<'SCRIPT'
+        await document.fonts.ready;
+        await tick();
+        const face = [...document.fonts].find((candidate) => candidate.family.includes('Late Tabs Font'));
+
+        return { loaded: face?.status === 'loaded', clear: clearOfFade('tab', 'tab-7') };
+        SCRIPT)))->toBe(['loaded' => true, 'clear' => true]);
+
+    $page->assertNoJavaScriptErrors();
 });

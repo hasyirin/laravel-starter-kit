@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Shared\Actor\Enums\Act;
 use App\Domain\Shared\Letter\Actions\Letter\SaveLetter;
+use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
@@ -37,6 +38,7 @@ use Tests\Fixtures\Support\PermitDefaultsLetter;
 use Tests\Fixtures\Support\PermitExtraLetter;
 use Tests\Fixtures\Support\PermitGuardedLetter;
 use Tests\Fixtures\Support\PermitHolderLetter;
+use Tests\Fixtures\Support\PermitHookLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
@@ -964,6 +966,44 @@ test('the failed rules of two Action keys that belong to one field both stay on 
         ->call('save')
         ->assertHasErrors(['form.sequence_number' => ['integer', 'boolean']]);
 });
+
+test('a message of the number hook shows at the number field that the form shows, and the next save works', function (NumberingMode $mode, string $part, string|int $value): void {
+    config(['system.letters.types' => ['hook' => PermitHookLetter::class]]);
+    $ready = false;
+    PermitHookLetter::bind($mode, function () use (&$ready): void {
+        throw_unless($ready, ValidationException::withMessages(['letter' => 'The permit is not ready.']));
+    });
+
+    $component = openModal()
+        ->set("form.$part", $value)
+        ->call('save')
+        ->assertHasErrors(["form.$part" => ['The permit is not ready.']]);
+
+    expect(Letter::query()->count())->toBe(0);
+
+    $ready = true;
+
+    $component->call('save')->assertHasNoErrors();
+
+    expect(Letter::query()->sole()->reference_number)->not->toBeNull();
+})->with([
+    'a typed reference number' => [NumberingMode::Manual, 'reference_number', 'REF/1'],
+    'an override number' => [NumberingMode::AutomaticWithOverride, 'sequence_number', 7],
+]);
+
+test('a message of the number hook for an extra field stays on that field', function (string $key): void {
+    config(['system.letters.types' => ['hook' => PermitHookLetter::class]]);
+    PermitHookLetter::bind(NumberingMode::Manual, fn (): never => throw ValidationException::withMessages([$key => 'Check this value.']));
+
+    openModal()
+        ->set('form.reference_number', 'REF/1')
+        ->call('save')
+        ->assertHasErrors(["form.extra.$key" => ['Check this value.']])
+        ->assertHasNoErrors(['form.reference_number']);
+})->with([
+    'a field' => ['remark'],
+    'a table row' => ['lines.0.item'],
+]);
 
 test('an override number without an organization is an error on the sequence number', function (): void {
     $this->actingAs(User::factory()->create());

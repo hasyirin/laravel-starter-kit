@@ -55,6 +55,7 @@ test('each letter ability follows the source policy', function (string $ability,
 ]);
 
 test('create reads the source from the unsaved letter', function (): void {
+    config(['system.letters.types' => ['notice' => PermitLetter::class]]);
     $open = Permit::query()->create(['name' => 'Open']);
     $locked = Permit::query()->create(['name' => 'Locked', 'locked' => true]);
 
@@ -211,6 +212,15 @@ test('create does not compute the extra defaults when the source refuses the let
     config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
     $type = PermitDefaultsLetter::bind();
     $permit = Permit::query()->create(['name' => 'Locked', 'locked' => true]);
+
+    expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeFalse()
+        ->and($type->calls)->toBe(0);
+});
+
+test('create refuses a type whose source class is not the class of the source', function (): void {
+    config(['system.letters.types' => ['defaults' => PermitDefaultsLetter::class]]);
+    $type = PermitDefaultsLetter::bind(sourceClass: User::class);
+    $permit = Permit::query()->create(['name' => 'Open']);
 
     expect($this->user->can('create', $permit->letters()->make(['type' => 'defaults'])))->toBeFalse()
         ->and($type->calls)->toBe(0);

@@ -108,7 +108,7 @@ class LetterForm extends Form
     public function types(): array
     {
         return collect(LetterTypes::forSource($this->source))
-            ->filter(fn (LetterType $type, string $key): bool => $this->offers($type, $key))
+            ->filter(fn (LetterType $type, string $key): bool => $this->typeOffered($type, $key))
             ->all();
     }
 
@@ -173,7 +173,7 @@ class LetterForm extends Form
         return count($types) === 1 ? $types[0] : '';
     }
 
-    private function offers(LetterType $type, string $key): bool
+    private function typeOffered(LetterType $type, string $key): bool
     {
         if (! $type->allowedFor($this->printer())) {
             return false;
@@ -251,7 +251,7 @@ class LetterForm extends Form
             return $this->formValues($type->extraFields(), $this->letter->extra);
         }
 
-        if (! $this->source instanceof ($type->source()) || ! $this->offers($type, $this->type)) {
+        if (! $this->source instanceof ($type->source()) || ! $this->typeOffered($type, $this->type)) {
             return $this->formValues($type->extraFields(), []);
         }
 
@@ -361,11 +361,12 @@ class LetterForm extends Form
     {
         $referenceKey = $this->letterType()?->numbering() === NumberingMode::AutomaticWithOverride ? 'sequence_number' : 'reference_number';
 
-        return match ($key) {
-            'signer' => 'signer_id',
-            'reference_number' => $referenceKey,
-            'sequence_number' => 'sequence_number',
-            default => "extra.$key",
+        return match (true) {
+            $key === 'signer' => 'signer_id',
+            $key === 'reference_number' => $referenceKey,
+            $key === 'sequence_number' => 'sequence_number',
+            collect($this->letterType()?->extraFields())->contains('name', str($key)->before('.')->value()) => "extra.$key",
+            default => $referenceKey,
         };
     }
 

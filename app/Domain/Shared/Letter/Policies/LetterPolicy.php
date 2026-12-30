@@ -60,6 +60,10 @@ class LetterPolicy
 
     private function creates(User $user, LetterType $type, Model $source): bool
     {
+        if (! $source instanceof ($type->source())) {
+            return false;
+        }
+
         $signerRequired = $type->signer() === SignerRequirement::Required;
 
         if (! $type->allowedFor($user) || ! $type->creatableByHand() || ($signerRequired && $user->cannot($type->sourceAbility('print'), $source))) {

@@ -48,16 +48,23 @@ test('a label comes from the field, or from its name', function (): void {
     expect($document->body->textContent)->toContain('Applicant Name')->toContain('Subject line');
 });
 
-dataset('field types', [
-    'text' => [Field::text('f'), 'input[wire\:model="form.data.f"]'],
-    'lines' => [Field::lines('f'), 'textarea[wire\:model="form.data.f"]'],
-    'date' => [Field::date('f'), 'ui-date-picker'],
-    'number' => [Field::number('f'), 'input[data-input-control]'],
+function fieldTypesWithLabelFirst(): array
+{
+    return [
+        'text' => [Field::text('f'), 'input[wire\:model="form.data.f"]'],
+        'lines' => [Field::lines('f'), 'textarea[wire\:model="form.data.f"]'],
+        'date' => [Field::date('f'), 'ui-date-picker'],
+        'number' => [Field::number('f'), 'input[data-input-control]'],
+        'choice' => [Field::choice('f', ['a' => 'A']), '[wire\:model="form.data.f"]'],
+        'image' => [Field::image('f'), 'ui-file-upload'],
+        'list' => [Field::list('f'), '[data-list-add]'],
+        'table' => [Field::table('f', [Field::text('c')]), '[data-row-add]'],
+    ];
+}
+
+dataset('field types', fn (): array => [
+    ...fieldTypesWithLabelFirst(),
     'yes no' => [Field::yesNo('f'), 'ui-switch'],
-    'choice' => [Field::choice('f', ['a' => 'A']), '[wire\:model="form.data.f"]'],
-    'image' => [Field::image('f'), 'ui-file-upload'],
-    'list' => [Field::list('f'), '[data-list-add]'],
-    'table' => [Field::table('f', [Field::text('c')]), '[data-row-add]'],
     'group' => [Field::group('f', 'Group', [Field::text('c')]), 'ui-switch'],
 ]);
 
@@ -77,16 +84,15 @@ test('the description of a field stands between its label and its input', functi
 
     expect($label->compareDocumentPosition($description) & Node::DOCUMENT_POSITION_FOLLOWING)->toBeTruthy()
         ->and($description->compareDocumentPosition($input) & Node::DOCUMENT_POSITION_FOLLOWING)->toBeTruthy();
-})->with([
-    'text' => [Field::text('f'), 'input[wire\:model="form.data.f"]'],
-    'lines' => [Field::lines('f'), 'textarea[wire\:model="form.data.f"]'],
-    'date' => [Field::date('f'), 'ui-date-picker'],
-    'number' => [Field::number('f'), 'input[data-input-control]'],
-    'choice' => [Field::choice('f', ['a' => 'A']), '[wire\:model="form.data.f"]'],
-    'image' => [Field::image('f'), 'ui-file-upload'],
-    'list' => [Field::list('f'), '[data-list-add]'],
-    'table' => [Field::table('f', [Field::text('c')]), '[data-row-add]'],
-]);
+})->with(fieldTypesWithLabelFirst(...));
+
+test('a description with HTML shows as plain text', function (Field $field): void {
+    $document = renderDataFields([$field->description('<b>Bold</b>')]);
+    $description = $document->querySelector('[data-flux-description]');
+
+    expect(trim((string) $description?->textContent))->toBe('<b>Bold</b>')
+        ->and($document->querySelector('b'))->toBeNull();
+})->with('field types');
 
 test('a field without a description prints no description element', function (Field $field): void {
     $document = renderDataFields([$field]);

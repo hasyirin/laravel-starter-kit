@@ -40,6 +40,39 @@ it('formats dates in the letter locale and time zone', function (): void {
     Pdf::assertSaved(fn (PdfBuilder $pdf, string $path): bool => $path === 'en.pdf' && str_contains($pdf->html, 'Mar'));
 });
 
+it('takes the text language from the letter locale without a language', function (): void {
+    app()->setLocale('en');
+    Pdf::fake();
+
+    RenderPdf::make()->execute('tests::letters.plain', ['title' => 'Hello'], new Preferences('Asia/Kuala_Lumpur', 'ms-MY'), draft: true)->save('default.pdf');
+
+    Pdf::assertSaved(fn (PdfBuilder $pdf): bool => str_contains($pdf->html, '<html lang="ms">') && str_contains($pdf->html, '>Draf</span>'));
+    expect(app()->getLocale())->toBe('en');
+});
+
+it('renders the text in the given language and the date in the letter locale', function (string $requestLanguage, string $language, string $locale, string $draft, string $date): void {
+    app()->setLocale($requestLanguage);
+    Pdf::fake();
+
+    RenderPdf::make()->execute('tests::letters.plain', ['title' => 'Hello', 'date' => CarbonImmutable::parse('2026-03-10')], new Preferences('Asia/Kuala_Lumpur', $locale), draft: true, language: $language)->save('language.pdf');
+
+    Pdf::assertSaved(fn (PdfBuilder $pdf): bool => str_contains($pdf->html, "<html lang=\"{$language}\">")
+        && str_contains($pdf->html, ">{$draft}</span>")
+        && str_contains($pdf->html, $date));
+    expect(app()->getLocale())->toBe($requestLanguage);
+})->with([
+    'English text with a Malay date' => ['ms', 'en', 'ms-MY', 'Draft', '10 Mac 2026'],
+    'Malay text with an English date' => ['en', 'ms', 'en-MY', 'Draf', '10 Mar 2026'],
+]);
+
+it('restores the request language after a failed render in another language', function (): void {
+    app()->setLocale('en');
+
+    expect(fn (): PdfBuilder => RenderPdf::make()->execute('tests::letters.missing', [], Preferences::current(), language: 'ms'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(app()->getLocale())->toBe('en');
+});
+
 it('prints html in letter data as text', function (): void {
     Pdf::fake();
 

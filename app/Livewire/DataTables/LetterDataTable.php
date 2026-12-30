@@ -8,6 +8,7 @@ use App\Domain\Shared\Letter\Actions\Letter\DeleteLetter;
 use App\Domain\Shared\Letter\Actions\Letter\PrintLetter;
 use App\Domain\Shared\Letter\Actions\Letter\UploadSignedScan;
 use App\Domain\Shared\Letter\Models\Letter;
+use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\LetterTypes;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Media\Rules\Uploads;
@@ -113,7 +114,7 @@ class LetterDataTable extends DataTable
         return [
             CreateAction::make()
                 ->label((string) __('letters/letters.letter'))
-                ->visible(fn (): bool => $this->can('create', new Letter()->source()->associate($this->source)))
+                ->visible(fn (): bool => $this->can('create', new Letter()->source()->associate($this->source)) && $this->typeCreatableByHand())
                 ->action(fn () => $this->dispatch('show', scope: LetterModal::scope($this->source))->to(LetterModal::class)),
         ];
     }
@@ -182,7 +183,7 @@ class LetterDataTable extends DataTable
 
             DeleteAction::make()
                 ->through(DeleteLetter::class)
-                ->visible(fn (Letter $letter): bool => $this->can('delete', $letter)),
+                ->visible(fn (Letter $letter): bool => $this->can('delete', $letter) && LetterTypes::tryFind($letter->type)?->deletable() !== false),
         ];
     }
 
@@ -200,6 +201,14 @@ class LetterDataTable extends DataTable
 
             return null;
         }
+    }
+
+    private function typeCreatableByHand(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return collect(LetterTypes::forSource($this->source))->contains(fn (LetterType $type): bool => $type->allowedFor($user) && $type->creatableByHand());
     }
 
     private function findLetter(int $id): Letter

@@ -71,6 +71,22 @@ abstract class LetterType
         return true;
     }
 
+    /**
+     * @return bool
+     */
+    public function creatableByHand()
+    {
+        return true;
+    }
+
+    /**
+     * @return bool
+     */
+    public function deletable()
+    {
+        return true;
+    }
+
     public function keepsPrints(): bool
     {
         return false;

@@ -28,6 +28,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Tests\Fixtures\Support\ActionOnlyNoticeLetter;
 use Tests\Fixtures\Support\ExtraNoticeLetter;
 use Tests\Fixtures\Support\LabelledFieldsNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
@@ -50,6 +51,7 @@ beforeEach(function (): void {
         'override' => OverrideNoticeLetter::class,
         'labelled' => LabelledFieldsNoticeLetter::class,
         'recording' => RecordingNoticeLetter::class,
+        'action_only' => ActionOnlyNoticeLetter::class,
     ]]);
     $this->organization = Organization::factory()->create();
     $this->printer = User::factory()->create();
@@ -182,6 +184,15 @@ test('computer signed forces the letterhead', function (): void {
 test('a letter type that is not allowed for the user is refused', function (): void {
     expect(fn (): Letter => saveLetter('restricted', details()))->toThrow(LogicException::class);
     expect(Letter::query()->count())->toBe(0);
+});
+
+test('the app saves a letter of a type that users cannot create by hand', function (): void {
+    $letter = saveLetter('action_only', details());
+
+    saveLetter('action_only', numberDetails('REF/2'), letter: $letter);
+
+    expect($letter->fresh()->type)->toBe('action_only')
+        ->and($letter->fresh()->reference_number)->toBe('REF/2');
 });
 
 test('a source that does not fit the letter type is refused', function (): void {

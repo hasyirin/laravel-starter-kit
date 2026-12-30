@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Support\NoticeLetter;
+use Tests\Fixtures\Support\PermitActionOnlyLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
 use Tests\Fixtures\Support\PermitRestrictedLetter;
@@ -154,3 +155,27 @@ test('a letter of an unknown type passes only view, with view and update on the 
     'delete on a locked source' => ['delete', ['locked' => true], false],
     'delete on a hidden source' => ['delete', ['hidden' => true], true],
 ]);
+
+test('a letter type that users cannot create or delete by hand passes view, print, and update only', function (string $ability, bool $allowed): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class]]);
+    $letter = Permit::query()->create(['name' => 'Open'])->letters()->create(['type' => 'action_only']);
+
+    expect($this->user->can($ability, $letter))->toBe($allowed);
+})->with([
+    'view' => ['view', true],
+    'print' => ['print', true],
+    'create' => ['create', false],
+    'update' => ['update', true],
+    'delete' => ['delete', false],
+]);
+
+test('create without a type skips letter types that users cannot create by hand', function (): void {
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class]]);
+    $permit = Permit::query()->create(['name' => 'Open']);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBeFalse();
+
+    config(['system.letters.types' => ['action_only' => PermitActionOnlyLetter::class, 'permit' => PermitLetter::class]]);
+
+    expect($this->user->can('create', $permit->letters()->make()))->toBeTrue();
+});

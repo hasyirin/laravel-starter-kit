@@ -51,6 +51,10 @@ class LetterPolicy
 
     public function delete(User $user, Letter $letter): bool
     {
+        if (LetterTypes::tryFind($letter->type)?->deletable() === false) {
+            return false;
+        }
+
         return $this->allowedBySource($user, $letter, 'delete');
     }
 
@@ -62,7 +66,7 @@ class LetterPolicy
 
         $signerRequired = $type->signer() === SignerRequirement::Required;
 
-        if (! $type->allowedFor($user) || $lockedRequired || ($signerRequired && $user->cannot($type->sourceAbility('print'), $source))) {
+        if (! $type->allowedFor($user) || ! $type->creatableByHand() || $lockedRequired || ($signerRequired && $user->cannot($type->sourceAbility('print'), $source))) {
             return false;
         }
 

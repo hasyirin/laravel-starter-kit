@@ -80,7 +80,9 @@ it('has safe defaults', function (): void {
         ->and($type->offersLetterhead())->toBeTrue()
         ->and($type->offersComputerSigned())->toBeFalse()
         ->and($type->lockedFields())->toBeEmpty()
-        ->and($type->extraFields())->toBeEmpty();
+        ->and($type->extraFields())->toBeEmpty()
+        ->and($type->creatableByHand())->toBeTrue()
+        ->and($type->deletable())->toBeTrue();
 });
 
 test('the label is the headline of the config key by default', function (): void {

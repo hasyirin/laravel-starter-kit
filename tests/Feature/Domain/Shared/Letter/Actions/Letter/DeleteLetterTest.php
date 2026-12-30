@@ -9,6 +9,7 @@ use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use Hasyirin\RunningNumber\Models\RunningNumberUndo;
+use Tests\Fixtures\Support\ActionOnlyNoticeLetter;
 use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\NumberedNoticeLetter;
 use Tests\Fixtures\Support\YearlyNoticeLetter;
@@ -22,6 +23,16 @@ test('deleting a letter soft deletes it', function (): void {
     expect(Letter::query()->find($letter->id))->toBeNull()
         ->and(Letter::withTrashed()->find($letter->id)?->trashed())->toBeTrue()
         ->and(Organization::query()->count())->toBe(1);
+});
+
+test('the app deletes a letter of a type that users cannot delete by hand', function (): void {
+    config(['system.letters.types' => ['action_only' => ActionOnlyNoticeLetter::class]]);
+    $letter = Letter::factory()->ofType('action_only')->create();
+
+    DeleteLetter::make()->execute($letter);
+
+    expect(Letter::query()->find($letter->id))->toBeNull()
+        ->and(Letter::withTrashed()->find($letter->id)?->trashed())->toBeTrue();
 });
 
 function numberedLetter(string $type = 'numbered', ?User $printer = null): Letter

@@ -12,6 +12,7 @@ use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\Shared\Organization\Models\Position;
+use App\Domain\Shared\Permission\Seeders\PermissionSeeder;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use App\Livewire\Components\FileUpload;
@@ -30,6 +31,7 @@ use Tests\Fixtures\Models\Permit;
 use Tests\Fixtures\Policies\PermitPolicy;
 use Tests\Fixtures\Policies\ToggledLetterPolicy;
 use Tests\Fixtures\Support\NoticeLetter;
+use Tests\Fixtures\Support\PermitActionOnlyLetter;
 use Tests\Fixtures\Support\PermitExtraLetter;
 use Tests\Fixtures\Support\PermitGuardedLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
@@ -93,6 +95,16 @@ function modalSigner(string $name = 'Signer', ?Organization $organization = null
 function openModal(?Letter $letter = null): Testable
 {
     return Livewire::test(LetterModal::class, ['source' => test()->permit])->call('show', $letter?->id);
+}
+
+function modalActorBypasses(bool $bypass): void
+{
+    if (! $bypass) {
+        return;
+    }
+
+    test()->seed(PermissionSeeder::class);
+    grantPermissions(test()->actor, config()->string('system.permissions.bypass-authorization'));
 }
 
 function savedLetter(string $type, array $attributes = []): Letter
@@ -591,6 +603,27 @@ test('a signer outside the list is refused', function (): void {
 
     openModal()->set('form.type', 'signed')->set('form.signer_id', $outside->id)->call('save')->assertHasErrors(['form.signer_id']);
 });
+
+test('a new letter does not offer a type that users cannot create by hand and refuses it', function (bool $bypass): void {
+    config(['system.letters.types.action_only' => PermitActionOnlyLetter::class]);
+    modalActorBypasses($bypass);
+
+    expect(openModal()->instance()->types())->not->toHaveKey('action_only')->toHaveKey('permit');
+
+    openModal()->set('form.type', 'action_only')->call('save')->assertHasErrors(['form.type']);
+
+    expect($this->permit->letters()->count())->toBe(0);
+})->with(['a user with the permissions' => false, 'a bypass-authorization user' => true]);
+
+test('a saved letter of a type that users cannot create by hand opens and saves', function (bool $bypass): void {
+    config(['system.letters.types.action_only' => PermitActionOnlyLetter::class]);
+    modalActorBypasses($bypass);
+    $letter = savedLetter('action_only');
+
+    openModal($letter)->assertSet('form.type', 'action_only')->set('form.date', '2027-01-01')->call('save')->assertHasNoErrors();
+
+    expect($letter->refresh()->date?->toDateString())->toBe('2027-01-01');
+})->with(['a user with the permissions' => false, 'a bypass-authorization user' => true]);
 
 test('a type that is not allowed is refused', function (): void {
     openModal()->set('form.type', 'restricted')->call('save')->assertHasErrors(['form.type']);

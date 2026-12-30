@@ -12,7 +12,6 @@ use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
 use App\Domain\User\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -179,25 +178,17 @@ trait HandlesLetterFields
     /**
      * @return array<int, string>
      */
-    protected function signerOptions(?LetterType $type): array
+    protected function signerOptions(?LetterType $type, ?Model $source): array
     {
-        $printer = $this->printer();
-        $organizationId = $printer->profile?->organization_id;
-
-        $across = $this->acrossOrganizations();
-
-        if (! $type instanceof LetterType || $type->signer() === SignerRequirement::Hidden || (! $across && $organizationId === null)) {
+        if (! $type instanceof LetterType || $type->signer() === SignerRequirement::Hidden) {
             return [];
         }
 
-        $users = User::query()
-            ->whereHas('profile', fn (Builder $profile): Builder => $profile
-                ->whereNotNull('position_id')
-                ->unless($across, fn (Builder $own): Builder => $own->where('organization_id', $organizationId)))
-            ->orderBy('name');
+        $printer = $this->printer();
+        $users = LetterType::signerQuery($printer, $this->acrossOrganizations());
 
         /** @var array<int, string> $signers */
-        $signers = $type->signers($users, $printer)->pluck('name', 'id')->all();
+        $signers = $type->signers($users, $printer, $source)->pluck('name', 'id')->all();
 
         return $signers;
     }

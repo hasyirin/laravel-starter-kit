@@ -118,7 +118,7 @@ class LetterForm extends Form
      */
     public function signers(): array
     {
-        return $this->signerOptions($this->letterType());
+        return $this->signerOptions($this->letterType(), $this->source);
     }
 
     public function chooseType(): void

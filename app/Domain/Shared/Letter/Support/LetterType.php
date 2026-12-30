@@ -61,8 +61,28 @@ abstract class LetterType
      * @param  Builder<User>  $users
      * @return Builder<User>
      */
-    public function signers(Builder $users, User $printer): Builder
+    public function signers(Builder $users, User $printer, ?Model $source = null): Builder
     {
+        return $users;
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    public static function signerQuery(User $printer, bool $acrossOrganizations)
+    {
+        $organizationId = $printer->profile?->organization_id;
+
+        $users = User::query()
+            ->whereHas('profile', fn (Builder $profile): Builder => $profile
+                ->whereNotNull('position_id')
+                ->unless($acrossOrganizations, fn (Builder $own): Builder => $own->where('organization_id', $organizationId)))
+            ->orderBy('name');
+
+        if (! $acrossOrganizations && $organizationId === null) {
+            return $users->whereKey([]);
+        }
+
         return $users;
     }
 

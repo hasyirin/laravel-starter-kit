@@ -8,6 +8,7 @@ use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Models\Letterhead;
 use App\Domain\Shared\Letter\Support\CarbonCopy;
 use App\Domain\Shared\Letter\Support\LetterheadView;
+use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Media\Enums\MediaCollection;
 use App\Domain\Shared\Organization\Models\Department;
 use App\Domain\Shared\Organization\Models\Organization;
@@ -34,6 +35,7 @@ use Tests\Fixtures\Support\NoticeLetter;
 use Tests\Fixtures\Support\PermitActionOnlyLetter;
 use Tests\Fixtures\Support\PermitExtraLetter;
 use Tests\Fixtures\Support\PermitGuardedLetter;
+use Tests\Fixtures\Support\PermitHolderLetter;
 use Tests\Fixtures\Support\PermitLabelledLetter;
 use Tests\Fixtures\Support\PermitLetter;
 use Tests\Fixtures\Support\PermitLockedLetter;
@@ -162,6 +164,52 @@ test('a user with a newer profile outside the organization is not a signer', fun
     Profile::factory()->for($user)->create();
 
     expect(openModal()->set('form.type', 'permit')->instance()->signers())->toBeEmpty();
+});
+
+test('the base signer query gives the users of the signer list', function (): void {
+    modalSigner('Zainab');
+    modalSigner('Aminah');
+    modalSigner('No Position', position: false);
+    modalSigner('Outside', Organization::factory()->create());
+
+    $signers = openModal()->set('form.type', 'permit')->instance()->signers();
+
+    expect(LetterType::signerQuery($this->actor, false)->pluck('name', 'id')->all())->toBe($signers)
+        ->and(array_values($signers))->toBe(['Aminah', 'Zainab']);
+});
+
+test('a type narrows the signer list by the source, for a new and a saved letter', function (): void {
+    config(['system.letters.types' => ['holder' => PermitHolderLetter::class]]);
+    modalSigner('Open Holder');
+    modalSigner('Kept');
+
+    expect(array_values(openModal()->instance()->signers()))->toBe(['Kept'])
+        ->and(array_values(openModal(savedLetter('holder'))->instance()->signers()))->toBe(['Kept']);
+});
+
+test('a signer that the source leaves out is refused', function (): void {
+    config(['system.letters.types' => ['holder' => PermitHolderLetter::class]]);
+    $holder = modalSigner('Open Holder');
+
+    openModal()->set('form.signer_id', $holder->id)->call('save')->assertHasErrors(['form.signer_id']);
+    openModal(savedLetter('holder'))->set('form.signer_id', $holder->id)->call('save')->assertHasErrors(['form.signer_id']);
+});
+
+test('a saved signer that the source now leaves out is refused until another signer is chosen', function (): void {
+    config(['system.letters.types' => ['holder' => PermitHolderLetter::class]]);
+    $holder = modalSigner('Open Holder');
+    $kept = modalSigner('Kept');
+    $letter = savedLetter('holder', ['extra' => ['remark' => 'R']]);
+    $letter->act(Act::Sign, $holder);
+
+    $component = openModal($letter)->assertSet('form.signer_id', $holder->id);
+
+    expect($component->instance()->editable('signer'))->toBeTrue();
+
+    $component->call('save')->assertHasErrors(['form.signer_id']);
+    $component->set('form.signer_id', $kept->id)->call('save')->assertHasNoErrors();
+
+    expect($letter->refresh()->signature?->actor?->is($kept))->toBeTrue();
 });
 
 test('manual numbering shows the reference input and override numbering shows the sequence number input', function (): void {

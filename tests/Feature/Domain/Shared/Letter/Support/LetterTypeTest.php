@@ -8,8 +8,10 @@ use App\Domain\Shared\Letter\Enums\NumberingMode;
 use App\Domain\Shared\Letter\Enums\SignerRequirement;
 use App\Domain\Shared\Letter\Models\Letter;
 use App\Domain\Shared\Letter\Support\LetterData;
+use App\Domain\Shared\Letter\Support\LetterType;
 use App\Domain\Shared\Letter\Support\PrintDetails;
 use App\Domain\Shared\Organization\Models\Organization;
+use App\Domain\Shared\Organization\Models\Position;
 use App\Domain\User\Models\Profile;
 use App\Domain\User\Models\User;
 use Carbon\CarbonImmutable;
@@ -159,4 +161,51 @@ test('a preview and a manual letter do not call the numbered hook', function ():
     );
 
     expect($type->calls)->toBeEmpty();
+});
+
+function letterTypeStaff(string $name, ?Organization $organization, bool $position = true): User
+{
+    $user = User::factory()->create(['name' => $name]);
+    $positionId = $position && $organization instanceof Organization ? Position::factory()->for($organization)->create()->id : null;
+    Profile::factory()->for($user)->create(['organization_id' => $organization?->id, 'position_id' => $positionId]);
+
+    return $user;
+}
+
+test('the base signer query has the users with a position in the organization of the printer, by name', function (): void {
+    $organization = Organization::factory()->create();
+    $printer = letterTypeStaff('Printer', $organization, position: false);
+    $zainab = letterTypeStaff('Zainab', $organization);
+    $aminah = letterTypeStaff('Aminah', $organization);
+    letterTypeStaff('No Position', $organization, position: false);
+    letterTypeStaff('Outside', Organization::factory()->create());
+
+    expect(LetterType::signerQuery($printer, false)->pluck('id')->all())->toBe([$aminah->id, $zainab->id]);
+});
+
+test('the base signer query across organizations has the users with a position in every organization', function (): void {
+    $organization = Organization::factory()->create();
+    $printer = letterTypeStaff('Printer', $organization, position: false);
+    $inside = letterTypeStaff('Inside', $organization);
+    $outside = letterTypeStaff('Outside', Organization::factory()->create());
+    letterTypeStaff('No Position', $organization, position: false);
+
+    expect(LetterType::signerQuery($printer, true)->pluck('id')->all())->toBe([$inside->id, $outside->id]);
+});
+
+test('the base signer query has no user for a printer without an organization, unless across organizations', function (): void {
+    $printer = letterTypeStaff('Printer', null, position: false);
+    $staff = letterTypeStaff('Staff', Organization::factory()->create());
+    $loose = letterTypeStaff('Loose', null, position: false);
+    Profile::query()->whereBelongsTo($loose)->update(['position_id' => Position::factory()->create()->id]);
+
+    expect(LetterType::signerQuery($printer, false)->count())->toBe(0)
+        ->and(LetterType::signerQuery($printer, true)->pluck('id')->all())->toBe([$loose->id, $staff->id]);
+});
+
+test('a letter type without an override keeps the signers with a source', function (): void {
+    $users = User::query();
+    $source = Organization::factory()->create();
+
+    expect(new NoticeLetter()->signers($users, User::factory()->create(), $source))->toBe($users);
 });
